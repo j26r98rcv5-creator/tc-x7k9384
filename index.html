@@ -610,9 +610,18 @@ function critScopeSummary(c){
   return SCOPE_LABELS[sc]||SCOPE_LABELS.all;
 }
 
+let draftDirty=false;
+const defaultCrits=()=>{const d=Array.isArray(cfg.defCrits)&&cfg.defCrits.length?cfg.defCrits:[{id:'main',name:'التقييم العام',scope:'all',users:[]}];return d.map(c=>({...c,users:[...(c.users||[])]}))};
+function defCritsHTML(){
+  const dc=defaultCrits(),allPeople=users.filter(u=>isAct(u));
+  return `<div class="card cur"><h3>البنود الافتراضية للمهام الجديدة</h3><div class="mu">تُنسخ تلقائيًا لكل مهمة جديدة، وتقدر تعدّلها أو تحذف منها أو تضيف عند إنشاء المهمة، أو بعدها لكل مهمة على حدة. تغييرها هنا لا يغيّر المهام الموجودة.</div>`+
+  dc.map((c,i)=>`<div class="card" style="padding:8px;margin:6px 0;background:var(--bg)"><div class="row"><input data-dfn="${i}" value="${esc(c.name)}" style="flex:1;min-width:130px"><select data-dfs="${i}">${Object.entries(SCOPE_LABELS).map(([k,l])=>`<option value="${k}"${(c.scope||'all')===k?' selected':''}>${l}</option>`).join('')}</select>${dc.length>1?`<button class="d" data-a="dfdel" data-i="${i}">حذف</button>`:''}</div>${c.scope==='custom'?`<div class="row" style="margin-top:4px">${allPeople.map(u=>`<label class="chip" style="cursor:pointer"><input type="checkbox" data-dfu="${i}" data-uid="${esc(u.id)}"${(c.users||[]).includes(u.id)?' checked':''}> ${esc(nm(u.id))}</label>`).join('')}</div>`:''}</div>`).join('')+
+  `<div class="row"><input id="dfnew" placeholder="اسم بند افتراضي جديد" style="flex:1"><button class="p" data-a="dfadd">+ إضافة بند</button></div></div>`;
+}
 function renderDraftCrits(){
   const box=$('#draftCritsBox');
   if(!box)return;
+  if(!draftDirty)draftCrits=defaultCrits();
   const allPeople=users.filter(u=>isAct(u));
   box.innerHTML = draftCrits.map((c,i)=>`
     <div class="card" style="padding:10px;margin:6px 0;background:var(--bg)">
@@ -883,7 +892,7 @@ function critEditorHTML(t){
           ${c.scope==='custom'?`<div class="mu" style="margin-top:4px">اختر الأشخاص المسموح لهم بهذا البند:</div>
           <div class="row" style="margin-top:4px">${allPeople.map(u=>`<label class="chip" style="cursor:pointer"><input type="checkbox" data-tcu="${id}" data-ci="${ci}" data-uid="${esc(u.id)}"${(c.users||[]).includes(u.id)?' checked':''}> ${esc(nm(u.id))} (${u.role==='admin'?'مالك':u.role==='sup'?'مشرف':'عضو'})</label>`).join('')}</div>`:''}
         </div>`).join('') +
-        `<div class="row"><input data-tcnew="${id}" placeholder="اسم بند جديد للمهمة" style="flex:1"><button class="p" data-a="tcadd" data-id="${id}">+ إضافة بند</button></div>` +
+        `<div class="row"><button data-a="tcdef" data-id="${id}">استبدال ببنود الافتراضية</button></div>`+`<div class="row"><input data-tcnew="${id}" placeholder="اسم بند جديد للمهمة" style="flex:1"><button class="p" data-a="tcadd" data-id="${id}">+ إضافة بند</button></div>` +
         `</div>`;
 }
 
@@ -1092,7 +1101,7 @@ function lists(){
   put('#pastl',(()=>{const dn=tasks.filter(t=>t.status==='done').sort((a,b)=>doneTs(b)-doneTs(a)),pd=cfg.pastDays??30;
     return (pd>0?`<div class="mu">تبقى المهام المنتهية هنا ${pd} يومًا ثم تُحذف تلقائيًا. حذف المهمة يزيل تقييماتها من الإحصائيات.</div>`:'<div class="mu">المهام المنتهية تبقى هنا حتى تحذفها يدويًا.</div>')+
     (dn.map(t=>`<div class="mu" style="margin:10px 2px 0">انتهت ${when(doneTs(t))}${pd>0&&t.doneAt?' · تُحذف بعد '+dur(Math.max(0,t.doneAt+pd*864e5-Date.now())):''}</div>`+taskCard(t)).join('')||'<div class="mu">لا توجد مهام ماضية</div>')})());
-  put('#critl',can('rcrit')?(tasks.filter(t=>t.status!=='proposed'&&t.status!=='rejected').map(t=>`<div class="card"><div class="top"><b>${esc(t.title)}</b><span class="mu">${t.status==='done'?'منتهية':t.status==='scheduled'?'مجدولة':'جارية'}</span></div>${critEditorHTML(t)}</div>`).join('')||'<div class="mu">لا توجد مهام</div>'):'');
+  put('#critl',can('rcrit')?(defCritsHTML()+tasks.filter(t=>t.status!=='proposed'&&t.status!=='rejected').map(t=>`<div class="card"><div class="top"><b>${esc(t.title)}</b><span class="mu">${t.status==='done'?'منتهية':t.status==='scheduled'?'مجدولة':'جارية'}</span></div>${critEditorHTML(t)}</div>`).join('')||'<div class="mu">لا توجد مهام بعد</div>'):'');
   put('#pointsPanel', pointsPanelHTML());
   put('#punishPanel', punishPanelHTML());
   put('#shopl', shopHTML());
@@ -1103,7 +1112,7 @@ function lists(){
 
 document.addEventListener('click',async e=>{
   const b=e.target.closest('[data-a]');if(!b||!db)return;const a=b.dataset.a,d=b.dataset;
-  const need={addu:'madd',delu:'mdel',mk:'tcreate',tstart:'tcreate',deltask:'tdelete',rate:'rate',force:'force',addsup:'own',delsup:'own',perm:'own',eok:'approve',eno:'approve',mv:'tedit',rmc:'tedit',addc:'tedit',swsup:'swap',swno:'swap',cfg:'own',papp:'tprop',pno:'tprop',jok:'mapprove',jno:'mapprove',nrok:'nrname',nrno:'nrname',savenick:'nick',copylink:'own',mpg:'mperm',mpu:'mperm',mpr:'mperm',aok:'away',ano:'away',pen:'punish',pencl:'punish',padj:'pts',saveSwapCost:'own',saveSkipCfg:'shop',addcrit:'rcrit',delcrit:'rcrit',tcadd:'rcrit',tcdel:'rcrit',tq:'tedit',exp:'own',shadd:'shop',shsave:'shop',shvis:'shop',shdel:'shop',ook:'orders',ono:'orders',ratedel:'own',bgadd:'own',bgset:'own',bgoff:'own'}[a];
+  const need={addu:'madd',delu:'mdel',mk:'tcreate',tstart:'tcreate',deltask:'tdelete',rate:'rate',force:'force',addsup:'own',delsup:'own',perm:'own',eok:'approve',eno:'approve',mv:'tedit',rmc:'tedit',addc:'tedit',swsup:'swap',swno:'swap',cfg:'own',papp:'tprop',pno:'tprop',jok:'mapprove',jno:'mapprove',nrok:'nrname',nrno:'nrname',savenick:'nick',copylink:'own',mpg:'mperm',mpu:'mperm',mpr:'mperm',aok:'away',ano:'away',pen:'punish',pencl:'punish',padj:'pts',saveSwapCost:'own',saveSkipCfg:'shop',addcrit:'rcrit',delcrit:'rcrit',tcadd:'rcrit',tcdel:'rcrit',tq:'tedit',exp:'own',shadd:'shop',shsave:'shop',shvis:'shop',shdel:'shop',ook:'orders',ono:'orders',ratedel:'own',dfadd:'rcrit',dfdel:'rcrit',tcdef:'rcrit',bgadd:'own',bgset:'own',bgoff:'own'}[a];
   if(need&&!can(need))return toast('ليست لديك صلاحية لهذا الإجراء');
   const mn={propose:'propose',swreq:'swap',early:'early',awayreq:'away',prate:'prate',chpw:'chpw',reqNameChange:'chname',saveMyNick:'chnick'}[a];
   if(mn&&!mcan(mn))return toast('هذه الميزة غير متاحة لك');
@@ -1447,6 +1456,19 @@ document.addEventListener('click',async e=>{
       await db.doc('users/'+u.id).update({budget:nb});if(inp)inp.value='';
       toast(a==='bgoff'?'أُلغي حد الرصيد':'رصيد التوزيع الآن '+nb);
     }
+    else if(a==='dfadd'){
+      const v=(($('#dfnew')||{}).value||'').trim().slice(0,60);if(!v)return toast('اكتب اسم البند');
+      await db.doc('cfg/main').set({defCrits:[...defaultCrits(),{id:'c_'+Date.now(),name:v,scope:'all',users:[]}]},{merge:true});$('#dfnew').value='';
+    }
+    else if(a==='dfdel'){
+      const dc=defaultCrits();if(dc.length<2)return toast('يجب بقاء بند واحد على الأقل');
+      dc.splice(+d.i,1);await db.doc('cfg/main').set({defCrits:dc},{merge:true});
+    }
+    else if(a==='tcdef'){
+      const t=tasks.find(x=>x.id===d.id);if(!t)return;
+      if(!confirm('استبدال بنود هذه المهمة بالبنود الافتراضية؟ التقييمات المسجلة سابقًا قد لا تظهر إذا تغيّرت أسماء البنود.'))return;
+      await db.doc('tasks/'+t.id).update({criteria:defaultCrits()});toast('تم تطبيق البنود الافتراضية');
+    }
     else if(a==='delsup'){const u=U(d.id);if(!u||u.role!=='sup')return;await db.doc('users/'+d.id).delete()}
     else if(a==='perm'){const u=U(d.id);if(!u||u.role!=='sup')return;await db.doc('users/'+d.id).update({perms:{...(u.perms||{}),[d.k]:b.checked}})}
     else if(a==='notif'){try{await Notification.requestPermission()}catch(x){}view=''}
@@ -1455,9 +1477,11 @@ document.addEventListener('click',async e=>{
     else if(a==='pick'){if(!chain.includes(d.id))chain.push(d.id)}
     else if(a==='unpick'){chain.splice(+d.i,1)}
     else if(a==='dcadd'){
+      draftDirty=true;
       draftCrits.push({id:'c_'+Date.now()+'_'+Math.random().toString(36).slice(2,5),name:'بند جديد',scope:'all',users:[]});
       renderDraftCrits();
     }else if(a==='dcdel'){
+      draftDirty=true;
       if(draftCrits.length>1){draftCrits.splice(+d.i,1);renderDraftCrits();}
     }else if(a==='tcred'){
       ed['cr'+d.id]=!ed['cr'+d.id];
@@ -1488,7 +1512,7 @@ document.addEventListener('click',async e=>{
       }));
       const sv=($('#tsa')||{}).value||'',startAt=sv?new Date(sv).getTime():0,sched=startAt>Date.now()+20000;
       await db.collection('tasks').add({title,chain:[...chain],idx:0,durMs,startedAt:sched?0:Date.now(),status:sched?'scheduled':'active',startAt:sched?startAt:0,history:[],log:[],pending:null,loop:$('#tl').checked,minMs,criteria:cleanCrits,createdAt:Date.now()});
-      if($('#tsa'))$('#tsa').value='';$('#tt').value='';chain=[];draftCrits=[{id:'main',name:'التقييم العام',scope:'all',users:[]}];toast('تم إنشاء المهمة');
+      if($('#tsa'))$('#tsa').value='';$('#tt').value='';chain=[];draftDirty=false;draftCrits=defaultCrits();toast('تم إنشاء المهمة');
     }else if(a==='tstart'){await db.doc('tasks/'+d.id).update({status:'active',startedAt:Date.now(),startAt:0})}
     else if(a==='deltask'){await db.doc('tasks/'+d.id).delete()}
     else if(a==='hand'){
@@ -1540,7 +1564,15 @@ document.addEventListener('change',async e=>{
 document.addEventListener('change',async e=>{
   const t=e.target,ds=t.dataset||{};
   try{
-    if((ds.tcn!==undefined||ds.tcs!==undefined||ds.tcu!==undefined)&&!can('rcrit'))return toast('ليست لديك صلاحية');
+    if((ds.tcn!==undefined||ds.tcs!==undefined||ds.tcu!==undefined||ds.dfn!==undefined||ds.dfs!==undefined||ds.dfu!==undefined)&&!can('rcrit'))return toast('ليست لديك صلاحية');
+    if(ds.dcn!==undefined||ds.dcs!==undefined||ds.dcu!==undefined)draftDirty=true;
+    if(ds.dfn!==undefined||ds.dfs!==undefined||ds.dfu!==undefined){
+      const dc=defaultCrits(),ix=+(ds.dfn??ds.dfs??ds.dfu);
+      if(ds.dfn!==undefined)dc[ix].name=t.value.trim().slice(0,60)||dc[ix].name;
+      else if(ds.dfs!==undefined){dc[ix].scope=t.value;if(t.value!=='custom')dc[ix].users=[]}
+      else{const a=new Set(dc[ix].users||[]);if(t.checked)a.add(ds.uid);else a.delete(ds.uid);dc[ix].users=[...a]}
+      await db.doc('cfg/main').set({defCrits:dc},{merge:true});return;
+    }
     if(ds.lim&&me&&me.role==='admin'){const u=U(ds.lim);if(u)await db.doc('users/'+u.id).update({perms:{...(u.perms||{}),ptsMax:Math.max(0,Math.round(+t.value||0))}})}
     else if(ds.cfgn&&me&&me.role==='admin')await db.doc('cfg/main').set({[ds.cfgn]:Math.max(0,Math.round(+t.value||0))},{merge:true});
     else if(t.id==='impf'&&t.files&&t.files[0]){const txt=await t.files[0].text();t.value='';await doImport(txt)}
