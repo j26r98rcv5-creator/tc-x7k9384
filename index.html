@@ -946,7 +946,8 @@ function pointsPanelHTML(){
     </div>`;
   }).join('') : members.map(u=>`<div class="card"><div class="top"><b>${esc(nm(u.id))}</b><span class="badge">${bal(u.id)} نقطة</span></div></div>`).join('');
 
-  return costBox + (adjBox || '<div class="mu">لا يوجد أعضاء</div>');
+  const bInfo=(me.role==='sup'&&(U(me.id)||me).budget!=null)?`<div class="card cur"><b>رصيد التوزيع المتبقي لديك: ${(U(me.id)||me).budget} نقطة</b><div class="mu">كل إضافة نقاط لعضو تُخصم من هذا الرصيد، وتواصل مع المالك لزيادته.</div></div>`:'';
+  return bInfo + costBox + (adjBox || '<div class="mu">لا يوجد أعضاء</div>');
 }
 
 function punishPanelHTML(){
@@ -1017,7 +1018,7 @@ function lists(){
       return `<div class="card"><div class="top"><b>${esc(nm(u.id))}</b><span class="mu">التقييم: ${avg(u.id)} · النقاط: ${bal(u.id)}</span></div>${lowRun(u)?'<div class="rd">⚠️ آخر 3 تقييمات سيئة (نجمتان أو أقل)</div>':''}${u.away&&u.away.status==='ok'?'<div class="mu">⏸ انسحاب مؤقت معتمد ('+u.away.cycles+' دورات)</div>':''}${nickEdit}${pwRow(u)}${mpRow}${can('mdel')?`<div class="row"><button class="d" data-a="delu" data-id="${id}">حذف الشخص</button></div>`:''}</div>`;
     }).join('')||'<div class="mu">لا يوجد أعضاء</div>');
 
-    put('#sups',users.filter(u=>u.role!=='member').map(u=>`<div class="card"><div class="top"><b>${esc(u.name)}</b><span class="badge">${u.role==='admin'?'مالك':'مشرف'}</span></div>${u.role==='sup'?Object.keys(PERMS).map(k=>`<label class="row"><input type="checkbox" data-a="perm" data-id="${esc(u.id)}" data-k="${k}"${effPerm(u,k)?' checked':''}> ${PERMS[k]}</label>`).join('')+`<div class="row"><span class="mu">أقصى نقاط في كل تعديل (0 = بلا حد):</span><input type="number" min="0" data-lim="${esc(u.id)}" value="${(u.perms||{}).ptsMax||0}" style="width:90px"></div>`:'<div class="mu">كل الصلاحيات</div>'}${pwRow(u)}${u.role==='sup'?`<div class="row"><button class="d" data-a="delsup" data-id="${esc(u.id)}">حذف المشرف</button></div>`:''}</div>`).join(''));
+    put('#sups',users.filter(u=>u.role!=='member').map(u=>`<div class="card"><div class="top"><b>${esc(u.name)}</b><span class="badge">${u.role==='admin'?'مالك':'مشرف'}</span></div>${u.role==='sup'?Object.keys(PERMS).map(k=>`<label class="row"><input type="checkbox" data-a="perm" data-id="${esc(u.id)}" data-k="${k}"${effPerm(u,k)?' checked':''}> ${PERMS[k]}</label>`).join('')+`<div class="row"><span class="mu">رصيد التوزيع المتبقي: <b>${u.budget==null?'بلا حد':u.budget}</b></span><input type="number" min="0" data-bg="${esc(u.id)}" placeholder="الكمية" style="width:90px"><button class="p" data-a="bgadd" data-id="${esc(u.id)}">إضافة للرصيد</button><button data-a="bgset" data-id="${esc(u.id)}">تعيين</button>${u.budget!=null?`<button data-a="bgoff" data-id="${esc(u.id)}">إلغاء الحد</button>`:''}</div><div class="row"><span class="mu">أقصى نقاط في كل تعديل (0 = بلا حد):</span><input type="number" min="0" data-lim="${esc(u.id)}" value="${(u.perms||{}).ptsMax||0}" style="width:90px"></div>`:'<div class="mu">كل الصلاحيات</div>'}${pwRow(u)}${u.role==='sup'?`<div class="row"><button class="d" data-a="delsup" data-id="${esc(u.id)}">حذف المشرف</button></div>`:''}</div>`).join(''));
     put('#aways',users.filter(u=>u.away&&u.away.status==='pending').map(u=>`<div class="card cur"><b>${esc(nm(u.id))}</b><div class="mu">يطلب الانسحاب من الدورة · السبب: ${esc(u.away.reason)}${(cfg.awayPrice||0)>0?' · الرسوم: '+cfg.awayPrice+' نقطة لكل دورة (رصيده '+bal(u.id)+')':''}</div><div class="row"><span>عدد الدورات:</span><input type="number" min="1" max="20" data-ac="${esc(u.id)}" value="${u.away.cycles}" style="width:80px"><button class="p" data-a="aok" data-id="${esc(u.id)}">قبول</button></div><div class="row"><input data-r="${esc(u.id)}" placeholder="سبب الرفض" style="flex:1"><button class="d" data-a="ano" data-id="${esc(u.id)}">رفض</button></div></div>`).join('')||'<div class="mu">لا توجد طلبات</div>');
 
     put('#settings',
@@ -1102,7 +1103,7 @@ function lists(){
 
 document.addEventListener('click',async e=>{
   const b=e.target.closest('[data-a]');if(!b||!db)return;const a=b.dataset.a,d=b.dataset;
-  const need={addu:'madd',delu:'mdel',mk:'tcreate',tstart:'tcreate',deltask:'tdelete',rate:'rate',force:'force',addsup:'own',delsup:'own',perm:'own',eok:'approve',eno:'approve',mv:'tedit',rmc:'tedit',addc:'tedit',swsup:'swap',swno:'swap',cfg:'own',papp:'tprop',pno:'tprop',jok:'mapprove',jno:'mapprove',nrok:'nrname',nrno:'nrname',savenick:'nick',copylink:'own',mpg:'mperm',mpu:'mperm',mpr:'mperm',aok:'away',ano:'away',pen:'punish',pencl:'punish',padj:'pts',saveSwapCost:'own',saveSkipCfg:'shop',addcrit:'rcrit',delcrit:'rcrit',tcadd:'rcrit',tcdel:'rcrit',tq:'tedit',exp:'own',shadd:'shop',shsave:'shop',shvis:'shop',shdel:'shop',ook:'orders',ono:'orders',ratedel:'own'}[a];
+  const need={addu:'madd',delu:'mdel',mk:'tcreate',tstart:'tcreate',deltask:'tdelete',rate:'rate',force:'force',addsup:'own',delsup:'own',perm:'own',eok:'approve',eno:'approve',mv:'tedit',rmc:'tedit',addc:'tedit',swsup:'swap',swno:'swap',cfg:'own',papp:'tprop',pno:'tprop',jok:'mapprove',jno:'mapprove',nrok:'nrname',nrno:'nrname',savenick:'nick',copylink:'own',mpg:'mperm',mpu:'mperm',mpr:'mperm',aok:'away',ano:'away',pen:'punish',pencl:'punish',padj:'pts',saveSwapCost:'own',saveSkipCfg:'shop',addcrit:'rcrit',delcrit:'rcrit',tcadd:'rcrit',tcdel:'rcrit',tq:'tedit',exp:'own',shadd:'shop',shsave:'shop',shvis:'shop',shdel:'shop',ook:'orders',ono:'orders',ratedel:'own',bgadd:'own',bgset:'own',bgoff:'own'}[a];
   if(need&&!can(need))return toast('ليست لديك صلاحية لهذا الإجراء');
   const mn={propose:'propose',swreq:'swap',early:'early',awayreq:'away',prate:'prate',chpw:'chpw',reqNameChange:'chname',saveMyNick:'chnick'}[a];
   if(mn&&!mcan(mn))return toast('هذه الميزة غير متاحة لك');
@@ -1306,7 +1307,10 @@ document.addEventListener('click',async e=>{
       const v=Math.round(+(fi('data-pa',d.id)||{}).value||0),r=((fi('data-pq',d.id)||{}).value||'').trim().slice(0,200),sg=+d.k,mx=me.role==='sup'?((me.perms||{}).ptsMax||0):0;
       if(!(v>0)||r.length<2)return toast('اكتب عدد النقاط والسبب');
       if(mx>0&&v>mx)return toast('الحد الأقصى المسموح لك '+mx+' نقطة');
+      const myB=me.role==='sup'?(U(me.id)||me).budget:null;
+      if(sg>0&&myB!=null&&v>myB)return toast('رصيد التوزيع المتبقي لديك '+myB+' نقطة فقط');
       await db.collection('pts').add({uid:u.id,amt:sg*v,reason:r,kind:'manual',by:me.id,at:Date.now()});
+      if(sg>0&&myB!=null)await db.doc('users/'+me.id).update({budget:myB-v});
       const i1=fi('data-pa',d.id),i2=fi('data-pq',d.id);if(i1)i1.value='';if(i2)i2.value='';
       toast('تم تحديث النقاط');
     }
@@ -1434,6 +1438,14 @@ document.addEventListener('click',async e=>{
       const salt=Math.random().toString(36).slice(2);
       await db.collection('users').add({name:n,nickname:n,role:'sup',perms,salt,hash:await sha(salt+p),pw:p});
       $('#sn').value='';$('#sp').value='';
+    }
+    else if(a==='bgadd'||a==='bgset'||a==='bgoff'){
+      const u=U(d.id);if(!u||u.role!=='sup')return;
+      const inp=fi('data-bg',d.id),v=Math.max(0,Math.round(+(inp&&inp.value)||0));
+      if(a!=='bgoff'&&!(v>0||a==='bgset'))return toast('اكتب الكمية');
+      const nb=a==='bgoff'?null:a==='bgadd'?(u.budget||0)+v:v;
+      await db.doc('users/'+u.id).update({budget:nb});if(inp)inp.value='';
+      toast(a==='bgoff'?'أُلغي حد الرصيد':'رصيد التوزيع الآن '+nb);
     }
     else if(a==='delsup'){const u=U(d.id);if(!u||u.role!=='sup')return;await db.doc('users/'+d.id).delete()}
     else if(a==='perm'){const u=U(d.id);if(!u||u.role!=='sup')return;await db.doc('users/'+d.id).update({perms:{...(u.perms||{}),[d.k]:b.checked}})}
