@@ -10,18 +10,18 @@
 :root[data-theme="dark"]{--bg:#141413;--card:#201f1e;--tx:#efeee9;--mu:#a3a199;--bd:#34332f;--ac:#4cb89d;--act:#0f1d19;--rd:#f97066;--wr:#f5b94a;--sh:none;color-scheme:dark}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.65 "Segoe UI",Tahoma,Arial,sans-serif}
-.w{max-width:720px;margin:0 auto;padding:16px 14px 40px}
-h1{font-size:19px;margin:0;line-height:1.3}h2{font-size:15px;margin:24px 2px 10px;color:var(--mu);font-weight:600}
+.w{max-width:760px;margin:0 auto;padding:16px 14px 48px}
+h1{font-size:19px;margin:0;line-height:1.3}h2{font-size:15px;margin:22px 2px 10px;color:var(--mu);font-weight:600}
 .hd{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:6px 2px 14px}
-.tabs{display:flex;gap:4px;padding:4px;background:var(--card);border:1px solid var(--bd);border-radius:12px;box-shadow:var(--sh)}
-.tabs button{flex:1;border:0;background:none;padding:9px;border-radius:9px;color:var(--mu);font-weight:600}
+.tabs{display:flex;gap:4px;padding:4px;background:var(--card);border:1px solid var(--bd);border-radius:12px;box-shadow:var(--sh);overflow-x:auto}
+.tabs button{flex:1;min-width:max-content;border:0;background:none;padding:8px 10px;border-radius:9px;color:var(--mu);font-weight:600;font-size:14px}
 .tabs button.on{background:var(--ac);color:var(--act)}
 .card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:14px 16px;margin-bottom:12px;box-shadow:var(--sh)}
 .card h3{margin:0 0 10px;font-size:16px}
 .cur{border-color:var(--ac);background:color-mix(in srgb,var(--ac) 10%,var(--card))}
-.auth{max-width:380px;margin:12vh auto 0;text-align:center}.auth input,.auth select,.auth button{width:100%;margin-bottom:10px}.logo{font-size:34px}
-input,select{font:inherit;color:var(--tx);background:var(--bg);border:1px solid var(--bd);border-radius:10px;padding:9px 12px;max-width:100%}
-input:focus,select:focus{outline:2px solid var(--ac);outline-offset:-1px}
+.auth{max-width:400px;margin:10vh auto 0;text-align:center}.auth input,.auth select,.auth button{width:100%;margin-bottom:10px}.logo{font-size:34px}
+input,select,textarea{font:inherit;color:var(--tx);background:var(--bg);border:1px solid var(--bd);border-radius:10px;padding:9px 12px;max-width:100%}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--ac);outline-offset:-1px}
 input[type=checkbox]{width:18px;height:18px;padding:0;accent-color:var(--ac)}
 button{font:inherit;cursor:pointer;border:1px solid var(--bd);background:var(--card);color:var(--tx);border-radius:10px;padding:8px 14px}
 button:active{opacity:.75}button.p{background:var(--ac);color:var(--act);border-color:var(--ac);font-weight:600}button.d{color:var(--rd)}
@@ -33,8 +33,9 @@ button:active{opacity:.75}button.p{background:var(--ac);color:var(--act);border-
 .st{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:6px 0;border-top:1px dashed var(--bd)}
 .star{border:0;background:none;padding:0 1px;font-size:20px;color:var(--wr)}
 .al{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:10px 12px;margin-bottom:8px;border-radius:12px;border:1px solid var(--ac);background:var(--card)}.al.bad{border-color:var(--rd);color:var(--rd)}
-#toast{position:fixed;bottom:18px;inset-inline:0;margin:auto;width:max-content;max-width:90%;background:var(--tx);color:var(--bg);padding:9px 18px;border-radius:99px;font-size:15px}
+#toast{position:fixed;bottom:18px;inset-inline:0;margin:auto;width:max-content;max-width:92%;background:var(--tx);color:var(--bg);padding:9px 18px;border-radius:99px;font-size:15px;z-index:99}
 #toast:empty{display:none}
+pre.rules{background:var(--bg);border:1px solid var(--bd);border-radius:10px;padding:10px;font-size:12px;direction:ltr;text-align:left;overflow-x:auto}
 </style>
 </head>
 <body>
@@ -43,30 +44,84 @@ button:active{opacity:.75}button.p{background:var(--ac);color:var(--act);border-
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
+// --- تخزين موثوق لا يضيع بسهولة ---
+const storeGet = k => {
+  try { const v = localStorage.getItem(k); if (v !== null && v !== '') return v; } catch(e){}
+  try { const v = sessionStorage.getItem(k); if (v !== null && v !== '') return v; } catch(e){}
+  try { const m = (window.name || '').match(new RegExp('(?:^|\\|)'+k+'=([^|]+)')); if (m) return decodeURIComponent(m[1]); } catch(e){}
+  return null;
+};
+const storeSet = (k, v) => {
+  try { if (v === null || v === undefined) localStorage.removeItem(k); else localStorage.setItem(k, String(v)); } catch(e){}
+  try { if (v === null || v === undefined) sessionStorage.removeItem(k); else sessionStorage.setItem(k, String(v)); } catch(e){}
+  try {
+    let wn = (window.name || '').split('|').filter(Boolean).filter(x => !x.startsWith(k + '='));
+    if (v !== null && v !== undefined) wn.push(k + '=' + encodeURIComponent(String(v)));
+    window.name = wn.join('|');
+  } catch(e){}
+};
+
 function getCfg(){
-  try{const h=location.hash.match(/c=([^&]+)/);if(h){const c=JSON.parse(atob(decodeURIComponent(h[1])));localStorage.setItem('fbcfg',JSON.stringify(c));return c}}catch(e){}
-  try{return JSON.parse(localStorage.getItem('fbcfg')||'null')}catch(e){return null}
+  try{
+    const h = location.hash.match(/c=([^&]+)/);
+    if(h){
+      const raw = decodeURIComponent(h[1]);
+      const c = JSON.parse(atob(raw));
+      if(c && c.apiKey && c.projectId){
+        storeSet('fbcfg', JSON.stringify(c));
+        return c;
+      }
+    }
+  }catch(e){}
+  try{
+    const s = storeGet('fbcfg');
+    if(s){
+      const c = JSON.parse(s);
+      if(c && c.apiKey && c.projectId){
+        if(!location.hash.includes('c=')){
+          try{ history.replaceState(null,'','#c='+encodeURIComponent(btoa(JSON.stringify(c)))); }catch(e){}
+        }
+        return c;
+      }
+    }
+  }catch(e){}
+  return null;
 }
+
 function setupScreen(){
   const app=document.getElementById('app');
-  app.innerHTML='<div class="auth card"><div class="logo">🔧</div><h1>ربط قاعدة البيانات</h1><p class="mu">الصق إعدادات Firebase (firebaseConfig) هنا مرة واحدة، وسيعطيك رابطًا تشاركه مع الأعضاء.</p><textarea id="fc" rows="8" style="width:100%;margin-bottom:10px;font:inherit;color:var(--tx);background:var(--bg);border:1px solid var(--bd);border-radius:10px;padding:9px" placeholder="apiKey: ...&#10;projectId: ...&#10;appId: ..."></textarea><button class="p" id="fcs">حفظ وإنشاء الرابط</button></div>';
+  app.innerHTML='<div class="auth card"><div class="logo">🔧</div><h1>ربط قاعدة البيانات</h1><p class="mu">الصق إعدادات Firebase (firebaseConfig) هنا مرة واحدة، وسيتم حفظها تلقائياً وإنشاء رابط للأعضاء.</p><textarea id="fc" rows="8" style="width:100%;margin-bottom:10px" placeholder="apiKey: ...&#10;projectId: ...&#10;appId: ..."></textarea><button class="p" id="fcs">حفظ وإنشاء الرابط</button></div>';
   document.getElementById('fcs').onclick=()=>{
-    const c={};[...document.getElementById('fc').value.matchAll(/["']?([A-Za-z]+)["']?\s*:\s*["']([^"']+)["']/g)].forEach(m=>{c[m[1]]=m[2]});
+    const c={};[...document.getElementById('fc').value.matchAll(/["']?([A-Za-z0-9_]+)["']?\s*:\s*["']([^"']+)["']/g)].forEach(m=>{c[m[1]]=m[2]});
     if(!c.apiKey||!c.projectId||!c.appId){alert('لم أجد apiKey وprojectId وappId في النص. انسخ الإعدادات كاملة.');return}
-    localStorage.setItem('fbcfg',JSON.stringify(c));
+    storeSet('fbcfg',JSON.stringify(c));
     const link=location.href.split('#')[0]+'#c='+encodeURIComponent(btoa(JSON.stringify(c)));
-    app.innerHTML='<div class="auth card"><div class="logo">✅</div><h1>تم الربط</h1><p class="mu">هذا رابط الأعضاء. انسخه وأرسله لهم:</p><textarea id="lk" rows="5" readonly style="width:100%;margin-bottom:10px;font:inherit;color:var(--tx);background:var(--bg);border:1px solid var(--bd);border-radius:10px;padding:9px"></textarea><button id="cp">نسخ الرابط</button><button class="p" id="go">متابعة وإنشاء حساب المالك</button></div>';
+    app.innerHTML='<div class="auth card"><div class="logo">✅</div><h1>تم الربط</h1><p class="mu">هذا رابط الأعضاء. انسخه وأرسله لهم:</p><textarea id="lk" rows="5" readonly style="width:100%;margin-bottom:10px"></textarea><button id="cp">نسخ الرابط</button><button class="p" id="go">متابعة وإنشاء حساب المالك</button></div>';
     document.getElementById('lk').value=link;
     document.getElementById('cp').onclick=()=>{const l=document.getElementById('lk');l.select();try{navigator.clipboard.writeText(link)}catch(e){document.execCommand('copy')}};
     document.getElementById('go').onclick=()=>{location.hash='c='+encodeURIComponent(btoa(JSON.stringify(c)));location.reload()};
   };
 }
+
 function makeDb(c){
-  firebase.initializeApp(c);const f=firebase.firestore();
-  const snap=s=>({docs:s.docs.map(d=>({id:d.id,data:()=>d.data()}))});
-  return{
-    collection:n=>({onSnapshot:(cb,er)=>f.collection(n).onSnapshot(s=>cb(snap(s)),er),add:async d=>{const r=await f.collection(n).add(d);return{id:r.id}}}),
-    doc:p=>{const r=f.doc(p);return{update:d=>r.update(d),set:d=>r.set(d),delete:()=>r.delete(),onSnapshot:(cb,er)=>r.onSnapshot(x=>cb({exists:x.exists,data:()=>x.data()}),er)}}
+  const app = firebase.apps.length ? firebase.app() : firebase.initializeApp(c);
+  const f = app.firestore();
+  try{ f.enablePersistence({synchronizeTabs:true}).catch(()=>{}); }catch(e){}
+  const snap = s => ({docs: s.docs.map(d => ({id: d.id, data: () => d.data()}))});
+  return {
+    collection: n => ({
+      onSnapshot: (cb, er) => f.collection(n).onSnapshot(s => cb(snap(s)), er),
+      add: async d => { const r = await f.collection(n).add(d); return {id: r.id}; }
+    }),
+    doc: p => {
+      const r = f.doc(p);
+      return {
+        update: d => r.set(d, {merge: true}),
+        set: (d, opt) => r.set(d, opt || {}),
+        delete: () => r.delete(),
+        onSnapshot: (cb, er) => r.onSnapshot(x => cb({exists: x.exists, data: () => x.data()}), er)
+      };
+    }
   };
 }
 </script>
@@ -74,19 +129,84 @@ function makeDb(c){
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let db,users=[],tasks=[],me=null,chain=[],ready={u:0,t:0},view='';
+let showRealNames = storeGet('showRealNames') !== '0';
 const sha=async s=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s)))].map(b=>b.toString(16).padStart(2,'0')).join('');
 const U=id=>users.find(u=>u.id===id);
-const nm=id=>(U(id)||{}).name||'(محذوف)';
-const toast=m=>{$('#toast').textContent=m;setTimeout(()=>$('#toast').textContent='',3500)};
-const sess=(v)=>{try{if(v===undefined)return localStorage.getItem('uid');v?localStorage.setItem('uid',v):localStorage.removeItem('uid')}catch(e){return null}};
+
+// إظهار اللقب للأعضاء والإحصائيات، والاسم الحقيقي للمالك حسب خيار الإظهار/الإخفاء
+function dispName(id, opts={}){
+  const u=U(id);
+  if(!u)return '(محذوف)';
+  const nick=(u.nickname||'').trim();
+  const real=(u.name||'').trim();
+  if(opts.forceReal)return real||nick;
+  if(me && me.role==='admin'){
+    if(showRealNames)return real + (nick && nick!==real ? ` (${nick})` : '');
+    return nick || real;
+  }
+  return nick || real;
+}
+const nm=(id,opts)=>dispName(id,opts);
+
+function toast(m){
+  const t=$('#toast');if(!t)return;
+  t.textContent=m;
+  clearTimeout(toast._tm);
+  toast._tm=setTimeout(()=>{$('#toast').textContent=''},4000);
+}
+function handleDbErr(err){
+  const code=(err&&err.code)||'';
+  if(code==='permission-denied'){
+    toast('صلاحيات Firestore تمنع الكتابة! تأكد من قواعد Firestore (Rules).');
+  }else{
+    toast('تعذّر حفظ التغيير: '+(err&&err.message?err.message:'تحقق من الاتصال'));
+  }
+}
+
+const sess=v=>{
+  if(v===undefined)return storeGet('uid');
+  v?storeSet('uid',v):storeSet('uid',null);
+};
+
 function dur(ms){ms=Math.abs(ms);const m=Math.round(ms/60000);if(m>=1440)return Math.floor(m/1440)+' يوم '+(Math.floor(m%1440/60)?Math.floor(m%1440/60)+' س':'');if(m>=60)return Math.floor(m/60)+' س '+(m%60?m%60+' د':'');return m+' د'}
 const left=t=>t.startedAt+t.durMs-Date.now();
-const stars=(r,t,i,can)=>[1,2,3,4,5].map(v=>can?`<button class="star" data-a="rate" data-t="${t}" data-i="${i}" data-v="${v}">${v<=r?'★':'☆'}</button>`:(v<=r?'★':'☆')).join('');
-function avg(uid){const r=[];tasks.forEach(t=>(t.history||[]).forEach(h=>{if(h.uid===uid&&h[rk()])r.push(h[rk()])}));return r.length?(r.reduce((a,b)=>a+b,0)/r.length).toFixed(1)+' / 5 ('+r.length+')':'—'}
+const stars=(r,t,i,can,crit)=>[1,2,3,4,5].map(v=>can?`<button class="star" data-a="rate" data-t="${t}" data-i="${i}" data-v="${v}" data-c="${esc(crit||'')}">${v<=r?'★':'☆'}</button>`:(v<=r?'★':'☆')).join('');
+
+const getCriteria=()=>{
+  const list=Array.isArray(cfg.criteria)&&cfg.criteria.length?cfg.criteria:[{id:'main',name:'التقييم العام'}];
+  return list;
+};
+function entryRating(e){
+  const crits=getCriteria();
+  if(e.ratings && typeof e.ratings==='object'){
+    const vals=crits.map(c=>+e.ratings[c.id]).filter(v=>v>0);
+    if(vals.length)return vals.reduce((a,b)=>a+b,0)/vals.length;
+  }
+  return +e.rating||0;
+}
+function entryPeerRating(e){
+  const crits=getCriteria();
+  if(e.pratings && typeof e.pratings==='object'){
+    const vals=crits.map(c=>+e.pratings[c.id]).filter(v=>v>0);
+    if(vals.length)return vals.reduce((a,b)=>a+b,0)/vals.length;
+  }
+  return +e.prate||0;
+}
+
+function avg(uid){
+  const r=[];
+  tasks.forEach(t=>(t.history||[]).forEach(h=>{
+    if(h.uid===uid){
+      const val=cfg.statsSrc==='peer'?entryPeerRating(h):entryRating(h);
+      if(val>0)r.push(val);
+    }
+  }));
+  return r.length?(r.reduce((a,b)=>a+b,0)/r.length).toFixed(1)+' / 5 ('+r.length+')':'—';
+}
 
 let seen=new Set(),seenFor=null,actx;
-const loadSeen=()=>{if(seenFor===me.id)return;seenFor=me.id;try{seen=new Set(JSON.parse(localStorage.getItem('seen_'+me.id)||'[]'))}catch(e){seen=new Set()}};
-const mark=k=>{seen.add(k);try{localStorage.setItem('seen_'+me.id,JSON.stringify([...seen].slice(-200)))}catch(e){}};
+const loadSeen=()=>{if(!me||seenFor===me.id)return;seenFor=me.id;try{seen=new Set(JSON.parse(storeGet('seen_'+me.id)||'[]'))}catch(e){seen=new Set()}};
+const mark=k=>{if(!me)return;seen.add(k);try{storeSet('seen_'+me.id,JSON.stringify([...seen].slice(-200)))}catch(e){}};
 function beep(){try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();const o=actx.createOscillator(),g=actx.createGain();o.connect(g);g.connect(actx.destination);o.frequency.value=880;g.gain.value=.15;o.start();o.stop(actx.currentTime+.25)}catch(e){}}
 function ping(msg,bad){
   const d=document.createElement('div');d.className='al'+(bad?' bad':'');
@@ -95,17 +215,21 @@ function ping(msg,bad){
   if(!document.title.startsWith('🔔'))document.title='🔔 '+document.title;
 }
 addEventListener('focus',()=>{document.title=document.title.replace('🔔 ','')});
+
 function check(){
+  if(!me)return;
   loadSeen();
   const onc=(k,m,bad)=>{if(!seen.has(k)){mark(k);ping(m,bad)}};
-  if(can('away'))users.filter(u=>u.away&&u.away.status==='pending').forEach(u=>onc('aw'+u.id+':'+u.away.at,'طلب انسحاب مؤقت من '+u.name+' ('+u.away.cycles+' دورات)'));
+  if(can('away'))users.filter(u=>u.away&&u.away.status==='pending').forEach(u=>onc('aw'+u.id+':'+u.away.at,'طلب انسحاب مؤقت من '+nm(u.id)+' ('+u.away.cycles+' دورات)'));
+  if(can('members'))users.filter(u=>u.nameReq&&u.nameReq.status==='pending').forEach(u=>onc('nr'+u.id+':'+u.nameReq.at,'طلب تغيير اسم من '+nm(u.id)+' إلى: '+u.nameReq.newName));
+  if(me.nameReq&&me.nameReq.status&&me.nameReq.status!=='pending')onc('nrd'+me.id+':'+me.nameReq.at+me.nameReq.status,me.nameReq.status==='ok'?'تمت الموافقة على تغيير اسمك':'رُفض طلب تغيير الاسم'+(me.nameReq.reason?': '+me.nameReq.reason:''),me.nameReq.status==='no');
   if(me.away&&me.away.status&&me.away.status!=='pending')onc('ad'+me.id+':'+me.away.at+me.away.status,me.away.status==='ok'?'تمت الموافقة على انسحابك المؤقت':'رُفض طلب انسحابك'+(me.away.reason?': '+me.away.reason:''),me.away.status==='no');
   if(can('orders'))orders.filter(o=>o.status==='pending').forEach(o=>onc('od'+o.id,'طلب شراء جديد: '+o.name+' من '+nm(o.uid)));
   orders.filter(o=>o.uid===me.id&&o.status!=='pending').forEach(o=>onc('od'+o.id+o.status,o.status==='ok'?'تمت الموافقة على شرائك: '+o.name:'رُفض طلب شرائك: '+o.name+(o.reason?' — '+o.reason:''),o.status==='no'));
   runAwards();
-  if(can('members'))users.filter(u=>u.role==='member'&&u.status==='pending').forEach(u=>onc('u'+u.id,'طلب انضمام جديد: '+u.name));
+  if(can('members'))users.filter(u=>u.role==='member'&&u.status==='pending').forEach(u=>onc('u'+u.id,'طلب انضمام جديد: '+nm(u.id)));
   tasks.forEach(t=>{
-    if(t.status==='active'&&t.chain[t.idx]===me.id&&(t.penUntil||0)>Date.now())onc('pt'+t.id+':'+t.penUntil,'عقوبة من المشرف: لا يمكنك تسليم «'+t.title+'» قبل '+dur(t.penUntil-Date.now()),1);
+    if(t.status==='active'&&t.chain[t.idx]===me.id&&isPenActiveOnTask(t,me.id))onc('pt'+t.id+':'+t.penUntil,'عقوبة: لا يمكنك تسليم «'+t.title+'» قبل '+dur(t.penUntil-Date.now()),1);
     if(t.status==='proposed'&&can('tasks'))onc('pp'+t.id,'اقتراح مهمة جديد: '+t.title+' من '+nm(t.proposedBy));
     if(t.proposedBy&&t.proposedBy===me.id){
       if(t.status==='rejected')onc('pr'+t.id,'رُفض اقتراحك: '+t.title+(t.reason?' — '+t.reason:''),1);
@@ -130,12 +254,29 @@ function check(){
     }else if(staff()&&left(t)<0)once(k2,'تأخر '+nm(t.chain[t.idx])+' في مهمة: '+t.title,1);
   });
 }
+
 function render(){
-  const v=!(ready.u&&ready.t)?'load':!users.length?'setup':!me?'login'+lmode:me.role+tab+(me.role==='sup'?JSON.stringify(me.perms||{}):'')+(me.role==='member'?JSON.stringify([me.mp||0,cfg.mp||0]):'');
+  const v=!(ready.u&&ready.t)?'load':!users.length?'setup':!me?'login'+lmode:me.role+tab+(me.role==='sup'?JSON.stringify(me.perms||{}):'')+(me.role==='member'?JSON.stringify([me.mp||0,cfg.mp||0]):'')+'_'+(showRealNames?1:0);
   if(v!==view){view=v;shell(v)}
   if(me){picks();lists();check()}
 }
-const PERMS={tasks:'إنشاء المهام وتعديل ترتيبها وحذفها',approve:'الموافقة على التسليم المبكر',swap:'قبول طلبات التبديل',mperm:'التحكم بصلاحيات الأعضاء',away:'قبول طلبات الانسحاب المؤقت',punish:'فرض العقوبات',pts:'إضافة وخصم النقاط',shop:'إدارة المتجر (إضافة وتعديل وإخفاء المنتجات)',orders:'الموافقة على طلبات الشراء',members:'إضافة الأعضاء وحذفهم',rate:'التقييم والملاحظات',force:'التسليم الإجباري للتالي',pw:'عرض وتعديل كلمات سر الأعضاء'};
+
+const PERMS={
+  tasks:'إنشاء المهام وتعديل ترتيبها وحذفها',
+  approve:'الموافقة على التسليم المبكر',
+  swap:'قبول طلبات التبديل',
+  mperm:'التحكم بصلاحيات الأعضاء',
+  away:'قبول طلبات الانسحاب المؤقت',
+  punish:'فرض العقوبات وإدارتها',
+  pts:'إضافة وخصم النقاط',
+  shop:'إدارة المتجر (إضافة وتعديل وإخفاء المنتجات)',
+  orders:'الموافقة على طلبات الشراء',
+  members:'إضافة الأعضاء وطلبات تغيير الاسم والانضمام',
+  rate:'التقييم والملاحظات وبنود التقييم',
+  force:'التسليم الإجباري للتالي',
+  pw:'عرض وتعديل كلمات سر الأعضاء'
+};
+
 let tab='tasks';
 const staff=()=>!!me&&(me.role==='admin'||me.role==='sup');
 const can=p=>!!me&&(me.role==='admin'||(me.role==='sup'&&p!=='own'&&!!(me.perms||{})[p]));
@@ -144,27 +285,79 @@ let lmode='in';
 const lmsg=(t,c)=>{const e=$('#lmsg');if(e){e.textContent=t;e.className=c||'rd'}};
 const linkOf=()=>location.href.split('#')[0]+'#c='+encodeURIComponent(btoa(JSON.stringify(getCfg()||{})));
 let pwOpen=false,pts=[],ptsReady=0,shop=[],orders=[];
-const hq=()=>{try{return localStorage.getItem('hq')==='1'}catch(e){return false}};
+const hq=()=>{return storeGet('hq')==='1'};
 const fi=(a,id)=>[...document.querySelectorAll('['+a+']')].find(x=>x.getAttribute(a)===id);
-const MP={propose:'اقتراح مهام',swap:'طلب تبديل الدور',early:'طلب تسليم مبكر',away:'طلب انسحاب مؤقت',prate:'تقييم من سلّمه المهمة',chpw:'تغيير كلمة السر',stats:'رؤية الترتيب والإحصائيات'};
+const MP={propose:'اقتراح مهام',swap:'طلب تبديل الدور',early:'طلب تسليم مبكر',away:'طلب انسحاب مؤقت',prate:'تقييم من سلّمه المهمة',chpw:'تغيير كلمة السر',stats:'رؤية الترتيب والإحصائيات',chname:'طلب تغيير الاسم/اللقب'};
 const mcan=k=>{if(!me||me.role!=='member')return true;const o=me.mp&&me.mp[k];if(typeof o==='boolean')return o;return(cfg.mp||{})[k]!==false};
 const bal=u=>pts.filter(p=>p.uid===u).reduce((a,p)=>a+(+p.amt||0),0);
-const balCard=()=>me&&me.role==='member'?`<div class="card cur"><div class="top"><b>رصيد نقاطك: ${bal(me.id)}</b><span class="badge">🛒 المتجر</span></div><div class="mu">شاهد منتجات المتجر من تبويب «المتجر».</div>${pts.filter(p=>p.uid===me.id).sort((a,b)=>b.at-a.at).slice(0,3).map(p=>`<div class="mu">${p.amt>0?'+':''}${p.amt} · ${esc(p.reason)}</div>`).join('')}</div>`:'';
-function shopHTML(){
-  const mg=can('shop'),list=[...shop].sort((a,b)=>(a.at||0)-(b.at||0)).filter(p=>mg||p.visible!==false),b=me&&me.role==='member'?bal(me.id):null,pend=b!==null?orders.filter(o=>o.uid===me.id&&o.status==='pending').reduce((x,o)=>x+o.price,0):0,av=b===null?0:b-pend;
-  return(b!==null?`<div class="card cur"><b>رصيدك: ${b} نقطة</b>${pend?`<div class="mu">محجوز لطلبات معلّقة: ${pend}</div>`:''}</div>`:'')+(list.map(p=>{const id=esc(p.id),vis=p.visible!==false;
-    if(!mg)return `<div class="card"><div class="top"><b>${esc(p.name)}</b><span class="badge">${p.price} نقطة</span></div>${p.desc?`<div class="mu">${esc(p.desc)}</div>`:''}${b!==null?`<div class="${av>=p.price?'ok':'mu'}">${av>=p.price?'نقاطك تكفي':'ينقصك '+(p.price-av)+' نقطة'}</div><div class="row"><button class="p" data-a="buy" data-id="${id}"${av>=p.price?'':' disabled'}>طلب شراء</button></div>`:''}</div>`;
-    return `<div class="card${vis?'':' mu'}"><div class="top"><b>${vis?'':'🙈 '}${esc(p.name)}</b><span class="badge">${p.price} نقطة</span></div><div class="row"><input data-shn="${id}" value="${esc(p.name)}" placeholder="الاسم" style="flex:1"><input type="number" min="0" data-shp="${id}" value="${p.price}" style="width:90px"></div><div class="row"><input data-shd="${id}" value="${esc(p.desc||'')}" placeholder="الوصف" style="flex:1"></div><div class="row"><button class="p" data-a="shsave" data-id="${id}">حفظ التعديل</button><button data-a="shvis" data-id="${id}">${vis?'إخفاء':'إظهار'}</button><button class="d" data-a="shdel" data-id="${id}">حذف</button></div></div>`}).join('')||'<div class="mu">لا توجد منتجات بعد</div>');
+
+// هل العقوبة سارية على هذه المهمة؟
+function isPenActiveOnTask(t, uid){
+  if(!(t.penUntil && t.penUntil > Date.now()))return false;
+  if(!t.penTargetTaskId || t.penTargetTaskId === 'ANY')return true;
+  return t.penTargetTaskId === t.id && t.chain[t.idx] === uid;
 }
+
+function shopHTML(){
+  const mg=can('shop');
+  const list=[...shop].sort((a,b)=>(a.at||0)-(b.at||0)).filter(p=>mg||p.visible!==false);
+  const b=me&&me.role==='member'?bal(me.id):null;
+  const pend=b!==null?orders.filter(o=>o.uid===me.id&&o.status==='pending').reduce((x,o)=>x+o.price,0):0;
+  const av=b===null?0:b-pend;
+
+  // منتج حذف النفس من الدورة الحالية في مهمة معينة
+  const selfSkipEnabled = cfg.selfSkipEnabled !== false;
+  const selfSkipPrice = Math.max(0, +(cfg.selfSkipPrice ?? 15));
+  const myCycleTasks = me && me.role==='member'
+    ? tasks.filter(t=>t.status==='active' && t.chain.includes(me.id) && !((t.cycleSkip||{})[me.id]))
+    : [];
+
+  let selfSkipBox = '';
+  if(mg){
+    selfSkipBox = `<div class="card cur">
+      <div class="top"><b>🎟️ ميزة حذف النفس من الدورة الحالية (لمهمة محددة)</b><span class="badge">${selfSkipEnabled?'مفعّلة':'مقفلة'}</span></div>
+      <div class="mu">يستخدم العضو نقاطه لحذف نفسه من الدورة الحالية في مهمة يختارها.</div>
+      <div class="row" style="margin-top:8px">
+        <label class="row" style="margin:0"><input type="checkbox" data-a="cfg" data-k="selfSkipEnabled"${selfSkipEnabled?' checked':''}> تفعيل الميزة</label>
+        <span>السعر بالنقاط:</span>
+        <input type="number" min="0" id="ssPriceInp" value="${selfSkipPrice}" style="width:95px">
+        <button class="p" data-a="saveSkipCfg">حفظ السعر</button>
+      </div>
+    </div>`;
+  }else if(me && me.role==='member' && selfSkipEnabled){
+    selfSkipBox = `<div class="card cur">
+      <div class="top"><b>🎟️ حذف نفسي من الدورة الحالية</b><span class="badge">${selfSkipPrice} نقطة</span></div>
+      <div class="mu">اختر المهمة التي تريد تخطي دورك فيها في هذه الدورة فقط:</div>
+      ${myCycleTasks.length ? `
+        <div class="row" style="margin-top:8px">
+          <select id="ssTaskSel" style="flex:1">${myCycleTasks.map(t=>`<option value="${esc(t.id)}">${esc(t.title)} (الدور عند ${esc(nm(t.chain[t.idx]))})</option>`).join('')}</select>
+          <button class="p" data-a="buySelfSkip"${av>=selfSkipPrice?'':' disabled'}>تطبيق (${selfSkipPrice} نقطة)</button>
+        </div>
+        <div class="${av>=selfSkipPrice?'ok':'mu'}">${av>=selfSkipPrice?'رصيدك المتاح يكفي':'ينقصك '+Math.max(0,selfSkipPrice-av)+' نقطة'}</div>
+      ` : `<div class="mu">لا توجد مهام نشطة في دورتها الحالية يمكنك الانسحاب منها الآن.</div>`}
+    </div>`;
+  }
+
+  return selfSkipBox +
+    (b!==null?`<div class="card"><b>رصيدك: ${b} نقطة</b>${pend?`<div class="mu">محجوز لطلبات معلّقة: ${pend}</div>`:''}</div>`:'') +
+    (list.map(p=>{
+      const id=esc(p.id),vis=p.visible!==false;
+      if(!mg)return `<div class="card"><div class="top"><b>${esc(p.name)}</b><span class="badge">${p.price} نقطة</span></div>${p.desc?`<div class="mu">${esc(p.desc)}</div>`:''}${b!==null?`<div class="${av>=p.price?'ok':'mu'}">${av>=p.price?'نقاطك تكفي':'ينقصك '+(p.price-av)+' نقطة'}</div><div class="row"><button class="p" data-a="buy" data-id="${id}"${av>=p.price?'':' disabled'}>طلب شراء</button></div>`:''}</div>`;
+      return `<div class="card${vis?'':' mu'}"><div class="top"><b>${vis?'':'🙈 '}${esc(p.name)}</b><span class="badge">${p.price} نقطة</span></div><div class="row"><input data-shn="${id}" value="${esc(p.name)}" placeholder="الاسم" style="flex:1"><input type="number" min="0" data-shp="${id}" value="${p.price}" style="width:90px"></div><div class="row"><input data-shd="${id}" value="${esc(p.desc||'')}" placeholder="الوصف" style="flex:1"></div><div class="row"><button class="p" data-a="shsave" data-id="${id}">حفظ التعديل</button><button class="a" data-a="shvis" data-id="${id}">${vis?'إخفاء':'إظهار'}</button><button class="d" data-a="shdel" data-id="${id}">حذف</button></div></div>`;
+    }).join('')||'<div class="mu">لا توجد منتجات أخرى</div>');
+}
+
 function ordersHTML(){
   const pend=orders.filter(o=>o.status==='pending').sort((a,b)=>a.at-b.at),done=orders.filter(o=>o.status!=='pending').sort((a,b)=>(b.decided||0)-(a.decided||0)).slice(0,5);
   return(pend.map(o=>`<div class="card cur"><b>${esc(nm(o.uid))}</b> يطلب شراء <b>${esc(o.name)}</b> بـ ${o.price} نقطة<div class="mu">رصيده: ${bal(o.uid)} نقطة</div><div class="row" style="margin-top:8px"><button class="p" data-a="ook" data-id="${esc(o.id)}">موافقة وخصم النقاط</button></div><div class="row"><input data-r="${esc(o.id)}" placeholder="سبب الرفض" style="flex:1"><button class="d" data-a="ono" data-id="${esc(o.id)}">رفض</button></div></div>`).join('')||'<div class="mu">لا توجد طلبات معلّقة</div>')+done.map(o=>`<div class="mu">${o.status==='ok'?'✅':'❌'} ${esc(nm(o.uid))}: ${esc(o.name)}${o.status==='no'?' — '+esc(o.reason||''):''}</div>`).join('');
 }
+
 function myOrdersHTML(){
   return orders.filter(o=>o.uid===me.id).sort((a,b)=>b.at-a.at).slice(0,10).map(o=>`<div class="card"><b>${esc(o.name)}</b> · ${o.price} نقطة<div>${o.status==='pending'?'<span class="wr">بانتظار موافقة المشرف</span>':o.status==='ok'?'<span class="ok">تمت الموافقة وخُصمت النقاط</span>':'<span class="rd">رُفض: '+esc(o.reason||'')+'</span>'}</div></div>`).join('')||'<div class="mu">لا توجد طلبات</div>';
 }
+
 function doExport(){
-  const blob=new Blob([JSON.stringify({v:2,at:Date.now(),users,tasks,pts,shop,orders,cfg})],{type:'application/json'}),a=document.createElement('a');
+  const blob=new Blob([JSON.stringify({v:3,at:Date.now(),users,tasks,pts,shop,orders,cfg})],{type:'application/json'}),a=document.createElement('a');
   a.href=URL.createObjectURL(blob);a.download='tasks-backup-'+new Date().toISOString().slice(0,10)+'.json';document.body.appendChild(a);a.click();a.remove();
 }
 async function doImport(txt){
@@ -172,9 +365,10 @@ async function doImport(txt){
   if(users.length&&!(me&&me.role==='admin'))return toast('الاستيراد متاح للمالك فقط');
   if(users.length&&!confirm('سيتم استبدال البيانات المتطابقة. متابعة؟'))return;
   for(const [c,arr] of [['users',j.users],['tasks',j.tasks],['pts',j.pts],['shop',j.shop],['orders',j.orders]])for(const o of(arr||[])){const {id,...r}=o;if(id)await db.doc(c+'/'+id).set(r)}
-  if(j.cfg)await db.doc('cfg/main').set(j.cfg);
+  if(j.cfg)await db.doc('cfg/main').set(j.cfg,{merge:true});
   toast('تم الاستيراد');
 }
+
 function runAwards(){
   if(!staff()||!ptsReady||!(cfg.ptsWeek>0||cfg.ptsMonth>0))return;
   const n=new Date(),d0=new Date(n.getFullYear(),n.getMonth(),n.getDate()),ws=new Date(d0);ws.setDate(d0.getDate()-d0.getDay());
@@ -188,25 +382,38 @@ function runAwards(){
     db.doc('pts/'+id).set({uid:r[0].u.id,amt,reason:lab,kind:'award',by:'',at:Date.now()});
   });
 }
+
 function posInfo(t){
   if(t.status!=='active'||!t.chain.includes(me.id)||t.chain[t.idx]===me.id)return null;
-  let tt={...t,skip:{...(t.skip||{})}};const names=[];
+  let tt={...t,skip:{...(t.skip||{})},cycleSkip:{...(t.cycleSkip||{})}};const names=[];
   for(let k=0;k<t.chain.length*3+2;k++){
     names.push(nm(tt.chain[tt.idx]));
     const r=route(tt);if(!r)return null;
     if(r.uid===me.id)return{ahead:names.length,names};
-    tt={...tt,idx:r.idx,chain:r.chain,base:r.base,skip:r.sk,nsw:r.nsw};
+    tt={...tt,idx:r.idx,chain:r.chain,base:r.base,skip:r.sk,cycleSkip:r.csk,nsw:r.nsw};
   }
   return null;
 }
+
 function shell(v){
   const a=$('#app');
   if(v==='load'){a.innerHTML='<div class="auth mu">جارٍ التحميل…</div>';return}
   if(v==='setup'){a.innerHTML=`<div class="auth card"><div class="logo">✅</div><h1>إعداد حساب المالك</h1><p class="mu">الحساب الأول يملك كل الصلاحيات، ويستطيع إضافة مشرفين وتحديد صلاحياتهم.</p><input id="n" placeholder="الاسم"><input id="p" type="password" placeholder="كلمة السر"><button class="p" data-a="setup">إنشاء الحساب</button><hr style="border:0;border-top:1px solid var(--bd);margin:14px 0"><div class="mu">عندك نسخة احتياطية سابقة؟ استوردها بدل إنشاء حساب جديد:</div><input type="file" id="impf" accept=".json,application/json"></div>`;return}
   if(v.startsWith('login')){a.innerHTML=lmode==='reg'?`<div class="auth card"><div class="logo">📝</div><h1>طلب انضمام</h1><p class="mu">اكتب اسمك وكلمة سر، وسينتظر طلبك موافقة أحد المشرفين.</p><input id="rn" placeholder="الاسم"><input id="rp" type="password" placeholder="كلمة السر (4 أحرف على الأقل)"><div id="lmsg" class="rd" style="margin-bottom:8px"></div><button class="p" data-a="reg">إرسال الطلب</button><button data-a="lm" data-k="in">رجوع لتسجيل الدخول</button></div>`:`<div class="auth card"><div class="logo">✅</div><h1>سلسلة المهام</h1><p class="mu">سجّل الدخول للمتابعة</p><input id="n" placeholder="الاسم"><input id="p" type="password" placeholder="كلمة السر"><div id="lmsg" class="rd" style="margin-bottom:8px"></div><button class="p" data-a="login">دخول</button><button data-a="lm" data-k="reg">ليس لدي حساب؟ طلب انضمام</button></div>`;return}
-  const st=staff(),tabs=st?[['tasks','المهام'],['people','الأشخاص'],['stats','الإحصائيات'],['shop','المتجر']]:[['tasks','مهامي'],mcan('propose')?['prop','اقتراح مهمة']:null,mcan('stats')?['stats','الترتيب']:null,['shop','المتجر'],['hist','سجلي']].filter(Boolean);
+
+  const st=staff();
+  // فصل النقاط في أيقونة لوحدها والعقوبات في أيقونة لوحدها
+  const tabs = st
+    ? [['tasks','📋 المهام'],['people','👥 الأشخاص'],['points','💰 النقاط'],['punish','⚖️ العقوبات'],['stats','📊 الإحصائيات'],['shop','🛒 المتجر']]
+    : [['tasks','📋 مهامي'], mcan('propose')?['prop','➕ اقتراح']:null, ['points','💰 نقاطي'], ['punish','⚖️ عقوباتي'], mcan('stats')?['stats','📊 الترتيب']:null, ['shop','🛒 المتجر'], ['hist','📜 سجلي']].filter(Boolean);
+
   const role=me.role==='admin'?'مالك':me.role==='sup'?'مشرف':'عضو';
-  const head=`<header class="hd"><div><h1>سلسلة المهام</h1><span class="mu">${esc(me.name)} · ${role}</span></div><div class="row">${window.Notification&&Notification.permission==='default'?'<button data-a="notif">🔔 الإشعارات</button>':''}${me.role==='admin'?'<button data-a="copylink">🔗 رابط الأعضاء</button> ':''}${mcan('chpw')?'<button data-a="pwt">🔑</button> ':''}<button data-a="logout">خروج</button></div></header><nav class="tabs">${tabs.map(([k,l])=>`<button class="${tab===k?'on':''}" data-a="tab" data-k="${k}">${l}</button>`).join('')}</nav>`;
+  const nameToggleBtn = me.role==='admin'
+    ? `<button data-a="togReal">${showRealNames?'🙈 إخفاء الأسماء الحقيقية':'👁️ إظهار الأسماء الحقيقية'}</button>`
+    : '';
+  const nickLabel = me.role==='member' ? ` · اللقب: ${esc(me.nickname||me.name)}` : '';
+  const head=`<header class="hd"><div><h1>سلسلة المهام</h1><span class="mu">${esc(me.name)}${nickLabel} · ${role}</span></div><div class="row">${nameToggleBtn}${window.Notification&&Notification.permission==='default'?'<button data-a="notif">🔔 الإشعارات</button>':''}${me.role==='admin'?'<button data-a="copylink">🔗 رابط الأعضاء</button>':''}${mcan('chpw')?'<button data-a="pwt">🔑</button>':''}<button data-a="logout">خروج</button></div></header><nav class="tabs">${tabs.map(([k,l])=>`<button class="${tab===k?'on':''}" data-a="tab" data-k="${k}">${l}</button>`).join('')}</nav>`;
+
   const newTask=`<h2>مهمة جديدة</h2><div class="card">
    <div class="row"><input id="tt" placeholder="عنوان المهمة" style="flex:1"></div>
    <div class="row"><span>مدة كل شخص:</span><input id="td" type="number" min="1" value="1" style="width:80px"><select id="tu"><option value="60000">دقيقة</option><option value="3600000" selected>ساعة</option><option value="86400000">يوم</option></select></div>
@@ -215,105 +422,303 @@ function shell(v){
    <div class="mu">اضغط على الأشخاص بالترتيب لبناء السلسلة:</div><div id="pick"></div>
    <div class="mu">السلسلة (اضغط للإزالة):</div><div id="chain"></div>
    <div class="row" style="margin-top:8px"><button class="p" data-a="mk">إنشاء المهمة</button></div></div>`;
-  const addP=`<div class="card"><h3>إضافة شخص</h3><div class="row"><input id="un" placeholder="الاسم"><input id="up" type="text" placeholder="كلمة السر"><button class="p" data-a="addu">إضافة</button></div></div>`;
+
+  const addP=`<div class="card"><h3>إضافة شخص</h3><div class="row"><input id="un" placeholder="الاسم الحقيقي"><input id="unick" placeholder="اللقب الظاهر (اختياري)"><input id="up" type="text" placeholder="كلمة السر"><button class="p" data-a="addu">إضافة</button></div></div>`;
   const addS=`<div class="card"><h3>إضافة مشرف</h3><div class="row"><input id="sn" placeholder="الاسم"><input id="sp" type="text" placeholder="كلمة السر"></div><div class="mu">الصلاحيات:</div>${Object.keys(PERMS).map(k=>`<label class="row"><input type="checkbox" data-pk="${k}"${['pw','mperm','punish','pts','shop','orders'].includes(k)?'':' checked'}> ${PERMS[k]}</label>`).join('')}<button class="p" data-a="addsup">إضافة المشرف</button></div>`;
   const propForm=`<h2>اقتراح مهمة</h2><div class="card"><div class="row"><input id="qt" placeholder="عنوان المهمة" style="flex:1"></div><div class="row"><span>مدة كل شخص:</span><input id="qd" type="number" min="1" value="1" style="width:80px"><select id="qu"><option value="60000">دقيقة</option><option value="3600000" selected>ساعة</option><option value="86400000">يوم</option></select></div><div class="mu">اختر الأعضاء الذين تريدهم معك بالترتيب (أنت الأول تلقائيًا):</div><div id="pick"></div><div class="mu">الأعضاء المختارون (اضغط للإزالة):</div><div id="chain"></div><div class="row" style="margin-top:8px"><button class="p" data-a="propose">إرسال الاقتراح</button></div></div><h2>اقتراحاتي</h2><div id="myprops"></div>`;
-  const bkCard='<div class="card"><div class="row"><button data-a="exp">تصدير البيانات (ملف احتياطي)</button></div><div class="mu">استيراد نسخة احتياطية (يستبدل البيانات المتطابقة):</div><input type="file" id="impf" accept=".json,application/json"></div>';
+  const bkCard=`<div class="card"><div class="row"><button data-a="exp">تصدير البيانات (ملف احتياطي)</button></div><div class="mu">استيراد نسخة احتياطية (يستبدل البيانات المتطابقة):</div><input type="file" id="impf" accept=".json,application/json"><details style="margin-top:10px"><summary class="mu" style="cursor:pointer">قواعد Firestore المقترحة لضمان الحفظ وعدم الرفض</summary><pre class="rules">rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if true;
+    }
+  }
+}</pre></details></div>`;
   const pwBox='<div class="card"><h3>تغيير كلمة السر</h3><div class="row"><input id="op" type="password" placeholder="الحالية"><input id="np" type="password" placeholder="الجديدة (4 أحرف على الأقل)"><button class="p" data-a="chpw">حفظ</button></div></div>';
-  const shopForm='<h2>إضافة منتج</h2><div class="card"><div class="row"><input id="shn" placeholder="اسم المنتج" style="flex:1"><input id="shp" type="number" min="0" placeholder="السعر بالنقاط" style="width:130px"></div><div class="row"><input id="shd" placeholder="الوصف" style="flex:1"></div><label class="row"><input type="checkbox" id="shv" checked> ظاهر للأعضاء</label><button class="p" data-a="shadd">إضافة المنتج</button></div><h2>المنتجات</h2>';
+  const shopForm='<h2>إضافة منتج</h2><div class="card"><div class="row"><input id="shn" placeholder="اسم المنتج" style="flex:1"><input type="number" min="0" placeholder="السعر بالنقاط" style="width:130px"></div><div class="row"><input id="shd" placeholder="الوصف" style="flex:1"></div><label class="row"><input type="checkbox" id="shv" checked> ظاهر للأعضاء</label><button class="p" data-a="shadd">إضافة المنتج</button></div><h2>المنتجات</h2>';
+
   let body;
-  if(st&&tab==='tasks')body=(can('approve')||can('swap')?'<h2>طلبات تنتظر الموافقة</h2><div id="appr"></div>':'')+(can('tasks')?'<h2>مهام مقترحة</h2><div id="props"></div>'+newTask:'')+'<h2>المهام</h2><div id="tasks"></div>';
-  else if(tab==='prop'&&!st)body=propForm;
-  else if(tab==='shop')body=(can('orders')?'<h2>طلبات الشراء</h2><div id="orders"></div>':'')+(can('shop')?shopForm:'<h2>المتجر</h2>')+'<div id="shopl"></div>'+(me.role==='member'?'<h2>طلباتي</h2><div id="myorders"></div>':'');
-  else if(tab==='stats')body='<div id="stat"></div>';
-  else if(st)body=(can('members')?'<h2>طلبات الانضمام</h2><div id="joins"></div><h2>إضافة</h2>'+addP:'')+(can('away')?'<h2>طلبات الانسحاب</h2><div id="aways"></div>':'')+'<h2>الأعضاء</h2><div id="members"></div>'+((me.role==='admin'||can('mperm'))?'<h2>الإعدادات</h2><div id="settings"></div>':'')+(me.role==='admin'?'<h2>نسخة احتياطية</h2>'+bkCard:'')+(me.role==='admin'?'<h2>المشرفون وحسابي</h2>'+addS+'<div id="sups"></div>':'');
-  else if(tab==='tasks')body='<h2>طلبات التسليم إليّ</h2><div id="reqs"></div><h2>قيّم من سلّمك المهمة</h2><div id="peer"></div><h2>مهامي الحالية</h2><div id="mine"></div><h2>قادمة إليّ</h2><div class="row"><button data-a="hq">'+(hq()?'إظهار':'إخفاء')+' ترتيب الانتظار</button></div><div id="next"></div>'+(mcan('away')?'<h2>انسحاب مؤقت</h2><div id="away"></div>':'');
-  else body='<div id="hist"></div>';
-  a.innerHTML=head+(pwOpen?pwBox:'')+body;
+  if(st && tab==='tasks'){
+    body = (can('approve')||can('swap') ? '<h2>طلبات تنتظر الموافقة</h2><div id="appr"></div>' : '') +
+           (can('tasks') ? '<h2>مهام مقترحة</h2><div id="props"></div>' + newTask : '') +
+           '<h2>المهام</h2><div id="tasks"></div>';
+  }else if(st && tab==='points'){
+    body = '<h2>إدارة النقاط</h2><div id="pointsPanel"></div>';
+  }else if(st && tab==='punish'){
+    body = '<h2>إدارة العقوبات</h2><div id="punishPanel"></div>';
+  }else if(tab==='prop' && !st){
+    body = propForm;
+  }else if(tab==='points' && !st){
+    body = '<h2>رصيدي وسجل النقاط</h2><div id="pointsPanel"></div>';
+  }else if(tab==='punish' && !st){
+    body = '<h2>عقوباتي</h2><div id="punishPanel"></div>';
+  }else if(tab==='shop'){
+    body = (can('orders') ? '<h2>طلبات الشراء</h2><div id="orders"></div>' : '') +
+           (can('shop') ? shopForm : '<h2>المتجر</h2>') +
+           '<div id="shopl"></div>' +
+           (me.role==='member' ? '<h2>طلباتي</h2><div id="myorders"></div>' : '');
+  }else if(tab==='stats'){
+    body = '<div id="stat"></div>';
+  }else if(st){
+    body = (can('members') ? '<h2>طلبات الانضمام وتغيير الأسماء</h2><div id="joins"></div><h2>إضافة شخص</h2>' + addP : '') +
+           (can('away') ? '<h2>طلبات الانسحاب المؤقت</h2><div id="aways"></div>' : '') +
+           '<h2>الأعضاء</h2><div id="members"></div>' +
+           ((me.role==='admin'||can('mperm')||can('rate')) ? '<h2>الإعدادات وبنود التقييم</h2><div id="settings"></div>' : '') +
+           (me.role==='admin' ? '<h2>نسخة احتياطية</h2>' + bkCard : '') +
+           (me.role==='admin' ? '<h2>المشرفون</h2>' + addS + '<div id="sups"></div>' : '');
+  }else if(tab==='tasks'){
+    body = '<h2>طلبات التسليم إليّ</h2><div id="reqs"></div>' +
+           '<h2>قيّم من سلّمك المهمة</h2><div id="peer"></div>' +
+           '<h2>مهامي الحالية</h2><div id="mine"></div>' +
+           '<h2>قادمة إليّ</h2><div class="row"><button data-a="hq">' + (hq()?'إظهار':'إخفاء') + ' ترتيب الانتظار</button></div><div id="next"></div>' +
+           (mcan('chname') ? '<h2>اللقب وطلب تغيير الاسم</h2><div id="profileBox"></div>' : '') +
+           (mcan('away') ? '<h2>انسحاب مؤقت</h2><div id="away"></div>' : '');
+  }else{
+    body = '<div id="hist"></div>';
+  }
+  a.innerHTML = head + (pwOpen?pwBox:'') + body;
 }
+
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.target.id==='p'||e.target.id==='rp')){const b=document.querySelector('[data-a="login"],[data-a="setup"],[data-a="reg"]');if(b)b.click()}});
+
 function picks(){
   if(!$('#pick'))return;
   chain=chain.filter(id=>U(id));
-  $('#pick').innerHTML=users.filter(u=>u.role==='member'&&isAct(u)).filter(u=>staff()||u.id!==me.id).map(u=>`<button class="chip" data-a="pick" data-id="${esc(u.id)}">${esc(u.name)}</button>`).join('')||'<span class="mu">أضف أشخاصًا أولًا</span>';
+  $('#pick').innerHTML=users.filter(u=>u.role==='member'&&isAct(u)).filter(u=>staff()||u.id!==me.id).map(u=>`<button class="chip" data-a="pick" data-id="${esc(u.id)}">${esc(nm(u.id))}</button>`).join('')||'<span class="mu">أضف أشخاصًا أولًا</span>';
   $('#chain').innerHTML=chain.map((id,i)=>`<button class="chip cur" data-a="unpick" data-i="${i}">${i+1}. ${esc(nm(id))}</button>`).join('')||'<span class="mu">—</span>';
 }
+
+// منطق المسار والتخطي والتبديل
 function route(t){
-  const n=t.chain.length,sk={...(t.skip||{})},cur=t.chain[t.idx];let ch=t.chain,base=t.base||null,i=t.idx,nsw=t.nsw||[];const skipped=[];
-  for(let step=0;step<n;step++){
+  const n=t.chain.length;
+  if(!n)return null;
+  const sk={...(t.skip||{})};
+  const csk={...(t.cycleSkip||{})};
+  const cur=t.chain[t.idx];
+  let ch=[...t.chain], base=t.base? [...t.base] : null, i=t.idx, nsw=[...(t.nsw||[])];
+  const skipped=[];
+
+  for(let step=0;step<n*2+2;step++){
     i++;
-    if(i>=ch.length){if(!t.loop)return null;i=0;if(base){ch=base;base=null}for(const w of nsw){if(w.perm){ch=swapIn(ch,w.a,w.b);if(base)base=swapIn(base,w.a,w.b)}else{if(!base)base=ch;ch=swapIn(ch,w.a,w.b)}}nsw=[]}
+    if(i>=ch.length){
+      if(!t.loop)return null;
+      i=0;
+      // بداية دورة جديدة: تصفير حذف النفس الخاص بالدورة السابقة، وتطبيق التبديلات المجدولة للدورة الجديدة
+      Object.keys(csk).forEach(k=>delete csk[k]);
+      if(base){ch=[...base];base=null}
+      for(const w of nsw){
+        if(w.perm){
+          ch=swapIn(ch,w.a,w.b);
+          if(base)base=swapIn(base,w.a,w.b);
+        }else{
+          if(!base)base=[...ch];
+          ch=swapIn(ch,w.a,w.b);
+        }
+      }
+      nsw=[];
+    }
     const u=ch[i];
-    if(u!==cur&&(sk[u]||0)>0){sk[u]--;skipped.push(u);continue}
-    return{uid:u,idx:i,chain:ch,base,sk,skipped,nsw};
+    if(u!==cur && (csk[u])){
+      skipped.push(u);
+      continue;
+    }
+    if(u!==cur && (sk[u]||0)>0){
+      sk[u]--;
+      skipped.push(u);
+      continue;
+    }
+    return{uid:u,idx:i,chain:ch,base,sk,csk,skipped,nsw};
   }
   return null;
 }
+
 const nextOf=t=>{const r=route(t);return r?r.uid:null};
-const lg=(t,type,from,to,reason)=>[...(t.log||[]),{type,from,to:to||'',reason:reason||'',at:Date.now()}].slice(-40);
-const canHand=t=>{const n=Date.now();return(n>=t.startedAt+(t.minMs||0)||!!(t.early&&t.early.status==='ok'))&&n>=(t.penUntil||0)};
+const lg=(t,type,from,to,reason)=>[...(t.log||[]),{type,from,to:to||'',reason:reason||'',at:Date.now()}].slice(-50);
+const canHand=t=>{const n=Date.now();return(n>=t.startedAt+(t.minMs||0)||!!(t.early&&t.early.status==='ok'))&&!isPenActiveOnTask(t,t.chain[t.idx])};
 const swapIn=(c,a,b)=>{c=[...c];const i=c.indexOf(a),j=c.indexOf(b);if(i<0||j<0)return c;[c[i],c[j]]=[c[j],c[i]];return c};
+
 async function advance(t,type,reason,now){
   now=now||Date.now();
   const r=route(t),cur=t.chain[t.idx],late=now>t.startedAt+t.durMs;
-  const h=[...(t.history||[]),{uid:cur,to:r?r.uid:'',start:t.startedAt,end:now,late}].slice(-200);
+  const h=[...(t.history||[]),{uid:cur,to:r?r.uid:'',start:t.startedAt,end:now,late}].slice(-250);
   let lgs=lg(t,type,cur,r?r.uid:'',reason);
-  if(r&&r.skipped.length)lgs=[...lgs,{type:'skip',from:cur,to:'',reason:r.skipped.map(x=>nm(x)).join('، '),at:now}].slice(-40);
-  const u={history:h,startedAt:now,status:r?'active':'done',pending:null,swap:null,early:null,penUntil:0,log:lgs};
-  if(r){u.idx=r.idx;u.chain=r.chain;u.base=r.base;u.skip=r.sk;u.nsw=r.nsw;
-    const pn=(U(r.uid)||{}).pen;if(pn&&pn.left>0){u.penUntil=now+pn.extraMs;db.doc('users/'+r.uid).update({pen:pn.left>1?{...pn,left:pn.left-1}:null})}}
-  const amt=(cfg.ptsStage||0)+(late?0:(cfg.ptsOnTime||0));
-  if(amt>0)db.collection('pts').add({uid:cur,amt,reason:'إنجاز مرحلة: '+t.title,kind:'stage',by:'',at:now});
-  await db.doc('tasks/'+t.id).update(u);
-}
-async function applySwap(t,markMe){
-  const s0=t.swap,iA=t.chain.indexOf(s0.from),iB=t.chain.indexOf(s0.to);
-  if(iA<t.idx||iB<t.idx){
-    if(!t.loop){await db.doc('tasks/'+t.id).update({swap:null,log:lg(t,'swno',s0.from,s0.to,'انتهى دور أحدهما ولا توجد دورة تالية')});toast('تعذّر التبديل: لا توجد دورة تالية');return}
-    await db.doc('tasks/'+t.id).update({swap:null,nsw:[...(t.nsw||[]),{a:s0.from,b:s0.to,perm:!!s0.perm}],log:lg(t,'swsched',s0.from,s0.to,s0.perm?'دائم':'مرة واحدة')});return;
+  if(r&&r.skipped.length)lgs=[...lgs,{type:'skip',from:cur,to:'',reason:r.skipped.map(x=>nm(x)).join('، '),at:now}].slice(-50);
+  const u={history:h,startedAt:now,status:r?'active':'done',pending:null,swap:null,early:null,penUntil:0,penTargetTaskId:'',log:lgs};
+  if(r){
+    u.idx=r.idx;u.chain=r.chain;u.base=r.base;u.skip=r.sk;u.cycleSkip=r.csk;u.nsw=r.nsw;
+    const usr=U(r.uid)||{};
+    const pn=usr.pen;
+    if(pn && pn.left>0 && (!pn.taskId || pn.taskId==='ANY' || pn.taskId===t.id)){
+      u.penUntil=now+pn.extraMs;
+      u.penTargetTaskId=pn.taskId||'ANY';
+      await db.doc('users/'+r.uid).update({pen:pn.left>1?{...pn,left:pn.left-1}:null});
+    }
   }
-  const s=t.swap,now=Date.now(),holder=t.chain[t.idx],u={chain:swapIn(t.chain,s.from,s.to),swap:null,log:lg(t,'swacc',s.from,s.to,s.perm?'دائم':'مرة واحدة')};
-  if(s.perm){if(t.base)u.base=swapIn(t.base,s.from,s.to)}else if(t.loop&&!t.base)u.base=t.chain;
-  if(holder===s.from||holder===s.to){u.startedAt=now;u.early=null;u.pending=null;if(markMe&&holder===s.from){loadSeen();mark('r'+t.id+':'+now)}}
+  const amt=(cfg.ptsStage||0)+(late?0:(cfg.ptsOnTime||0));
+  if(amt>0)await db.collection('pts').add({uid:cur,amt,reason:'إنجاز مرحلة: '+t.title,kind:'stage',by:'',at:now});
   await db.doc('tasks/'+t.id).update(u);
 }
+
+/*
+ * منطق التبديل المطلوب:
+ * مثلاً الشخص 1 قد سلّم، والشخص 2 باقي وصار الدور عند الشخص 2 وبدّل مع 1:
+ * - يستلمها الشخص 1 بدله الآن (في الدور الحالي) لو وافق.
+ * - والدورة اللي بعدها الشخص 2 يأخذ دوره ودور 1 بدله!
+ */
+async function applySwap(t,markMe){
+  const s0=t.swap;
+  if(!s0)return;
+  const cost = Math.max(0, +(cfg.swapCost||0));
+  if(cost > 0){
+    if(bal(s0.from) < cost){
+      await db.doc('tasks/'+t.id).update({swap:null,log:lg(t,'swno',s0.from,s0.to,'رصيد النقاط غير كافٍ للتبديل')});
+      return toast('رصيد نقاط طالب التبديل غير كافٍ');
+    }
+    await db.collection('pts').add({uid:s0.from,amt:-cost,reason:'رسوم تبديل دور في مهمة: '+t.title,kind:'swap',by:me.id,at:Date.now()});
+  }
+
+  const now=Date.now();
+  const holder=t.chain[t.idx];
+  const iA=t.chain.indexOf(s0.from);
+  const iB=t.chain.indexOf(s0.to);
+
+  // لو كان أحد الطرفين هو صاحب الدور الحالي (مثلاً الشخص 2)، والآخر (الشخص 1) قد سلّم أو له دور في السلسلة:
+  if(holder === s0.from || holder === s0.to){
+    const other = holder === s0.from ? s0.to : s0.from;
+    // في الدورة الحالية: يستلم "الآخر" (الشخص 1) الدور الحالي بدلاً من صاحب الدور الحالي
+    const curChain = [...t.chain];
+    curChain[t.idx] = other;
+
+    // وللدورة القادمة (أو السلسلة الأساسية): يتبادل الشخصان أدوارهما (الشخص 2 يأخذ دور 1 و1 يأخذ دور 2)
+    let nextBase = t.base ? [...t.base] : [...t.chain];
+    if(!s0.perm){
+      // نجدول عكس/تبديل الأدوار في الدورة القادمة عبر nsw
+      const nsw = [...(t.nsw||[]), {a:s0.from, b:s0.to, perm:false}];
+      const u = {
+        chain: curChain,
+        base: nextBase,
+        nsw,
+        swap: null,
+        startedAt: now,
+        early: null,
+        pending: null,
+        log: lg(t,'swacc',s0.from,s0.to,'استلام فوري للدور الحالي وتبديل الأدوار في الدورة التالية')
+      };
+      if(markMe && other === me.id){loadSeen();mark('r'+t.id+':'+now)}
+      await db.doc('tasks/'+t.id).update(u);
+      return;
+    }else{
+      // دائم: في الدورة الحالية يستلم other، ومن الدورة التالية يكون التبديل دائماً في السلسلة
+      const permChain = swapIn(t.base ? t.base : t.chain, s0.from, s0.to);
+      const u = {
+        chain: curChain,
+        base: permChain,
+        nsw: [...(t.nsw||[]), {a:s0.from, b:s0.to, perm:true}],
+        swap: null,
+        startedAt: now,
+        early: null,
+        pending: null,
+        log: lg(t,'swacc',s0.from,s0.to,'استلام فوري وتبديل دائم')
+      };
+      if(markMe && other === me.id){loadSeen();mark('r'+t.id+':'+now)}
+      await db.doc('tasks/'+t.id).update(u);
+      return;
+    }
+  }
+
+  // لو لم يكن أي منهما صاحب الدور الحالي بعد:
+  if(iA < t.idx || iB < t.idx){
+    if(!t.loop){
+      await db.doc('tasks/'+t.id).update({swap:null,log:lg(t,'swno',s0.from,s0.to,'انتهى دور أحدهما ولا توجد دورة تالية')});
+      toast('تعذّر التبديل: لا توجد دورة تالية');
+      return;
+    }
+    await db.doc('tasks/'+t.id).update({
+      swap:null,
+      nsw:[...(t.nsw||[]),{a:s0.from,b:s0.to,perm:!!s0.perm}],
+      log:lg(t,'swsched',s0.from,s0.to,s0.perm?'دائم':'مرة واحدة')
+    });
+    return;
+  }
+
+  const u={
+    chain:swapIn(t.chain,s0.from,s0.to),
+    swap:null,
+    log:lg(t,'swacc',s0.from,s0.to,s0.perm?'دائم':'مرة واحدة')
+  };
+  if(s0.perm){if(t.base)u.base=swapIn(t.base,s0.from,s0.to)}
+  else if(t.loop&&!t.base)u.base=[...t.chain];
+  await db.doc('tasks/'+t.id).update(u);
+}
+
 async function setChain(t,nc,msg){
   const holder=t.chain[t.idx];let idx=nc.indexOf(holder);
   const u={chain:nc,base:null,nsw:[],pending:null,swap:null,log:lg(t,'edit',me.id,'',msg)};
   if(idx<0){if(t.idx<nc.length)idx=t.idx;else if(t.loop)idx=0;else{idx=nc.length-1;u.status='done'}u.startedAt=Date.now();u.early=null}
   u.idx=idx;await db.doc('tasks/'+t.id).update(u);
 }
-let ed={},per='w',cfg={};const rk=()=>cfg.statsSrc==='peer'?'prate':'rating';
-const put=(s,h)=>{const e=$(s);if(!e)return;const a=document.activeElement;if(a&&/^(INPUT|SELECT)$/.test(a.tagName)&&e.contains(a))return;e.innerHTML=h};
+
+let ed={},per='w',cfg={};
+const put=(s,h)=>{const e=$(s);if(!e)return;const a=document.activeElement;if(a&&/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)&&e.contains(a))return;e.innerHTML=h};
 const when=ts=>{try{return new Date(ts).toLocaleString('ar',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}catch(e){return ''}};
 const timer=t=>{const l=left(t);return `<span class="${l<0?'rd':'wr'}">${l<0?'متأخر '+dur(l):'متبقي '+dur(l)}</span>`};
-function ev(e){const f=nm(e.from),o=e.to?nm(e.to):'';
-  return ({req:`${f} طلب تسليم المهمة إلى ${o}`,acc:`${o} قبل الاستلام من ${f}`,rej:`${o} رفض الاستلام من ${f} — السبب: ${e.reason}`,cancel:`${f} ألغى طلب التسليم إلى ${o}`,force:`المشرف سلّم المهمة من ${f}${o?' إلى '+o:' وأنهاها'}`,done:`${f} سلّم المهمة${o?' إلى '+o:' وأنهاها'}`,
-  edit:`${f} (مشرف) عدّل ترتيب السلسلة${e.reason?': '+e.reason:''}`,ereq:`${f} طلب التسليم قبل الوقت: ${e.reason}`,eok:`${o} وافق على التسليم المبكر لـ ${f}`,eno:`${o} رفض التسليم المبكر لـ ${f}`,
-  swreq:`${f} طلب تبديل دوره مع ${o} (${e.reason})`,swacc:`${o} قبل التبديل مع ${f} (${e.reason})`,swrej:`${o} رفض التبديل مع ${f} — السبب: ${e.reason}`,swok:`${o} وافق على التبديل مع ${f} وبانتظار المشرف`,swno:`المشرف رفض التبديل بين ${f} و${o}${e.reason?' — '+e.reason:''}`,swcancel:`${f} ألغى طلب التبديل مع ${o}`,skip:`تخطي الدور (انسحاب مؤقت): ${e.reason}`,swsched:`جُدول تبديل ${f} مع ${o} للدورة القادمة (${e.reason})`})[e.type]||''}
+
+function ev(e){
+  const f=nm(e.from),o=e.to?nm(e.to):'';
+  return ({
+    req:`${f} طلب تسليم المهمة إلى ${o}`,
+    acc:`${o} قبل الاستلام من ${f}`,
+    rej:`${o} رفض الاستلام من ${f} — السبب: ${e.reason}`,
+    cancel:`${f} ألغى طلب التسليم إلى ${o}`,
+    force:`المشرف سلّم المهمة من ${f}${o?' إلى '+o:' وأنهاها'}`,
+    done:`${f} سلّم المهمة${o?' إلى '+o:' وأنهاها'}`,
+    edit:`${f} (مشرف) عدّل ترتيب السلسلة${e.reason?': '+e.reason:''}`,
+    ereq:`${f} طلب التسليم قبل الوقت: ${e.reason}`,
+    eok:`${o} وافق على التسليم المبكر لـ ${f}`,
+    eno:`${o} رفض التسليم المبكر لـ ${f}`,
+    swreq:`${f} طلب تبديل دوره مع ${o} (${e.reason})`,
+    swacc:`${o} قبل التبديل مع ${f} (${e.reason})`,
+    swrej:`${o} رفض التبديل مع ${f} — السبب: ${e.reason}`,
+    swok:`${o} وافق على التبديل مع ${f} وبانتظار المشرف`,
+    swno:`المشرف رفض التبديل بين ${f} و${o}${e.reason?' — '+e.reason:''}`,
+    swcancel:`${f} ألغى طلب التبديل مع ${o}`,
+    skip:`تخطي الدور (انسحاب مؤقت): ${e.reason}`,
+    cskip:`حذف نفسه من الدورة الحالية بالنقاط: ${f}`,
+    swsched:`جُدول تبديل ${f} مع ${o} للدورة القادمة (${e.reason})`
+  })[e.type]||'';
+}
+
 function stats(p){return statsRange(p==='w'?Date.now()-7*864e5:p==='m'?Date.now()-30*864e5:0,Infinity)}
 function statsRange(from,to){
   const m={};
   users.filter(u=>u.role==='member'&&isAct(u)).forEach(u=>{m[u.id]={u,n:0,ok:0,r:0,rs:0}});
-  tasks.forEach(t=>(t.history||[]).forEach(e=>{const x=m[e.uid];if(!x||e.end<from||e.end>=to)return;x.n++;if(!e.late)x.ok++;const rv=e[rk()];if(rv){x.r++;x.rs+=rv}}));
-  return Object.values(m).map(x=>({...x,avg:x.r?x.rs/x.r:0,pts:x.rs+x.ok,pct:x.n?Math.round(100*x.ok/x.n):0})).sort((a,b)=>b.pts-a.pts||b.avg-a.avg||b.n-a.n);
+  tasks.forEach(t=>(t.history||[]).forEach(e=>{
+    const x=m[e.uid];if(!x||e.end<from||e.end>=to)return;
+    x.n++;if(!e.late)x.ok++;
+    const rv=cfg.statsSrc==='peer'?entryPeerRating(e):entryRating(e);
+    if(rv>0){x.r++;x.rs+=rv}
+  }));
+  return Object.values(m).map(x=>({...x,avg:x.r?x.rs/x.r:0,pts:Math.round((x.rs+x.ok)*10)/10,pct:x.n?Math.round(100*x.ok/x.n):0})).sort((a,b)=>b.pts-a.pts||b.avg-a.avg||b.n-a.n);
 }
+
 function statsHTML(){
   const rows=stats(per),lab={w:'آخر 7 أيام',m:'آخر 30 يومًا',all:'الكل'},medal=['🥇','🥈','🥉'];let pr=0,pk=null;
   const cf=me&&me.role==='admin'?`<div class="card"><div class="mu">مصدر التقييم في الإحصائيات:</div><div class="tabs" style="margin:6px 0 10px"><button class="${cfg.statsSrc==='peer'?'':'on'}" data-a="cfg" data-k="statsSrc" data-v="sup">تقييم المشرفين</button><button class="${cfg.statsSrc==='peer'?'on':''}" data-a="cfg" data-k="statsSrc" data-v="peer">تقييم الزملاء</button></div><label class="row"><input type="checkbox" data-a="cfg" data-k="swapApproval"${cfg.swapApproval!==false?' checked':''}> التبديل بين الأعضاء يحتاج موافقة مشرف</label></div>`:'';
-  return balCard()+cf+`<div class="tabs" style="margin-bottom:12px">${['w','m','all'].map(k=>`<button class="${per===k?'on':''}" data-a="per" data-k="${k}">${lab[k]}</button>`).join('')}</div>`+
+  return cf+`<div class="tabs" style="margin-bottom:12px">${['w','m','all'].map(k=>`<button class="${per===k?'on':''}" data-a="per" data-k="${k}">${lab[k]}</button>`).join('')}</div>`+
   (rows.map((x,i)=>{const k=x.pts+'|'+x.avg.toFixed(2)+'|'+x.n;if(k!==pk){pr=i+1;pk=k}
-    return `<div class="card${me&&x.u.id===me.id?' cur':''}"><div class="top"><b>${medal[pr-1]||pr+'.'} ${esc(x.u.name)}</b><span class="badge">${x.pts} نقطة</span></div><div class="mu">مراحل مكتملة: ${x.n} · في الوقت: ${x.pct}% · متوسط النجوم: ${x.r?x.avg.toFixed(1)+' ★ ('+x.r+' تقييم)':'—'}</div></div>`}).join('')||'<div class="mu">لا يوجد أعضاء</div>')+
-  '<div class="mu">المصدر: تقييم '+(cfg.statsSrc==='peer'?'الزملاء':'المشرفين')+'. النقاط = مجموع النجوم + نقطة لكل مرحلة سُلّمت في وقتها. الترتيب بالنقاط ثم متوسط النجوم.</div>';
+    return `<div class="card${me&&x.u.id===me.id?' cur':''}"><div class="top"><b>${medal[pr-1]||pr+'.'} ${esc(nm(x.u.id))}</b><span class="badge">${x.pts} نقطة</span></div><div class="mu">مراحل مكتملة: ${x.n} · في الوقت: ${x.pct}% · متوسط النجوم: ${x.r?x.avg.toFixed(1)+' ★ ('+x.r+' تقييم)':'—'}</div></div>`}).join('')||'<div class="mu">لا يوجد أعضاء</div>');
 }
+
 function swapBlock(t){
   if(!mcan('swap'))return '';
   const s=t.swap;
+  const cost=Math.max(0,+(cfg.swapCost||0));
   if(s&&s.from===me.id)return `<div class="row" style="margin-top:8px"><span class="wr">${s.status==='sup'?'وافق '+esc(nm(s.to))+' وبانتظار موافقة المشرف':'بانتظار '+esc(nm(s.to))+' للرد على طلب التبديل'}</span><button data-a="swcancel" data-id="${esc(t.id)}">إلغاء</button></div>`;
   const o=t.chain.filter(c=>c!==me.id&&U(c));
   if(!o.length||t.pending||s)return '';
-  return `<div class="row" style="margin-top:8px"><select data-sw="${esc(t.id)}">${o.map(c=>`<option value="${esc(c)}">${esc(nm(c))}</option>`).join('')}</select><select data-sk="${esc(t.id)}"><option value="once">لمرة واحدة</option><option value="perm">بشكل دائم</option></select><button data-a="swreq" data-id="${esc(t.id)}">طلب تبديل الدور</button></div><div class="mu">إذا انتهى دور أحدكما في هذه الدورة، يُطبَّق التبديل في الدورة التالية.</div>`;
+  return `<div class="row" style="margin-top:8px"><select data-sw="${esc(t.id)}">${o.map(c=>`<option value="${esc(c)}">${esc(nm(c))}</option>`).join('')}</select><select data-sk="${esc(t.id)}"><option value="once">لمرة واحدة</option><option value="perm">بشكل دائم</option></select><button data-a="swreq" data-id="${esc(t.id)}">طلب تبديل (${cost===0?'مجاني':cost+' نقطة'})</button></div><div class="mu">إذا وافق، يستلم الدور الحالي بدلاً منك الآن، وتتبادلان الأدوار في الدورة التالية.</div>`;
 }
+
 function taskCard(t){
   const h=t.history||[],act=t.status==='active',nx=nextOf(t),p=t.pending,sw=t.swap,er=t.early,id=esc(t.id);
   const wait=act&&t.minMs&&Date.now()<t.startedAt+t.minMs;
@@ -323,67 +728,194 @@ function taskCard(t){
   let edit='';
   if(act&&can('tasks')){
     edit=`<div class="row" style="margin-top:6px"><button data-a="ted" data-id="${id}">${ed[t.id]?'إغلاق التعديل':'تعديل الترتيب'}</button></div>`;
-    if(ed[t.id])edit+='<div class="card" style="margin:6px 0">'+t.chain.map((c,i)=>`<div class="row"><span style="flex:1">${i+1}. ${esc(nm(c))}${i===t.idx?' ●':''}</span><button data-a="mv" data-id="${id}" data-i="${i}" data-d="-1"${i?'':' disabled'}>↑</button><button data-a="mv" data-id="${id}" data-i="${i}" data-d="1"${i<t.chain.length-1?'':' disabled'}>↓</button><button class="d" data-a="rmc" data-id="${id}" data-i="${i}"${t.chain.length>1?'':' disabled'}>إزالة</button></div>`).join('')+(cand.length?`<div class="row"><select data-c="${id}">${cand.map(u=>`<option value="${esc(u.id)}">${esc(u.name)}</option>`).join('')}</select><button data-a="addc" data-id="${id}">إضافة للسلسلة</button></div>`:'')+'</div>';
+    if(ed[t.id])edit+='<div class="card" style="margin:6px 0">'+t.chain.map((c,i)=>`<div class="row"><span style="flex:1">${i+1}. ${esc(nm(c))}${i===t.idx?' ●':''}</span><button data-a="mv" data-id="${id}" data-i="${i}" data-d="-1"${i?'':' disabled'}>↑</button><button data-a="mv" data-id="${id}" data-i="${i}" data-d="1"${i<t.chain.length-1?'':' disabled'}>↓</button><button class="d" data-a="rmc" data-id="${id}" data-i="${i}"${t.chain.length>1?'':' disabled'}>إزالة</button></div>`).join('')+(cand.length?`<div class="row"><select data-c="${id}">${cand.map(u=>`<option value="${esc(u.id)}">${esc(nm(u.id))}</option>`).join('')}</select><button data-a="addc" data-id="${id}">إضافة للسلسلة</button></div>`:'')+'</div>';
   }
   const lg2=(t.log||[]).slice(-6).reverse().map(e=>`<div class="mu">${when(e.at)} · ${esc(ev(e))}</div>`).join('');
-  const hs=h.map((e,i)=>[e,i]).slice(-8).reverse().map(([e,i])=>`<div class="st"><b>${esc(nm(e.uid))}</b><span class="mu">${dur(e.end-e.start)}${e.late?' (تأخر)':''}</span>${stars(e.rating||0,t.id,i,can('rate'))}${can('rate')?`<input data-n="${id}" data-i="${i}" value="${esc(e.note||'')}" placeholder="ملاحظة" style="flex:1;min-width:120px">`:`<span class="mu">${esc(e.note||'')}</span>`}${e.prate?`<div class="mu" style="width:100%">تقييم الزميل${e.pby?' ('+esc(nm(e.pby))+')':''}: ${'★'.repeat(e.prate)}${'☆'.repeat(5-e.prate)}${e.pnote?' — '+esc(e.pnote):''}</div>`:''}</div>`).join('');
-  return `<div class="card"><div class="top"><b>${esc(t.title)}${t.loop?' 🔁':''}</b><span>${act?'<span class="wr">قيد التنفيذ</span>':'<span class="ok">مكتملة</span>'} ${can('tasks')?`<button class="d" data-a="deltask" data-id="${id}">حذف</button>`:''}</span></div><div class="mu">مدة كل شخص: ${dur(t.durMs)}${t.minMs?' · أقل مدة قبل التسليم: '+dur(t.minMs):''}${t.loop?' · تتكرر بلا نهاية':''}</div><div>${t.chain.map((c,i)=>`<span class="chip${act&&i===t.idx?' cur':''}">${esc(nm(c))}</span>`).join('')}</div>${(t.nsw||[]).map(w=>`<span class="mu"> 🔁 تبديل مجدول: ${esc(nm(w.a))} ⇄ ${esc(nm(w.b))}${w.perm?' (دائم)':''}</span>`).join('')}${Object.entries(t.skip||{}).filter(([k,v])=>v>0).map(([k,v])=>`<span class="mu"> ⏸ ${esc(nm(k))} (${v})</span>`).join('')}${can('tasks')?`<div class="row" style="margin-top:6px"><button data-a="tq" data-id="${id}">${t.noQ?'إظهار ترتيب الانتظار للأعضاء':'إيقاف ترتيب الانتظار للأعضاء'}</button></div>`:''}${cur}${edit}${lg2?'<div class="mu" style="margin-top:8px"><b>سجل الأحداث</b></div>'+lg2:''}${hs?'<div class="mu" style="margin-top:8px"><b>التقييم</b></div>'+hs:''}</div>`;
+  const crits=getCriteria();
+  const hs=h.map((e,i)=>[e,i]).slice(-8).reverse().map(([e,i])=>{
+    const critHtml = crits.map(c=>{
+      const rv = (e.ratings && e.ratings[c.id]) || (c.id==='main' ? (e.rating||0) : 0);
+      return `<div class="row" style="margin:2px 0"><span class="mu" style="min-width:110px">${esc(c.name)}:</span>${stars(rv,t.id,i,can('rate'),c.id)}</div>`;
+    }).join('');
+    return `<div class="st"><b>${esc(nm(e.uid))}</b><span class="mu">${dur(e.end-e.start)}${e.late?' (تأخر)':''}</span><div style="width:100%">${critHtml}</div>${can('rate')?`<input data-n="${id}" data-i="${i}" value="${esc(e.note||'')}" placeholder="ملاحظة" style="flex:1;min-width:120px">`:`<span class="mu">${esc(e.note||'')}</span>`}${entryPeerRating(e)>0?`<div class="mu" style="width:100%">تقييم الزميل${e.pby?' ('+esc(nm(e.pby))+')':''}: ${entryPeerRating(e).toFixed(1)} ★${e.pnote?' — '+esc(e.pnote):''}</div>`:''}</div>`;
+  }).join('');
+  return `<div class="card"><div class="top"><b>${esc(t.title)}${t.loop?' 🔁':''}</b><span>${act?'<span class="wr">قيد التنفيذ</span>':'<span class="ok">مكتملة</span>'} ${can('tasks')?`<button class="d" data-a="deltask" data-id="${id}">حذف</button>`:''}</span></div><div class="mu">مدة كل شخص: ${dur(t.durMs)}${t.minMs?' · أقل مدة قبل التسليم: '+dur(t.minMs):''}${t.loop?' · تتكرر بلا نهاية':''}</div><div>${t.chain.map((c,i)=>`<span class="chip${act&&i===t.idx?' cur':''}">${esc(nm(c))}</span>`).join('')}</div>${(t.nsw||[]).map(w=>`<span class="mu"> 🔁 تبديل مجدول للدورة القادمة: ${esc(nm(w.a))} ⇄ ${esc(nm(w.b))}${w.perm?' (دائم)':''}</span>`).join('')}${Object.keys(t.cycleSkip||{}).filter(k=>t.cycleSkip[k]).map(k=>`<span class="mu"> 🎟️ محذوف من الدورة الحالية: ${esc(nm(k))}</span>`).join('')}${Object.entries(t.skip||{}).filter(([k,v])=>v>0).map(([k,v])=>`<span class="mu"> ⏸ ${esc(nm(k))} (${v})</span>`).join('')}${can('tasks')?`<div class="row" style="margin-top:6px"><button data-a="tq" data-id="${id}">${t.noQ?'إظهار ترتيب الانتظار للأعضاء':'إيقاف ترتيب الانتظار للأعضاء'}</button></div>`:''}${cur}${edit}${lg2?'<div class="mu" style="margin-top:8px"><b>سجل الأحداث</b></div>'+lg2:''}${hs?'<div class="mu" style="margin-top:8px"><b>التقييم</b></div>'+hs:''}</div>`;
 }
+
+// لوحة النقاط المستقلة
+function pointsPanelHTML(){
+  if(!staff()){
+    const myPts = pts.filter(p=>p.uid===me.id).sort((a,b)=>b.at-a.at);
+    return `<div class="card cur"><div class="top"><b>رصيدك الحالي: ${bal(me.id)} نقطة</b><span class="badge">💰 النقاط</span></div></div>` +
+      (myPts.slice(0,25).map(p=>`<div class="card"><div class="top"><b>${esc(p.reason||'تعديل نقاط')}</b><span class="${p.amt>=0?'ok':'rd'}">${p.amt>0?'+':''}${p.amt}</span></div><div class="mu">${when(p.at)}</div></div>`).join('')||'<div class="mu">لا توجد حركات نقاط بعد</div>');
+  }
+  const members = users.filter(u=>u.role==='member'&&isAct(u));
+  const swapCost = Math.max(0, +(cfg.swapCost||0));
+  const costBox = me.role==='admin' ? `<div class="card"><h3>إعدادات النقاط والتبديل</h3>
+    <div class="row"><span style="flex:1">تكلفة طلب التبديل بالنقاط (0 = مجاني):</span><input type="number" min="0" id="swapCostInp" value="${swapCost}" style="width:100px"><button class="p" data-a="saveSwapCost">حفظ</button></div>
+    ${[['ptsStage','نقاط إنجاز كل مرحلة'],['ptsOnTime','نقاط إضافية للتسليم في الوقت'],['ptsWeek','جائزة أفضل عضو في الأسبوع'],['ptsMonth','جائزة أفضل عضو في الشهر']].map(([k,l])=>`<div class="row"><span style="flex:1">${l}</span><input type="number" min="0" data-cfgn="${k}" value="${cfg[k]||0}" style="width:90px"></div>`).join('')}
+  </div>` : '';
+
+  const adjBox = can('pts') ? members.map(u=>{
+    const id=esc(u.id),led=pts.filter(p=>p.uid===u.id).sort((a,b)=>b.at-a.at).slice(0,3);
+    return `<div class="card"><div class="top"><b>${esc(nm(u.id))}</b><span class="badge">${bal(u.id)} نقطة</span></div>
+      <div class="row" style="margin-top:6px"><input type="number" min="1" data-pa="${id}" placeholder="عدد النقاط" style="width:100px"><input data-pq="${id}" placeholder="السبب" style="flex:1;min-width:100px"><button class="p" data-a="padj" data-id="${id}" data-k="1">إضافة</button><button class="d" data-a="padj" data-id="${id}" data-k="-1">خصم</button></div>
+      ${led.map(p=>`<div class="mu">${p.amt>0?'+':''}${p.amt} · ${esc(p.reason)} (${when(p.at)})</div>`).join('')}
+    </div>`;
+  }).join('') : members.map(u=>`<div class="card"><div class="top"><b>${esc(nm(u.id))}</b><span class="badge">${bal(u.id)} نقطة</span></div></div>`).join('');
+
+  return costBox + (adjBox || '<div class="mu">لا يوجد أعضاء</div>');
+}
+
+// لوحة العقوبات المستقلة (مع خيار أي مهمة أو مهمة محددة)
+function punishPanelHTML(){
+  if(!staff()){
+    const activeTasks = tasks.filter(t=>t.status==='active' && t.chain[t.idx]===me.id && isPenActiveOnTask(t,me.id));
+    const myPen = me.pen;
+    return `<div class="card">` +
+      (activeTasks.length ? activeTasks.map(t=>`<div class="rd">عقوبة نشطة على «${esc(t.title)}»: متبقي ${dur(t.penUntil-Date.now())}</div>`).join('') : '') +
+      (myPen ? `<div class="rd">عقوبة مجدولة: +${dur(myPen.extraMs)} لـ ${myPen.left} مرة — ${esc(myPen.reason)} (${myPen.taskTitle||'أي مهمة'})</div>` : '') +
+      (!activeTasks.length && !myPen ? '<div class="ok">لا توجد عقوبات عليك حالياً</div>' : '') +
+      `</div>`;
+  }
+  const members = users.filter(u=>u.role==='member'&&isAct(u));
+  const actTaskOpts = `<option value="ANY">أي مهمة</option>` + tasks.filter(t=>t.status==='active').map(t=>`<option value="${esc(t.id)}">مهمة محددة: ${esc(t.title)}</option>`).join('');
+
+  return members.map(u=>{
+    const id=esc(u.id), pn=u.pen;
+    const curPenTasks=tasks.filter(t=>t.status==='active'&&t.chain[t.idx]===u.id&&(t.penUntil||0)>Date.now());
+    return `<div class="card">
+      <div class="top"><b>${esc(nm(u.id))}</b>${(pn||curPenTasks.length)?'<span class="rd">⚖️ عقوبة سارية</span>':'<span class="mu">لا توجد عقوبة</span>'}</div>
+      ${curPenTasks.map(t=>`<div class="rd">مقيّد الآن في «${esc(t.title)}» (${t.penTargetTaskId && t.penTargetTaskId!=='ANY'?'مهمة محددة':'أي مهمة'}) — متبقي ${dur(t.penUntil-Date.now())}</div>`).join('')}
+      ${pn?`<div class="rd">عقوبة قائمة: +${dur(pn.extraMs)} لـ ${pn.left} مرة (${esc(pn.taskTitle||'أي مهمة')}) — ${esc(pn.reason)}</div>`:''}
+      ${(pn||curPenTasks.length)?`<div class="row" style="margin-top:6px"><button data-a="pencl" data-id="${id}">إلغاء العقوبة</button></div>`:''}
+      ${can('punish')?`<div class="row" style="margin-top:8px">
+        <select data-ptask="${id}">${actTaskOpts}</select>
+        <input type="number" min="1" data-pe="${id}" placeholder="مدة إضافية" style="width:95px">
+        <select data-peu="${id}"><option value="60000">دقيقة</option><option value="3600000" selected>ساعة</option><option value="86400000">يوم</option></select>
+        <input type="number" min="1" data-pt="${id}" value="1" style="width:65px" title="عدد المرات">
+        <input data-pr="${id}" placeholder="السبب" style="flex:1;min-width:110px">
+        <button class="d" data-a="pen" data-id="${id}">فرض</button>
+      </div>`:''}
+    </div>`;
+  }).join('') || '<div class="mu">لا يوجد أعضاء</div>';
+}
+
 function lists(){
   if(staff()){
     put('#appr',(can('approve')?tasks.filter(t=>t.status==='active'&&t.early&&t.early.status==='pending').map(t=>`<div class="card cur"><b>${esc(t.title)}</b><div>${esc(nm(t.chain[t.idx]))} يطلب التسليم قبل الوقت (متبقي ${dur(t.startedAt+(t.minMs||0)-Date.now())})</div><div class="mu">السبب: ${esc(t.early.reason)}</div><div class="row" style="margin-top:8px"><button class="p" data-a="eok" data-id="${esc(t.id)}">موافقة</button><button class="d" data-a="eno" data-id="${esc(t.id)}">رفض</button></div></div>`).join(''):'')+(can('swap')?tasks.filter(t=>t.status==='active'&&t.swap&&t.swap.status==='sup').map(t=>`<div class="card cur"><b>${esc(t.title)}</b><div>تبديل دور ${esc(nm(t.swap.from))} مع ${esc(nm(t.swap.to))} (${t.swap.perm?'بشكل دائم':'لمرة واحدة'}) — وافق ${esc(nm(t.swap.to))}</div><div class="row" style="margin-top:8px"><button class="p" data-a="swsup" data-id="${esc(t.id)}">موافقة على التبديل</button></div><div class="row"><input data-r="${esc(t.id)}" placeholder="سبب الرفض (اختياري)" style="flex:1"><button class="d" data-a="swno" data-id="${esc(t.id)}">رفض</button></div></div>`).join(''):'')||'<div class="mu">لا توجد طلبات</div>');
     put('#tasks',tasks.filter(t=>t.status==='active'||t.status==='done').map(taskCard).join('')||'<div class="mu">لا توجد مهام</div>');
     put('#props',tasks.filter(t=>t.status==='proposed').map(t=>`<div class="card cur"><b>${esc(t.title)}</b><div class="mu">اقترحه ${esc(nm(t.proposedBy))} · مدة كل شخص ${dur(t.durMs)}</div><div>${t.chain.map(c=>`<span class="chip">${esc(nm(c))}</span>`).join('')}</div><div class="row" style="margin-top:8px"><button class="p" data-a="papp" data-id="${esc(t.id)}">موافقة وبدء المهمة</button></div><div class="row"><input data-r="${esc(t.id)}" placeholder="سبب الرفض" style="flex:1"><button class="d" data-a="pno" data-id="${esc(t.id)}">رفض</button></div></div>`).join('')||'<div class="mu">لا توجد اقتراحات</div>');
-    put('#joins',users.filter(u=>u.role==='member'&&u.status==='pending').map(u=>`<div class="card cur"><b>${esc(u.name)}</b><div class="mu">طلب الانضمام ${when(u.at||0)}</div><div class="row" style="margin-top:8px"><button class="p" data-a="jok" data-id="${esc(u.id)}">قبول</button></div><div class="row"><input data-r="${esc(u.id)}" placeholder="سبب الرفض" style="flex:1"><button class="d" data-a="jno" data-id="${esc(u.id)}">رفض</button></div></div>`).join('')||'<div class="mu">لا توجد طلبات</div>');
-    const pwRow=u=>(me.role==='admin'||(can('pw')&&u.role==='member'))?`<div class="row"><input data-p="${esc(u.id)}" value="${esc(u.pw||'')}" placeholder="كلمة السر القديمة غير معروفة، اكتب جديدة" style="flex:1"><button data-a="setpw" data-id="${esc(u.id)}">حفظ كلمة السر</button></div>`:'';
-    const lowRun=u=>{const e=[];tasks.forEach(t=>(t.history||[]).forEach(x=>{if(x.uid===u.id&&x.rating)e.push(x)}));e.sort((a,b)=>a.end-b.end);const l=e.slice(-3);return l.length===3&&l.every(x=>x.rating<=2)};
+
+    const joinCards = users.filter(u=>u.role==='member'&&u.status==='pending').map(u=>`<div class="card cur"><b>${esc(nm(u.id,{forceReal:true}))}</b><div class="mu">طلب انضمام ${when(u.at||0)}</div><div class="row" style="margin-top:8px"><button class="p" data-a="jok" data-id="${esc(u.id)}">قبول</button></div><div class="row"><input data-r="${esc(u.id)}" placeholder="سبب الرفض" style="flex:1"><button class="d" data-a="jno" data-id="${esc(u.id)}">رفض</button></div></div>`).join('');
+    const nameReqCards = users.filter(u=>u.nameReq&&u.nameReq.status==='pending').map(u=>`<div class="card cur"><b>طلب تغيير اسم: ${esc(nm(u.id,{forceReal:true}))}</b><div class="mu">الاسم الجديد المطلوب: <b>${esc(u.nameReq.newName)}</b></div><div class="row" style="margin-top:8px"><button class="p" data-a="nrok" data-id="${esc(u.id)}">موافقة وتغيير الاسم</button></div><div class="row"><input data-r="${esc(u.id)}" placeholder="سبب الرفض" style="flex:1"><button class="d" data-a="nrno" data-id="${esc(u.id)}">رفض</button></div></div>`).join('');
+    put('#joins', (joinCards + nameReqCards) || '<div class="mu">لا توجد طلبات</div>');
+
+    const pwRow=u=>(me.role==='admin'||(can('pw')&&u.role==='member'))?`<div class="row"><input data-p="${esc(u.id)}" value="${esc(u.pw||'')}" placeholder="كلمة السر الجديدة" style="flex:1"><button data-a="setpw" data-id="${esc(u.id)}">حفظ كلمة السر</button></div>`:'';
+    const lowRun=u=>{const e=[];tasks.forEach(t=>(t.history||[]).forEach(x=>{if(x.uid===u.id&&entryRating(x)>0)e.push(x)}));e.sort((a,b)=>a.end-b.end);const l=e.slice(-3);return l.length===3&&l.every(x=>entryRating(x)<=2)};
+
     put('#members',users.filter(u=>u.role==='member'&&isAct(u)).map(u=>{
-      const id=esc(u.id),pn=u.pen,led=pts.filter(p=>p.uid===u.id).sort((a,b)=>b.at-a.at).slice(0,3);
-      const ptsRow=can('pts')?`<div class="row"><input type="number" min="1" data-pa="${id}" placeholder="عدد النقاط" style="width:100px"><input data-pq="${id}" placeholder="السبب" style="flex:1;min-width:100px"><button class="p" data-a="padj" data-id="${id}" data-k="1">إضافة</button><button class="d" data-a="padj" data-id="${id}" data-k="-1">خصم</button></div>`:'';
-      const penRow=can('punish')?(pn?`<div class="rd">عقوبة قائمة: +${dur(pn.extraMs)} لـ ${pn.left} مرة — ${esc(pn.reason)}</div><div class="row"><button data-a="pencl" data-id="${id}">إلغاء العقوبة</button></div>`:`<div class="row"><span class="mu">عقوبة:</span><input type="number" min="1" data-pe="${id}" placeholder="مدة إضافية" style="width:90px"><select data-peu="${id}"><option value="60000">دقيقة</option><option value="3600000" selected>ساعة</option><option value="86400000">يوم</option></select><input type="number" min="1" data-pt="${id}" value="1" style="width:60px" title="عدد المرات"><input data-pr="${id}" placeholder="السبب" style="flex:1;min-width:100px"><button class="d" data-a="pen" data-id="${id}">فرض</button></div>`):'';
+      const id=esc(u.id);
       const mpRow=can('mperm')?`<div class="row"><button data-a="mpx" data-id="${id}">${ed['mp'+u.id]?'إغلاق الصلاحيات':'صلاحيات هذا العضو'}</button></div>`+(ed['mp'+u.id]?Object.keys(MP).map(k=>{const o=u.mp&&u.mp[k],eff=typeof o==='boolean'?o:(cfg.mp||{})[k]!==false;return `<label class="row"><input type="checkbox" data-a="mpu" data-id="${id}" data-k="${k}"${eff?' checked':''}> ${MP[k]}</label>`}).join('')+`<div class="row"><button data-a="mpr" data-id="${id}">إعادة للافتراضي</button></div>`:''):'';
-      return `<div class="card"><div class="top"><b>${esc(u.name)}</b><span class="mu">التقييم: ${avg(u.id)} · النقاط: ${bal(u.id)}</span></div>${lowRun(u)?'<div class="rd">⚠️ آخر 3 تقييمات سيئة (نجمتان أو أقل)</div>':''}${u.away&&u.away.status==='ok'?'<div class="mu">⏸ انسحاب مؤقت معتمد ('+u.away.cycles+' دورات)</div>':''}${led.map(p=>`<div class="mu">${p.amt>0?'+':''}${p.amt} · ${esc(p.reason)}</div>`).join('')}${ptsRow}${penRow}${pwRow(u)}${mpRow}${can('members')?`<div class="row"><button class="d" data-a="delu" data-id="${id}">حذف الشخص</button></div>`:''}</div>`}).join('')||'<div class="mu">لا يوجد أعضاء</div>');
+      const nickEdit = can('members') ? `<div class="row"><input data-nick="${id}" value="${esc(u.nickname||'')}" placeholder="اللقب الظاهر للعضو" style="flex:1"><button data-a="savenick" data-id="${id}">حفظ اللقب</button></div>` : '';
+      return `<div class="card"><div class="top"><b>${esc(nm(u.id))}</b><span class="mu">التقييم: ${avg(u.id)} · النقاط: ${bal(u.id)}</span></div>${lowRun(u)?'<div class="rd">⚠️ آخر 3 تقييمات سيئة (نجمتان أو أقل)</div>':''}${u.away&&u.away.status==='ok'?'<div class="mu">⏸ انسحاب مؤقت معتمد ('+u.away.cycles+' دورات)</div>':''}${nickEdit}${pwRow(u)}${mpRow}${can('members')?`<div class="row"><button class="d" data-a="delu" data-id="${id}">حذف الشخص</button></div>`:''}</div>`;
+    }).join('')||'<div class="mu">لا يوجد أعضاء</div>');
+
     put('#sups',users.filter(u=>u.role!=='member').map(u=>`<div class="card"><div class="top"><b>${esc(u.name)}</b><span class="badge">${u.role==='admin'?'مالك':'مشرف'}</span></div>${u.role==='sup'?Object.keys(PERMS).map(k=>`<label class="row"><input type="checkbox" data-a="perm" data-id="${esc(u.id)}" data-k="${k}"${(u.perms||{})[k]?' checked':''}> ${PERMS[k]}</label>`).join('')+`<div class="row"><span class="mu">أقصى نقاط في كل تعديل (0 = بلا حد):</span><input type="number" min="0" data-lim="${esc(u.id)}" value="${(u.perms||{}).ptsMax||0}" style="width:90px"></div>`:'<div class="mu">كل الصلاحيات</div>'}${pwRow(u)}${u.role==='sup'?`<div class="row"><button class="d" data-a="delsup" data-id="${esc(u.id)}">حذف المشرف</button></div>`:''}</div>`).join(''));
-    put('#aways',users.filter(u=>u.away&&u.away.status==='pending').map(u=>`<div class="card cur"><b>${esc(u.name)}</b><div class="mu">يطلب الانسحاب من الدورة · السبب: ${esc(u.away.reason)}</div><div class="row"><span>عدد الدورات:</span><input type="number" min="1" max="20" data-ac="${esc(u.id)}" value="${u.away.cycles}" style="width:80px"><button class="p" data-a="aok" data-id="${esc(u.id)}">قبول</button></div><div class="row"><input data-r="${esc(u.id)}" placeholder="سبب الرفض" style="flex:1"><button class="d" data-a="ano" data-id="${esc(u.id)}">رفض</button></div></div>`).join('')||'<div class="mu">لا توجد طلبات</div>');
-    put('#settings',(can('mperm')?`<div class="card"><h3>صلاحيات الأعضاء (الافتراضية للجميع)</h3>${Object.keys(MP).map(k=>`<label class="row"><input type="checkbox" data-a="mpg" data-k="${k}"${(cfg.mp||{})[k]!==false?' checked':''}> ${MP[k]}</label>`).join('')}<div class="mu">لتخصيص عضو معيّن افتح بطاقته من قسم الأعضاء.</div></div>`:'')+(me.role==='admin'?`<div class="card"><h3>النقاط</h3>${[['ptsStage','نقاط إنجاز كل مرحلة'],['ptsOnTime','نقاط إضافية للتسليم في الوقت'],['ptsWeek','جائزة أفضل عضو في الأسبوع'],['ptsMonth','جائزة أفضل عضو في الشهر']].map(([k,l])=>`<div class="row"><span style="flex:1">${l}</span><input type="number" min="0" data-cfgn="${k}" value="${cfg[k]||0}" style="width:90px"></div>`).join('')}<div class="mu">0 يعني إيقاف النوع. الأسبوع يبدأ الأحد، وتُمنح الجوائز تلقائيًا عند فتح أي مشرف للموقع.</div></div>`:''));
+    put('#aways',users.filter(u=>u.away&&u.away.status==='pending').map(u=>`<div class="card cur"><b>${esc(nm(u.id))}</b><div class="mu">يطلب الانسحاب من الدورة · السبب: ${esc(u.away.reason)}</div><div class="row"><span>عدد الدورات:</span><input type="number" min="1" max="20" data-ac="${esc(u.id)}" value="${u.away.cycles}" style="width:80px"><button class="p" data-a="aok" data-id="${esc(u.id)}">قبول</button></div><div class="row"><input data-r="${esc(u.id)}" placeholder="سبب الرفض" style="flex:1"><button class="d" data-a="ano" data-id="${esc(u.id)}">رفض</button></div></div>`).join('')||'<div class="mu">لا توجد طلبات</div>');
+
+    const crits=getCriteria();
+    const critBox = can('rate') ? `<div class="card"><h3>بنود التقييم</h3>
+      ${crits.map(c=>`<div class="row"><span style="flex:1">• ${esc(c.name)}</span>${crits.length>1?`<button class="d" data-a="delcrit" data-id="${esc(c.id)}">حذف</button>`:''}</div>`).join('')}
+      <div class="row" style="margin-top:8px"><input id="newCritName" placeholder="اسم بند تقييم جديد (مثال: الدقة، السرعة)" style="flex:1"><button class="p" data-a="addcrit">إضافة بند</button></div>
+    </div>` : '';
+
+    put('#settings',
+      (can('mperm')?`<div class="card"><h3>صلاحيات الأعضاء (الافتراضية للجميع)</h3>${Object.keys(MP).map(k=>`<label class="row"><input type="checkbox" data-a="mpg" data-k="${k}"${(cfg.mp||{})[k]!==false?' checked':''}> ${MP[k]}</label>`).join('')}<div class="mu">لتخصيص عضو معيّن افتح بطاقته من قسم الأعضاء.</div></div>`:'') +
+      critBox
+    );
   }else{
     const act=tasks.filter(t=>t.status==='active');
+    const crits=getCriteria();
     const pr=[];tasks.forEach(t=>(t.history||[]).forEach((e,i)=>{if(e.to===me.id&&e.uid!==me.id)pr.push([t,e,i])}));
-    put('#peer',!mcan('prate')?'':pr.sort((a,b)=>(!!a[1].prate)-(!!b[1].prate)||b[1].end-a[1].end).slice(0,8).map(([t,e,i])=>`<div class="card"><div>قيّم <b>${esc(nm(e.uid))}</b> على «${esc(t.title)}»</div><div>${[1,2,3,4,5].map(v=>`<button class="star" data-a="prate" data-t="${esc(t.id)}" data-i="${i}" data-v="${v}">${v<=(e.prate||0)?'★':'☆'}</button>`).join('')}</div><div class="row"><input data-pn="${esc(t.id)}" data-i="${i}" value="${esc(e.pnote||'')}" placeholder="ملاحظة (اختياري)" style="flex:1"></div><div class="mu">يراه من سلّمك والمشرفون فقط.</div></div>`).join('')||'<div class="mu">لا توجد تقييمات مطلوبة</div>');
+    put('#peer',!mcan('prate')?'':pr.sort((a,b)=>(!!entryPeerRating(a[1]))-(!!entryPeerRating(b[1]))||b[1].end-a[1].end).slice(0,8).map(([t,e,i])=>{
+      const pCritHtml=crits.map(c=>{
+        const rv=(e.pratings&&e.pratings[c.id])||(c.id==='main'?(e.prate||0):0);
+        return `<div class="row" style="margin:2px 0"><span class="mu" style="min-width:110px">${esc(c.name)}:</span>${[1,2,3,4,5].map(v=>`<button class="star" data-a="prate" data-t="${esc(t.id)}" data-i="${i}" data-v="${v}" data-c="${esc(c.id)}">${v<=rv?'★':'☆'}</button>`).join('')}</div>`;
+      }).join('');
+      return `<div class="card"><div>قيّم <b>${esc(nm(e.uid))}</b> على «${esc(t.title)}»</div>${pCritHtml}<div class="row"><input data-pn="${esc(t.id)}" data-i="${i}" value="${esc(e.pnote||'')}" placeholder="ملاحظة (اختياري)" style="flex:1"></div><div class="mu">يراه من سلّمك والمشرفون فقط.</div></div>`;
+    }).join('')||'<div class="mu">لا توجد تقييمات مطلوبة</div>');
+
     put('#reqs',act.filter(t=>t.pending&&t.pending.to===me.id).map(t=>`<div class="card cur"><b>${esc(t.title)}</b><div>${esc(nm(t.chain[t.idx]))} يريد تسليمك المهمة · مدتك ${dur(t.durMs)}</div><div class="row" style="margin-top:8px"><button class="p" data-a="acc" data-id="${esc(t.id)}">قبول</button></div><div class="row"><input data-r="${esc(t.id)}" placeholder="سبب الرفض" style="flex:1"><button class="d" data-a="rej" data-id="${esc(t.id)}">رفض</button></div></div>`).join('')+act.filter(t=>t.swap&&t.swap.to===me.id&&t.swap.status!=='sup').map(t=>`<div class="card cur"><b>${esc(t.title)}</b><div>${esc(nm(t.swap.from))} يطلب تبديل دوره معك (${t.swap.perm?'بشكل دائم':'لمرة واحدة'})</div><div class="row" style="margin-top:8px"><button class="p" data-a="swacc" data-id="${esc(t.id)}">قبول التبديل</button></div><div class="row"><input data-r="${esc(t.id)}" placeholder="سبب الرفض" style="flex:1"><button class="d" data-a="swrej" data-id="${esc(t.id)}">رفض</button></div></div>`).join('')||'<div class="mu">لا توجد طلبات</div>');
+
     put('#mine',act.filter(t=>t.chain[t.idx]===me.id).map(t=>{
       const nx=nextOf(t),g=t.log||[],L=g[g.length-1],er=t.early,lab=nx&&nx!==me.id?'تسليم إلى '+esc(nm(nx)):(nx?'بدء دورة جديدة':'إنهاء المهمة');
       let b;
       if(t.pending)b=`<div class="wr">بانتظار قبول ${esc(nm(t.pending.to))}</div><div class="row" style="margin-top:8px"><button data-a="cancel" data-id="${esc(t.id)}">إلغاء الطلب</button></div>`;
       else if(t.swap)b='<div class="mu">يوجد طلب تبديل معلّق، يتوقف التسليم حتى يُحسم</div>';
       else if(canHand(t))b=`${er&&er.status==='ok'?'<div class="ok">تمت الموافقة على التسليم المبكر ✓</div>':''}<div class="row" style="margin-top:8px"><button class="p" data-a="hand" data-id="${esc(t.id)}">${lab}</button></div>`;
-      else{const pl=(t.penUntil||0)-Date.now(),ml=t.startedAt+(t.minMs||0)-Date.now();
-        b=(pl>0?`<div class="rd">عقوبة من المشرف: لا يمكنك التسليم قبل ${dur(pl)}</div>`:'')+(ml>0&&!(er&&er.status==='ok')?`<div class="wr">لا يمكن التسليم قبل ${dur(ml)} (الحد الأدنى)</div>`:'')+(pl<=0&&ml>0&&mcan('early')?(er&&er.status==='pending'?'<div class="wr">طلب التسليم المبكر بانتظار موافقة المشرف</div>':`${er&&er.status==='no'?'<div class="rd">رُفض طلب التسليم المبكر</div>':''}<div class="row"><input data-er="${esc(t.id)}" placeholder="سبب التسليم المبكر" style="flex:1"><button data-a="early" data-id="${esc(t.id)}">طلب تسليم مبكر</button></div>`):'')}
-      return `<div class="card cur"><b>${esc(t.title)}${t.loop?' 🔁':''}</b><div>${timer(t)}</div>${L&&L.type==='rej'&&L.from===me.id&&!t.pending?`<div class="rd">رفض ${esc(nm(L.to))} الاستلام — السبب: ${esc(L.reason)}</div>`:''}${L&&L.type==='swrej'&&L.from===me.id?`<div class="rd">رفض ${esc(nm(L.to))} التبديل — السبب: ${esc(L.reason)}</div>`:''}${b}${swapBlock(t)}</div>`}).join('')||'<div class="mu">لا توجد مهام عندك الآن</div>');
+      else{const penOnThis=isPenActiveOnTask(t,me.id),pl=penOnThis?(t.penUntil-Date.now()):0,ml=t.startedAt+(t.minMs||0)-Date.now();
+        b=(pl>0?`<div class="rd">عقوبة: لا يمكنك التسليم قبل ${dur(pl)}</div>`:'')+(ml>0&&!(er&&er.status==='ok')?`<div class="wr">لا يمكن التسليم قبل ${dur(ml)} (الحد الأدنى)</div>`:'')+(pl<=0&&ml>0&&mcan('early')?(er&&er.status==='pending'?'<div class="wr">طلب التسليم المبكر بانتظار موافقة المشرف</div>':`${er&&er.status==='no'?'<div class="rd">رُفض طلب التسليم المبكر</div>':''}<div class="row"><input data-er="${esc(t.id)}" placeholder="سبب التسليم المبكر" style="flex:1"><button data-a="early" data-id="${esc(t.id)}">طلب تسليم مبكر</button></div>`):'')}
+      return `<div class="card cur"><b>${esc(t.title)}${t.loop?' 🔁':''}</b><div>${timer(t)}</div>${L&&L.type==='rej'&&L.from===me.id&&!t.pending?`<div class="rd">رفض ${esc(nm(L.to))} الاستلام — السبب: ${esc(L.reason)}</div>`:''}${L&&L.type==='swrej'&&L.from===me.id?`<div class="rd">رفض ${esc(nm(L.to))} التبديل — السبب: ${esc(L.reason)}</div>`:''}${b}${swapBlock(t)}</div>`;
+    }).join('')||'<div class="mu">لا توجد مهام عندك الآن</div>');
+
     put('#next',act.filter(t=>posInfo(t)).map(t=>{const p=posInfo(t),show=!t.noQ&&!hq(),w=Math.max(0,left(t))+(p.ahead-1)*t.durMs;return `<div class="card">${esc(t.title)}${t.loop?' 🔁':''}<div class="mu">عند ${esc(nm(t.chain[t.idx]))} الآن</div>${show?`<div class="wr">باقي ${p.ahead} ${p.ahead===1?'شخص':'أشخاص'} قبل دورك</div><div class="mu">قبلك: ${p.names.map(x=>esc(x)).join(' ← ')}</div><div class="mu">يصلك تقديرًا خلال ${dur(w)} أو أقل</div>`:''}${swapBlock(t)}</div>`}).join('')||'<div class="mu">—</div>');
+
+    const nr=me.nameReq;
+    put('#profileBox',`<div class="card">
+      <div>اللقب الظاهر للجميع: <b>${esc(me.nickname||me.name)}</b> · الاسم المسجل: <b>${esc(me.name)}</b></div>
+      ${nr&&nr.status==='pending'?`<div class="wr" style="margin-top:6px">طلب تغيير الاسم إلى «${esc(nr.newName)}» بانتظار الموافقة</div>`:''}
+      ${nr&&nr.status==='ok'?`<div class="ok" style="margin-top:6px">تمت الموافقة على تغيير الاسم</div>`:''}
+      ${nr&&nr.status==='no'?`<div class="rd" style="margin-top:6px">رُفض طلب تغيير الاسم${nr.reason?' — '+esc(nr.reason):''}</div>`:''}
+      <div class="row" style="margin-top:8px">
+        <input id="myNickInp" value="${esc(me.nickname||'')}" placeholder="اللقب الظاهر (يُحفظ مباشرة)" style="flex:1">
+        <button data-a="saveMyNick">حفظ اللقب</button>
+      </div>
+      <div class="row">
+        <input id="reqNewNameInp" placeholder="الاسم الجديد المطلوب (يحتاج موافقة)" style="flex:1">
+        <button class="p" data-a="reqNameChange">طلب تغيير الاسم</button>
+      </div>
+    </div>`);
+
     const aw=me.away;
     put('#away',`<div class="card">${aw&&aw.status==='pending'?`<div class="wr">طلبك بانتظار الموافقة (${aw.cycles} دورات)</div>`:`${aw&&aw.status==='ok'?`<div class="ok">تمت الموافقة على انسحابك ${aw.cycles} دورات</div>`:''}${aw&&aw.status==='no'?`<div class="rd">رُفض طلبك: ${esc(aw.reason||'')}</div>`:''}<div class="mu">اطلب الخروج مؤقتًا من الدورة، وسيتخطّاك الدور في كل المهام.</div><div class="row"><span>عدد الدورات:</span><input type="number" min="1" max="20" value="1" data-ac="${esc(me.id)}" style="width:80px"><input data-ar="${esc(me.id)}" placeholder="السبب" style="flex:1"><button data-a="awayreq">إرسال الطلب</button></div>`}</div>`);
+
     put('#myprops',tasks.filter(t=>t.proposedBy===me.id).map(t=>`<div class="card"><b>${esc(t.title)}</b><div>${t.status==='proposed'?'<span class="wr">بانتظار موافقة المشرف</span>':t.status==='rejected'?'<span class="rd">رُفض: '+esc(t.reason||'')+'</span>':'<span class="ok">تمت الموافقة</span>'}</div><div>${t.chain.map(c=>`<span class="chip">${esc(nm(c))}</span>`).join('')}</div></div>`).join('')||'<div class="mu">لا توجد اقتراحات</div>');
+
     const hs=[];tasks.forEach(t=>(t.history||[]).forEach(e=>{if(e.uid===me.id)hs.push([t,e])}));
-    put('#hist',`<div class="mu">متوسط تقييمك: ${avg(me.id)}</div>`+hs.slice(-20).reverse().map(([t,e])=>`<div class="card">${esc(t.title)} <span class="mu">${dur(e.end-e.start)}${e.late?' (تأخر)':''}</span><div>${e.rating?stars(e.rating):'<span class="mu">بانتظار التقييم</span>'}</div>${e.note?`<div class="mu">${esc(e.note)}</div>`:''}${e.prate?`<div class="mu">تقييم الزميل: ${'★'.repeat(e.prate)}${'☆'.repeat(5-e.prate)}${e.pnote?' — '+esc(e.pnote):''}</div>`:''}</div>`).join(''));
+    put('#hist',`<div class="mu">متوسط تقييمك: ${avg(me.id)}</div>`+hs.slice(-20).reverse().map(([t,e])=>{
+      const rVal=entryRating(e),prVal=entryPeerRating(e);
+      return `<div class="card">${esc(t.title)} <span class="mu">${dur(e.end-e.start)}${e.late?' (تأخر)':''}</span><div>${rVal>0?rVal.toFixed(1)+' ★':'<span class="mu">بانتظار التقييم</span>'}</div>${e.note?`<div class="mu">${esc(e.note)}</div>`:''}${prVal>0?`<div class="mu">تقييم الزميل: ${prVal.toFixed(1)} ★${e.pnote?' — '+esc(e.pnote):''}</div>`:''}</div>`;
+    }).join(''));
   }
-  put('#shopl',shopHTML());
-  put('#orders',ordersHTML());
-  put('#myorders',me.role==='member'?myOrdersHTML():'');
-  put('#stat',statsHTML());
+
+  put('#pointsPanel', pointsPanelHTML());
+  put('#punishPanel', punishPanelHTML());
+  put('#shopl', shopHTML());
+  put('#orders', ordersHTML());
+  put('#myorders', me.role==='member' ? myOrdersHTML() : '');
+  put('#stat', statsHTML());
 }
+
 document.addEventListener('click',async e=>{
   const b=e.target.closest('[data-a]');if(!b||!db)return;const a=b.dataset.a,d=b.dataset;
-  const need={addu:'members',delu:'members',mk:'tasks',deltask:'tasks',rate:'rate',force:'force',addsup:'own',delsup:'own',perm:'own',eok:'approve',eno:'approve',mv:'tasks',rmc:'tasks',addc:'tasks',swsup:'swap',swno:'swap',cfg:'own',papp:'tasks',pno:'tasks',jok:'members',jno:'members',copylink:'own',mpg:'mperm',mpu:'mperm',mpr:'mperm',aok:'away',ano:'away',pen:'punish',pencl:'punish',padj:'pts',tq:'tasks',exp:'own',shadd:'shop',shsave:'shop',shvis:'shop',shdel:'shop',ook:'orders',ono:'orders'}[a];if(need&&!can(need))return toast('ليست لديك صلاحية لهذا الإجراء');
-  const mn={propose:'propose',swreq:'swap',early:'early',awayreq:'away',prate:'prate',chpw:'chpw'}[a];if(mn&&!mcan(mn))return toast('هذه الميزة غير متاحة لك');
+  const need={addu:'members',delu:'members',mk:'tasks',deltask:'tasks',rate:'rate',force:'force',addsup:'own',delsup:'own',perm:'own',eok:'approve',eno:'approve',mv:'tasks',rmc:'tasks',addc:'tasks',swsup:'swap',swno:'swap',cfg:'own',papp:'tasks',pno:'tasks',jok:'members',jno:'members',nrok:'members',nrno:'members',savenick:'members',copylink:'own',mpg:'mperm',mpu:'mperm',mpr:'mperm',aok:'away',ano:'away',pen:'punish',pencl:'punish',padj:'pts',saveSwapCost:'own',saveSkipCfg:'shop',addcrit:'rate',delcrit:'rate',tq:'tasks',exp:'own',shadd:'shop',shsave:'shop',shvis:'shop',shdel:'shop',ook:'orders',ono:'orders'}[a];
+  if(need&&!can(need))return toast('ليست لديك صلاحية لهذا الإجراء');
+  const mn={propose:'propose',swreq:'swap',early:'early',awayreq:'away',prate:'prate',chpw:'chpw',reqNameChange:'chname'}[a];
+  if(mn&&!mcan(mn))return toast('هذه الميزة غير متاحة لك');
+
   try{
     if(a==='setup'||a==='addu'){
-      const n=$(a==='setup'?'#n':'#un').value.trim(),p=$(a==='setup'?'#p':'#up').value;
+      const n=$(a==='setup'?'#n':'#un').value.trim();
+      const nick=a==='addu'?($('#unick').value.trim()||n):n;
+      const p=$(a==='setup'?'#p':'#up').value;
       if(!n||p.length<4)return toast('أدخل الاسم وكلمة سر من 4 أحرف على الأقل');
       if(users.some(u=>u.name===n))return toast('الاسم مستخدم');
       const salt=Math.random().toString(36).slice(2);
-      const r=await db.collection('users').add({name:n,role:a==='setup'?'admin':'member',salt,hash:await sha(salt+p),pw:p});
-      if(a==='setup'){me={id:r.id,name:n,role:'admin'};sess(r.id)}else{$('#un').value='';$('#up').value=''}
+      const docData={name:n,nickname:nick,role:a==='setup'?'admin':'member',salt,hash:await sha(salt+p),pw:p};
+      const r=await db.collection('users').add(docData);
+      if(a==='setup'){me={id:r.id,...docData};sess(r.id);toast('تم إنشاء حساب المالك وحفظه')}
+      else{$('#un').value='';$('#unick').value='';$('#up').value='';toast('تمت إضافة الشخص')}
     }else if(a==='login'){
       const nn=$('#n').value.trim(),u=users.find(x=>x.name===nn);
       if(!u||await sha(u.salt+$('#p').value)!==u.hash)return lmsg('الاسم أو كلمة السر غير صحيحة');
@@ -393,12 +925,13 @@ document.addEventListener('click',async e=>{
     }else if(a==='logout'){me=null;sess(null);view='';seenFor=null;tab='tasks';$('#alerts').innerHTML=''}
     else if(a==='tab'){tab=d.k;chain=[];view=''}
     else if(a==='lm'){lmode=d.k;view=''}
+    else if(a==='togReal'){showRealNames=!showRealNames;storeSet('showRealNames',showRealNames?'1':'0');view=''}
     else if(a==='reg'){
       const n=$('#rn').value.trim(),p=$('#rp').value;
       if(!n||p.length<4)return lmsg('أدخل الاسم وكلمة سر من 4 أحرف على الأقل');
       const ex=users.find(x=>x.name===n);
       if(ex&&ex.status!=='rejected')return lmsg('الاسم مستخدم');
-      const salt=Math.random().toString(36).slice(2),data={name:n,role:'member',status:'pending',reason:'',salt,hash:await sha(salt+p),pw:p,at:Date.now()};
+      const salt=Math.random().toString(36).slice(2),data={name:n,nickname:n,role:'member',status:'pending',reason:'',salt,hash:await sha(salt+p),pw:p,at:Date.now()};
       if(ex)await db.doc('users/'+ex.id).update(data);else await db.collection('users').add(data);
       lmode='in';view='';toast('تم إرسال طلبك، انتظر موافقة المشرف ثم سجّل الدخول');
     }
@@ -407,6 +940,86 @@ document.addEventListener('click',async e=>{
       const i=[...document.querySelectorAll('[data-r]')].find(x=>x.dataset.r===d.id),r=i?i.value.trim().slice(0,300):'';
       if(r.length<2)return toast('اكتب سبب الرفض');
       await db.doc('users/'+d.id).update({status:'rejected',reason:r});
+    }
+    else if(a==='nrok'){
+      const u=U(d.id);if(!u||!u.nameReq)return;
+      await db.doc('users/'+u.id).update({name:u.nameReq.newName,nameReq:{...u.nameReq,status:'ok',by:me.id,at:Date.now()}});
+      toast('تم تغيير الاسم');
+    }
+    else if(a==='nrno'){
+      const u=U(d.id);if(!u||!u.nameReq)return;
+      const i=[...document.querySelectorAll('[data-r]')].find(x=>x.dataset.r===d.id),r=i?i.value.trim().slice(0,300):'';
+      await db.doc('users/'+u.id).update({nameReq:{...u.nameReq,status:'no',reason:r,by:me.id,at:Date.now()}});
+    }
+    else if(a==='savenick'){
+      const inp=fi('data-nick',d.id);if(!inp)return;
+      const val=inp.value.trim().slice(0,80);
+      await db.doc('users/'+d.id).update({nickname:val});
+      toast('تم حفظ اللقب');
+    }
+    else if(a==='saveMyNick'){
+      const val=($('#myNickInp').value||'').trim().slice(0,80);
+      await db.doc('users/'+me.id).update({nickname:val});
+      toast('تم حفظ لقبك');
+    }
+    else if(a==='reqNameChange'){
+      const val=($('#reqNewNameInp').value||'').trim().slice(0,80);
+      if(val.length<2)return toast('اكتب الاسم الجديد');
+      await db.doc('users/'+me.id).update({nameReq:{newName:val,status:'pending',at:Date.now()}});
+      $('#reqNewNameInp').value='';
+      toast('تم إرسال طلب تغيير الاسم للموافقة');
+    }
+    else if(a==='addcrit'){
+      const nmCrit=($('#newCritName').value||'').trim().slice(0,60);
+      if(!nmCrit)return toast('اكتب اسم بند التقييم');
+      const curList=getCriteria().filter(c=>c.id!=='main'||cfg.criteria);
+      const nextList=[...getCriteria(),{id:'c_'+Date.now(),name:nmCrit}];
+      await db.doc('cfg/main').set({criteria:nextList},{merge:true});
+      $('#newCritName').value='';
+      toast('تمت إضافة بند التقييم');
+    }
+    else if(a==='delcrit'){
+      const curList=getCriteria().filter(c=>c.id!==d.id);
+      if(!curList.length)return toast('يجب بقاء بند واحد على الأقل');
+      await db.doc('cfg/main').set({criteria:curList},{merge:true});
+      toast('تم حذف البند');
+    }
+    else if(a==='saveSwapCost'){
+      const val=Math.max(0,Math.round(+$('#swapCostInp').value||0));
+      await db.doc('cfg/main').set({swapCost:val},{merge:true});
+      toast('تم حفظ تكلفة التبديل');
+    }
+    else if(a==='saveSkipCfg'){
+      const val=Math.max(0,Math.round(+$('#ssPriceInp').value||0));
+      await db.doc('cfg/main').set({selfSkipPrice:val},{merge:true});
+      toast('تم حفظ سعر حذف النفس من الدورة');
+    }
+    else if(a==='buySelfSkip'){
+      if(me.role!=='member'||cfg.selfSkipEnabled===false)return;
+      const tid=($('#ssTaskSel')||{}).value;
+      const t=tasks.find(x=>x.id===tid&&x.status==='active');
+      if(!t)return toast('اختر مهمة نشطة');
+      const price=Math.max(0,+(cfg.selfSkipPrice??15));
+      const pend=orders.filter(o=>o.uid===me.id&&o.status==='pending').reduce((x,o)=>x+o.price,0);
+      if(bal(me.id)-pend<price)return toast('رصيدك غير كافٍ');
+      if(!confirm('خصم '+price+' نقطة لحذف نفسك من الدورة الحالية في «'+t.title+'»؟'))return;
+      if(price>0)await db.collection('pts').add({uid:me.id,amt:-price,reason:'حذف النفس من الدورة الحالية: '+t.title,kind:'self_skip',by:me.id,at:Date.now()});
+      const csk={...(t.cycleSkip||{}),[me.id]:true};
+      if(t.chain[t.idx]===me.id){
+        const r=route({...t,cycleSkip:csk});
+        const now=Date.now();
+        const h=[...(t.history||[]),{uid:me.id,to:r?r.uid:'',start:t.startedAt,end:now,late:now>t.startedAt+t.durMs,skippedBySelf:true}].slice(-250);
+        const lgs=[...lg(t,'cskip',me.id,r?r.uid:'','حذف نفسه بالنقاط')];
+        if(r&&r.skipped.length)lgs.push({type:'skip',from:me.id,to:'',reason:r.skipped.map(x=>nm(x)).join('، '),at:now});
+        await db.doc('tasks/'+t.id).update({
+          history:h,cycleSkip:csk,startedAt:now,
+          status:r?'active':'done',pending:null,swap:null,early:null,penUntil:0,penTargetTaskId:'',log:lgs,
+          ...(r?{idx:r.idx,chain:r.chain,base:r.base,skip:r.sk,nsw:r.nsw}:{})
+        });
+      }else{
+        await db.doc('tasks/'+t.id).update({cycleSkip:csk,log:lg(t,'cskip',me.id,'','سيتم تخطيه في الدورة الحالية')});
+      }
+      toast('تم حذفك من الدورة الحالية في المهمة');
     }
     else if(a==='propose'){
       const title=$('#qt').value.trim(),durMs=Math.round(+$('#qd').value*+$('#qu').value);
@@ -422,7 +1035,7 @@ document.addEventListener('click',async e=>{
       await db.doc('tasks/'+t.id).update({status:'rejected',reason:r});
     }
     else if(a==='tq'){const t=tasks.find(x=>x.id===d.id);if(!t)return;await db.doc('tasks/'+t.id).update({noQ:!t.noQ})}
-    else if(a==='hq'){try{localStorage.setItem('hq',hq()?'0':'1')}catch(e){}view=''}
+    else if(a==='hq'){storeSet('hq',hq()?'0':'1');view=''}
     else if(a==='pwt'){pwOpen=!pwOpen;view=''}
     else if(a==='chpw'){
       const o=$('#op').value,n=$('#np').value;
@@ -431,7 +1044,7 @@ document.addEventListener('click',async e=>{
       const salt=Math.random().toString(36).slice(2);
       await db.doc('users/'+me.id).update({salt,hash:await sha(salt+n),pw:n});pwOpen=false;view='';toast('تم تغيير كلمة السر');
     }
-    else if(a==='mpg'){await db.doc('cfg/main').set({...cfg,mp:{...(cfg.mp||{}),[d.k]:b.checked}})}
+    else if(a==='mpg'){await db.doc('cfg/main').set({mp:{...(cfg.mp||{}),[d.k]:b.checked}},{merge:true})}
     else if(a==='mpx'){ed['mp'+d.id]=!ed['mp'+d.id]}
     else if(a==='mpu'){const u=U(d.id);if(!u)return;await db.doc('users/'+u.id).update({mp:{...(u.mp||{}),[d.k]:b.checked}})}
     else if(a==='mpr'){await db.doc('users/'+d.id).update({mp:null})}
@@ -453,16 +1066,29 @@ document.addEventListener('click',async e=>{
     }
     else if(a==='pen'){
       const u=U(d.id);if(!u)return;
-      const ex=Math.round((+(fi('data-pe',d.id)||{}).value||0)*+((fi('data-peu',d.id)||{}).value||3600000)),tn=Math.max(1,Math.round(+(fi('data-pt',d.id)||{}).value||1)),r=((fi('data-pr',d.id)||{}).value||'').trim().slice(0,300);
+      const taskId=(fi('data-ptask',d.id)||{}).value||'ANY';
+      const targetTask=taskId==='ANY'?null:tasks.find(x=>x.id===taskId);
+      const taskTitle=targetTask?targetTask.title:'أي مهمة';
+      const ex=Math.round((+(fi('data-pe',d.id)||{}).value||0)*+((fi('data-peu',d.id)||{}).value||3600000));
+      const tn=Math.max(1,Math.round(+(fi('data-pt',d.id)||{}).value||1));
+      const r=((fi('data-pr',d.id)||{}).value||'').trim().slice(0,300);
       if(!(ex>0)||r.length<2)return toast('اكتب مدة العقوبة وسببها');
-      const pen={extraMs:ex,left:tn,reason:r,at:Date.now(),by:me.id},ht=tasks.find(x=>x.status==='active'&&x.chain[x.idx]===u.id);
-      if(ht){await db.doc('tasks/'+ht.id).update({penUntil:Date.now()+ex});pen.left=tn-1}
+      const pen={extraMs:ex,left:tn,taskId,taskTitle,reason:r,at:Date.now(),by:me.id};
+      const ht=tasks.find(x=>x.status==='active'&&x.chain[x.idx]===u.id&&(taskId==='ANY'||x.id===taskId));
+      if(ht){
+        await db.doc('tasks/'+ht.id).update({penUntil:Date.now()+ex,penTargetTaskId:taskId});
+        pen.left=tn-1;
+      }
       await db.doc('users/'+u.id).update({pen:pen.left>0?pen:null});
+      toast('تم فرض العقوبة');
     }
     else if(a==='pencl'){
       const u=U(d.id);if(!u)return;
       await db.doc('users/'+u.id).update({pen:null});
-      const ht=tasks.find(x=>x.status==='active'&&x.chain[x.idx]===u.id&&(x.penUntil||0)>Date.now());if(ht)await db.doc('tasks/'+ht.id).update({penUntil:0});
+      for(const ht of tasks.filter(x=>x.status==='active'&&x.chain[x.idx]===u.id&&(x.penUntil||0)>Date.now())){
+        await db.doc('tasks/'+ht.id).update({penUntil:0,penTargetTaskId:''});
+      }
+      toast('تم إلغاء العقوبة');
     }
     else if(a==='padj'){
       const u=U(d.id);if(!u)return;
@@ -471,6 +1097,7 @@ document.addEventListener('click',async e=>{
       if(mx>0&&v>mx)return toast('الحد الأقصى المسموح لك '+mx+' نقطة');
       await db.collection('pts').add({uid:u.id,amt:sg*v,reason:r,kind:'manual',by:me.id,at:Date.now()});
       const i1=fi('data-pa',d.id),i2=fi('data-pq',d.id);if(i1)i1.value='';if(i2)i2.value='';
+      toast('تم تحديث النقاط');
     }
     else if(a==='shadd'){
       const name=$('#shn').value.trim(),desc=$('#shd').value.trim().slice(0,500),price=Math.round(+$('#shp').value);
@@ -506,8 +1133,17 @@ document.addEventListener('click',async e=>{
     else if(a==='exp'){doExport()}
     else if(a==='copylink'){const l=linkOf();try{await navigator.clipboard.writeText(l);toast('تم نسخ رابط الأعضاء')}catch(e){window.prompt('انسخ الرابط',l)}}
     else if(a==='per'){per=d.k}
-    else if(a==='cfg'){await db.doc('cfg/main').set({...cfg,[d.k]:d.k==='statsSrc'?d.v:b.checked})}
-    else if(a==='prate'){const t=tasks.find(x=>x.id===d.t),i=+d.i,e=t&&t.history[i];if(!e||e.to!==me.id)return;const h=t.history.map(x=>({...x}));h[i].prate=+d.v;h[i].pby=me.id;await db.doc('tasks/'+t.id).update({history:h})}
+    else if(a==='cfg'){await db.doc('cfg/main').set({[d.k]:d.k==='statsSrc'?d.v:b.checked},{merge:true})}
+    else if(a==='prate'){
+      const t=tasks.find(x=>x.id===d.t),i=+d.i,e=t&&t.history[i];if(!e||e.to!==me.id)return;
+      const h=t.history.map(x=>({...x}));
+      const critId=d.c||'main';
+      h[i].pratings={...(h[i].pratings||{}),[critId]:+d.v};
+      if(critId==='main')h[i].prate=+d.v;
+      else h[i].prate=Math.round(entryPeerRating(h[i]));
+      h[i].pby=me.id;
+      await db.doc('tasks/'+t.id).update({history:h});
+    }
     else if(a==='ted'){ed[d.id]=!ed[d.id]}
     else if(a==='mv'){const t=tasks.find(x=>x.id===d.id);if(!t)return;const i=+d.i,j=i+ +d.d;if(j<0||j>=t.chain.length)return;const nc=[...t.chain];[nc[i],nc[j]]=[nc[j],nc[i]];await setChain(t,nc,'تغيير الترتيب')}
     else if(a==='rmc'){const t=tasks.find(x=>x.id===d.id);if(!t)return;if(t.chain.length<2)return toast('لا يمكن إزالة آخر شخص');await setChain(t,t.chain.filter((_,k)=>k!==+d.i),'إزالة '+nm(t.chain[+d.i]))}
@@ -523,11 +1159,12 @@ document.addEventListener('click',async e=>{
       await db.doc('tasks/'+t.id).update({early:{...t.early,status:a==='eok'?'ok':'no',by:me.id},log:lg(t,a,t.chain[t.idx],me.id)});
     }
     else if(a==='swreq'){
-      {const tt=tasks.find(x=>x.id===d.id),ss=fi('data-sw',d.id);if(tt&&ss&&!tt.loop&&(tt.chain.indexOf(me.id)<tt.idx||tt.chain.indexOf(ss.value)<tt.idx))return toast('انتهى دور أحدكما في هذه المهمة ولا توجد دورة تالية')}
-      const t=tasks.find(x=>x.id===d.id),s=[...document.querySelectorAll('[data-sw]')].find(x=>x.dataset.sw===d.id),k=[...document.querySelectorAll('[data-sk]')].find(x=>x.dataset.sk===d.id);
+      const t=tasks.find(x=>x.id===d.id),s=fi('data-sw',d.id),k=fi('data-sk',d.id);
       if(!t||!s||!k||t.status!=='active'||t.pending||t.swap||!t.chain.includes(me.id)||!t.chain.includes(s.value)||s.value===me.id)return;
+      const cost=Math.max(0,+(cfg.swapCost||0));
+      if(cost>0 && bal(me.id)<cost)return toast('رصيد نقاطك غير كافٍ ('+cost+' نقطة)');
       const perm=k.value==='perm';
-      await db.doc('tasks/'+t.id).update({swap:{from:me.id,to:s.value,perm,at:Date.now()},log:lg(t,'swreq',me.id,s.value,perm?'دائم':'مرة واحدة')});
+      await db.doc('tasks/'+t.id).update({swap:{from:me.id,to:s.value,perm,at:Date.now()},log:lg(t,'swreq',me.id,s.value,(perm?'دائم':'مرة واحدة')+(cost?' · '+cost+' نقطة':' · مجاني'))});
     }
     else if(a==='swcancel'){const t=tasks.find(x=>x.id===d.id);if(!t||!t.swap||t.swap.from!==me.id)return;await db.doc('tasks/'+t.id).update({swap:null,log:lg(t,'swcancel',me.id,t.swap.to)})}
     else if(a==='swacc'){
@@ -565,7 +1202,7 @@ document.addEventListener('click',async e=>{
       if(users.some(u=>u.name===n))return toast('الاسم مستخدم');
       const perms={};document.querySelectorAll('[data-pk]').forEach(c=>{perms[c.dataset.pk]=c.checked});
       const salt=Math.random().toString(36).slice(2);
-      await db.collection('users').add({name:n,role:'sup',perms,salt,hash:await sha(salt+p),pw:p});
+      await db.collection('users').add({name:n,nickname:n,role:'sup',perms,salt,hash:await sha(salt+p),pw:p});
       $('#sn').value='';$('#sp').value='';
     }
     else if(a==='delsup'){const u=U(d.id);if(!u||u.role!=='sup')return;await db.doc('users/'+d.id).delete()}
@@ -580,10 +1217,10 @@ document.addEventListener('click',async e=>{
       if(minMs>durMs)return toast('الحد الأدنى لا يتجاوز مدة المهمة');
       if(!title||!chain.length||!(durMs>0))return toast('أدخل العنوان والمدة وسلسلة تضم شخصًا واحدًا على الأقل');
       await db.collection('tasks').add({title,chain:[...chain],idx:0,durMs,startedAt:Date.now(),status:'active',history:[],log:[],pending:null,loop:$('#tl').checked,minMs,createdAt:Date.now()});
-      $('#tt').value='';chain=[];
+      $('#tt').value='';chain=[];toast('تم إنشاء المهمة');
     }else if(a==='deltask'){await db.doc('tasks/'+d.id).delete()}
     else if(a==='hand'){
-      const t=tasks.find(x=>x.id===d.id);if(!t||t.chain[t.idx]!==me.id||t.pending||t.swap)return;if(!canHand(t))return toast('لا يمكن التسليم قبل انتهاء الحد الأدنى');
+      const t=tasks.find(x=>x.id===d.id);if(!t||t.chain[t.idx]!==me.id||t.pending||t.swap)return;if(!canHand(t))return toast('لا يمكن التسليم قبل انتهاء الحد الأدنى أو العقوبة');
       const nx=nextOf(t);
       if(!nx||nx===me.id)await advance(t,'done');
       else await db.doc('tasks/'+t.id).update({pending:{to:nx,at:Date.now()},log:lg(t,'req',me.id,nx)});
@@ -603,33 +1240,65 @@ document.addEventListener('click',async e=>{
       const t=tasks.find(x=>x.id===d.id);if(!t||t.status!=='active')return;
       await advance(t,'force');
     }else if(a==='rate'){
-      const t=tasks.find(x=>x.id===d.t),h=t.history.map(x=>({...x}));h[+d.i].rating=+d.v;
+      const t=tasks.find(x=>x.id===d.t),h=t.history.map(x=>({...x}));
+      const critId=d.c||'main';
+      h[+d.i].ratings={...(h[+d.i].ratings||{}),[critId]:+d.v};
+      if(critId==='main')h[+d.i].rating=+d.v;
+      else h[+d.i].rating=Math.round(entryRating(h[+d.i]));
       await db.doc('tasks/'+t.id).update({history:h});
     }
     render();
-  }catch(err){toast('تعذّر تنفيذ العملية. تأكد أن لديك صلاحية الكتابة.')}
+  }catch(err){handleDbErr(err)}
 });
+
 document.addEventListener('change',async e=>{
   const pn=e.target.dataset&&e.target.dataset.pn;
-  if(pn&&db){const t=tasks.find(x=>x.id===pn),i=+e.target.dataset.i;if(t&&t.history[i]&&t.history[i].to===me.id){const h=t.history.map(x=>({...x}));h[i].pnote=e.target.value.slice(0,300);try{await db.doc('tasks/'+pn).update({history:h})}catch(err){toast('تعذّر الحفظ')}}return}
+  if(pn&&db){const t=tasks.find(x=>x.id===pn),i=+e.target.dataset.i;if(t&&t.history[i]&&t.history[i].to===me.id){const h=t.history.map(x=>({...x}));h[i].pnote=e.target.value.slice(0,300);try{await db.doc('tasks/'+pn).update({history:h})}catch(err){handleDbErr(err)}}return}
   const i=e.target.dataset&&e.target.dataset.n;if(!i||!db||!can('rate'))return;
   const t=tasks.find(x=>x.id===i),h=t.history.map(x=>({...x}));h[+e.target.dataset.i].note=e.target.value.slice(0,300);
-  try{await db.doc('tasks/'+i).update({history:h})}catch(err){toast('تعذّر الحفظ')}
+  try{await db.doc('tasks/'+i).update({history:h})}catch(err){handleDbErr(err)}
 });
+
 document.addEventListener('change',async e=>{
   const t=e.target,ds=t.dataset||{};
   try{
     if(ds.lim&&me&&me.role==='admin'){const u=U(ds.lim);if(u)await db.doc('users/'+u.id).update({perms:{...(u.perms||{}),ptsMax:Math.max(0,Math.round(+t.value||0))}})}
-    else if(ds.cfgn&&me&&me.role==='admin')await db.doc('cfg/main').set({...cfg,[ds.cfgn]:Math.max(0,Math.round(+t.value||0))});
+    else if(ds.cfgn&&me&&me.role==='admin')await db.doc('cfg/main').set({[ds.cfgn]:Math.max(0,Math.round(+t.value||0))},{merge:true});
     else if(t.id==='impf'&&t.files&&t.files[0]){const txt=await t.files[0].text();t.value='';await doImport(txt)}
-  }catch(err){toast('تعذّر تنفيذ العملية')}
+  }catch(err){handleDbErr(err)}
 });
+
 (async()=>{
   try{
     const fc=getCfg();if(!fc){setupScreen();return}
     db=makeDb(fc);
-    const er=()=>toast('خطأ في الاتصال بقاعدة البيانات');
-    db.collection('users').onSnapshot(s=>{users=s.docs.map(d=>({id:d.id,...d.data()}));ready.u=1;const id=sess();if(!me&&id)me=U(id)||null;if(me)me=U(me.id)||null;render()},er);
+    const er=err=>{
+      if(err&&err.code==='permission-denied'){
+        $('#app').innerHTML=`<div class="auth card"><div class="logo">🔒</div><h1>تنبيه صلاحيات قاعدة البيانات</h1><p class="mu">Firestore يرفض القراءة/الكتابة بسبب Rules. انسخ القواعد التالية في Firebase Console ← Firestore Database ← Rules ثم اضغط تحديث:</p><pre class="rules">rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if true;
+    }
+  }
+}</pre><button class="p" onclick="location.reload()">تحديث الصفحة</button></div>`;
+      }else{
+        toast('خطأ في الاتصال بقاعدة البيانات');
+      }
+    };
+    db.collection('users').onSnapshot(s=>{
+      users=s.docs.map(d=>({id:d.id,...d.data()}));
+      ready.u=1;
+      const savedUid=sess();
+      if(!me && savedUid){
+        const found=U(savedUid);
+        if(found)me=found;
+      }else if(me){
+        const updated=U(me.id);
+        if(updated)me=updated;
+      }
+      render();
+    },er);
     db.collection('tasks').onSnapshot(s=>{tasks=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));ready.t=1;render()},er);
     db.collection('orders').onSnapshot(s=>{orders=s.docs.map(d=>({id:d.id,...d.data()}));render()},er);
     db.collection('shop').onSnapshot(s=>{shop=s.docs.map(d=>({id:d.id,...d.data()}));render()},er);
