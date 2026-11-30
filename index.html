@@ -102,6 +102,15 @@ button.sr:active{background:color-mix(in srgb,var(--ac) 10%,transparent)}
 .sum .cnt{background:var(--rd);color:var(--act);border-radius:99px;font-size:12px;font-weight:700;padding:0 8px;line-height:1.7}
 .sum .cnt.z{background:var(--ac)}
 .sum .who{font-weight:700}
+
+.bnav button{position:relative}
+.nb{position:absolute;top:0;left:calc(50% + 4px);min-width:17px;height:17px;padding:0 4px;border-radius:99px;background:var(--rd);color:#fff;font-size:11px;line-height:17px;text-align:center;font-weight:700}
+.nb:empty{display:none}
+.sg{display:grid;grid-template-columns:repeat(auto-fit,minmax(92px,1fr));gap:8px;margin-bottom:12px}
+.tl{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:10px 6px;border-radius:12px;background:var(--card);box-shadow:var(--sh);min-height:0;line-height:1.35}
+.tl b{font-size:22px;color:var(--ac)}.tl span{font-size:12.5px;color:var(--mu)}
+.tl.bad{border-color:var(--rd)}.tl.bad b{color:var(--rd)}
+.qa{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}.qa button{flex:1 1 auto}
 </style>
 </head>
 <body>
@@ -469,7 +478,7 @@ const PERMS={
 const LEG={tcreate:'tasks',tmeta:'tasks',tedit:'tasks',tdelete:'tasks',tprop:'tasks',madd:'members',mapprove:'members',nrname:'members',mdel:'members',rcrit:'rate',review:'approve'};
 const effPerm=(u,k)=>{const p=(u&&u.perms)||{};if(p[k]!==undefined)return !!p[k];return LEG[k]?!!p[LEG[k]]:false};
 
-let tab='tasks';
+let tab='home';
 const staff=()=>!!me&&(me.role==='admin'||me.role==='sup');
 const can=p=>!!me&&(me.role==='admin'||(me.role==='sup'&&p!=='own'&&effPerm(me,p)));
 const isAct=u=>!u.status||u.status==='ok';
@@ -750,10 +759,10 @@ function shell(v){
 
   const st=staff();
   const NAV = (st
-    ? [['tasks','📋','المهام'],['ratings','⭐','التقييمات'],['once','🎯','لمرة واحدة'],['past','🗂️','الماضية'],can('rcrit')?['rating','⚙️','بنود التقييم']:null,['people','👥','الأشخاص'],['points','💰','النقاط'],['punish','⚖️','العقوبات'],['shop','🛒','المتجر'],['stats','📊','الإحصائيات'],(me.role==='admin'||can('mperm'))?['settings','🔧','الإعدادات']:null,me.role==='admin'?['audit','🧾','سجل الإدارة']:null]
-    : [['tasks','📋','مهامي'],['ratings','⭐','التقييمات'],['once','🎯','لمرة واحدة'],mcan('propose')?['prop','➕','اقتراح']:null,['points','💰','نقاطي'],['punish','⚖️','عقوباتي'],['shop','🛒','المتجر'],mcan('stats')?['stats','📊','الترتيب']:null,['hist','📜','سجلي'],['me','👤','حسابي']]).filter(Boolean);
+    ? [['home','🏠','الرئيسية'],['tasks','📋','المهام'],['ratings','⭐','التقييمات'],['once','🎯','لمرة واحدة'],['past','🗂️','الماضية'],can('rcrit')?['rating','⚙️','بنود التقييم']:null,['people','👥','الأشخاص'],['points','💰','النقاط'],['punish','⚖️','العقوبات'],['shop','🛒','المتجر'],['stats','📊','الإحصائيات'],(me.role==='admin'||can('mperm'))?['settings','🔧','الإعدادات']:null,me.role==='admin'?['audit','🧾','سجل الإدارة']:null]
+    : [['home','🏠','الرئيسية'],['tasks','📋','مهامي'],['ratings','⭐','التقييمات'],['once','🎯','لمرة واحدة'],mcan('propose')?['prop','➕','اقتراح']:null,['points','💰','نقاطي'],['punish','⚖️','عقوباتي'],['shop','🛒','المتجر'],mcan('stats')?['stats','📊','الترتيب']:null,['hist','📜','سجلي'],['me','👤','حسابي']]).filter(Boolean);
   if(!NAV.some(x=>x[0]===tab))tab=NAV[0][0];
-  const navHtml=`<nav class="bnav">${NAV.map(([k,ic,l])=>`<button class="${tab===k?'on':''}" data-a="tab" data-k="${k}"><i>${ic}</i>${l}</button>`).join('')}</nav>`;
+  const navHtml=`<nav class="bnav">${NAV.map(([k,ic,l])=>`<button class="${tab===k?'on':''}" data-a="tab" data-k="${k}"><i>${ic}</i>${l}${k==='home'?'<span class="nb" id="hb"></span>':''}</button>`).join('')}</nav>`;
 
   const role=me.role==='admin'?'مالك':me.role==='sup'?'مشرف':'عضو';
   const nameToggleBtn = me.role==='admin'
@@ -802,9 +811,10 @@ service cloud.firestore {
    <div class="row"><button class="p" data-a="bocreate">نشر المهمة للجميع</button></div></div>`;
   let body;
   if(st){
-    if(tab==='tasks'){
-      body = '<div id="sumBox"></div>' +
-             (can('approve')||can('swap')||can('review') ? '<h2>طلبات تنتظر الموافقة</h2><div id="appr"></div>' : '') +
+    if(tab==='home'){
+      body = '<div id="homeBox"></div>';
+    }else if(tab==='tasks'){
+      body = (can('approve')||can('swap')||can('review') ? '<h2>طلبات تنتظر الموافقة</h2><div id="appr"></div>' : '') +
              (can('tprop') ? '<h2>مهام مقترحة</h2><div id="props"></div>' : '') +
              (can('tcreate') ? newTask : '') +
              '<h2>المهام</h2><div id="tasks"></div>';
@@ -838,6 +848,8 @@ service cloud.firestore {
              (can('away') ? '<h2>طلبات الانسحاب المؤقت</h2><div id="aways"></div>' : '') +
              '<h2>الأعضاء</h2><div id="members"></div>';
     }
+  }else if(tab==='home'){
+    body = '<div id="homeBox"></div>';
   }else if(tab==='once'){
     body = '<h2>المهام العامة (لمرة واحدة)</h2><div id="onceList"></div>';
   }else if(tab==='prop'){
@@ -1418,55 +1430,124 @@ function ratingsPanelHTML(){
 }
 
 
-function summaryHTML(){
-  const act=tasks.filter(t=>t.status==='active'),sch=tasks.filter(t=>t.status==='scheduled');
-  const tl=t=>'«'+esc(t.title)+'»',P=[];
-  if(can('review'))act.filter(t=>t.rev&&t.rev.status==='pending').forEach(t=>P.push(['🔎','مراجعة '+tl(t)+' — <span class="who">'+esc(nm(t.chain[t.idx]))+'</span>','#appr']));
-  if(can('approve'))act.filter(t=>t.early&&t.early.status==='pending').forEach(t=>P.push(['⏩','تسليم مبكر '+tl(t)+' — <span class="who">'+esc(nm(t.chain[t.idx]))+'</span>','#appr']));
-  if(can('swap'))act.filter(t=>t.swap&&t.swap.status==='sup').forEach(t=>P.push(['🔁','تبديل <span class="who">'+esc(nm(t.swap.from))+'</span> ⇄ <span class="who">'+esc(nm(t.swap.to))+'</span> في '+tl(t),'#appr']));
-  if(can('tprop'))tasks.filter(t=>t.status==='proposed').forEach(t=>P.push(['💡','اقتراح مهمة '+tl(t)+' من <span class="who">'+esc(nm(t.proposedBy))+'</span>','#props']));
-  if(can('mapprove'))users.filter(u=>u.role==='member'&&u.status==='pending').forEach(u=>P.push(['🙋','طلب انضمام <span class="who">'+esc(nm(u.id,{forceReal:true}))+'</span>','people']));
-  if(can('nrname'))users.filter(u=>u.nameReq&&u.nameReq.status==='pending').forEach(u=>P.push(['✏️','تغيير اسم <span class="who">'+esc(nm(u.id,{forceReal:true}))+'</span> ← '+esc(u.nameReq.newName),'people']));
-  if(can('away'))users.filter(u=>u.away&&u.away.status==='pending').forEach(u=>P.push(['⏸','انسحاب مؤقت <span class="who">'+esc(nm(u.id))+'</span> ('+(u.away.cycles||1)+' دورات)','people']));
-  if(can('orders'))orders.filter(o=>o.status==='pending').forEach(o=>P.push(['🛒','<span class="who">'+esc(nm(o.uid))+'</span> يطلب شراء '+esc(o.name)+' ('+o.price+' نقطة)','shop']));
-  if(me.role==='admin')appeals.filter(a=>a.status==='pending').forEach(a=>P.push(['📣','اعتراض من <span class="who">'+esc(nm(a.uid))+'</span>','people']));
-  bounties.filter(b=>b.status==='open'&&(me.role==='admin'||b.by===me.id)).forEach(b=>(b.takers||[]).filter(x=>x.state==='review').forEach(x=>P.push(['🎯','اعتماد إنجاز «'+esc(b.title)+'» — <span class="who">'+esc(nm(x.uid))+'</span>','once'])));
 
-  const pend=P.length?P.map(p=>`<button class="sr" data-go="${p[2]}"><span>${p[0]}</span><span style="flex:1">${p[1]}</span><span class="mu">‹</span></button>`).join(''):'<div class="ok0 ok">✅ لا توجد طلبات تنتظر موافقتك</div>';
+const lowRunU=u=>{const e=[];tasks.forEach(t=>(t.history||[]).forEach(x=>{if(x.uid===u.id&&entryRating(x,t)>0)e.push({e:x,t})}));e.sort((a,b)=>a.e.end-b.e.end);const l=e.slice(-3);return l.length===3&&l.every(x=>entryRating(x.e,x.t)<=2)};
+const W=n=>'<span class="who">'+esc(n)+'</span>';
+const tile=(n,l,go,bad)=>`<button class="tl${bad?' bad':''}" data-go="${go}"><b>${n}</b><span>${l}</span></button>`;
+const srow=(ic,txt,go)=>`<button class="sr" data-go="${go}"><span>${ic}</span><span style="flex:1">${txt}</span><span class="mu">‹</span></button>`;
 
-  const rows=act.slice().sort((a,b)=>(!!b.urgent)-(!!a.urgent)).map(t=>{
+function pendingList(){
+  const act=tasks.filter(t=>t.status==='active'),tl=t=>'«'+esc(t.title)+'»',P=[];
+  if(can('review'))act.filter(t=>t.rev&&t.rev.status==='pending').forEach(t=>P.push(['🔎','مراجعة '+tl(t)+' — '+W(nm(t.chain[t.idx])),'tasks#appr']));
+  if(can('approve'))act.filter(t=>t.early&&t.early.status==='pending').forEach(t=>P.push(['⏩','تسليم مبكر '+tl(t)+' — '+W(nm(t.chain[t.idx])),'tasks#appr']));
+  if(can('swap'))act.filter(t=>t.swap&&t.swap.status==='sup').forEach(t=>P.push(['🔁','تبديل '+W(nm(t.swap.from))+' ⇄ '+W(nm(t.swap.to))+' في '+tl(t),'tasks#appr']));
+  if(can('tprop'))tasks.filter(t=>t.status==='proposed').forEach(t=>P.push(['💡','اقتراح مهمة '+tl(t)+' من '+W(nm(t.proposedBy)),'tasks#props']));
+  if(can('mapprove'))users.filter(u=>u.role==='member'&&u.status==='pending').forEach(u=>P.push(['🙋','طلب انضمام '+W(nm(u.id,{forceReal:true})),'people#joins']));
+  if(can('nrname'))users.filter(u=>u.nameReq&&u.nameReq.status==='pending').forEach(u=>P.push(['✏️','تغيير اسم '+W(nm(u.id,{forceReal:true}))+' ← '+esc(u.nameReq.newName),'people#joins']));
+  if(can('away'))users.filter(u=>u.away&&u.away.status==='pending').forEach(u=>P.push(['⏸','انسحاب مؤقت '+W(nm(u.id))+' ('+(u.away.cycles||1)+' دورات)','people#aways']));
+  if(can('orders'))orders.filter(o=>o.status==='pending').forEach(o=>P.push(['🛒',W(nm(o.uid))+' يطلب شراء '+esc(o.name)+' ('+o.price+' نقطة)','shop#orders']));
+  if(me.role==='admin')appeals.filter(a=>a.status==='pending').forEach(a=>P.push(['📣','اعتراض من '+W(nm(a.uid)),'people#appeals']));
+  bounties.filter(b=>b.status==='open'&&(me.role==='admin'||b.by===me.id)).forEach(b=>(b.takers||[]).filter(x=>x.state==='review').forEach(x=>P.push(['🎯','اعتماد إنجاز «'+esc(b.title)+'» — '+W(nm(x.uid)),'once'])));
+  return P;
+}
+
+function staffHomeHTML(){
+  const act=tasks.filter(t=>t.status==='active'),sch=tasks.filter(t=>t.status==='scheduled'),P=pendingList();
+  const late=act.filter(t=>!t.pausedAt&&left(t)<0),mem=users.filter(u=>u.role==='member'&&isAct(u));
+  const openOnce=bounties.filter(b=>b.status==='open');
+  let h=`<div class="sg">${tile(P.length,'طلبات معلّقة','#sumPend',P.length)}${tile(act.length,'مهام شغّالة','#sumAct')}${tile(late.length,'متأخرة','#sumAct',late.length)}${tile(mem.length,'أعضاء','people')}${tile(openOnce.length,'مهام عامة','once')}</div>`;
+
+  const qa=[can('tcreate')?['➕ مهمة جديدة','tasks']:null,can('once')?['🎯 مهمة عامة','once']:null,['⭐ التقييمات','ratings'],['📊 الإحصائيات','stats'],['💰 النقاط','points']].filter(Boolean);
+  h+=`<div class="qa">${qa.map(q=>`<button data-go="${q[1]}">${q[0]}</button>`).join('')}</div>`;
+
+  const pend=P.length?P.map(p=>srow(p[0],p[1],p[2])).join(''):'<div class="ok0 ok">✅ لا توجد طلبات تنتظر موافقتك</div>';
+  const rows=act.slice().sort((a,b)=>((!!b.urgent)*2+(!b.pausedAt&&left(b)<0))-((!!a.urgent)*2+(!a.pausedAt&&left(a)<0))).map(t=>{
     let s='';
     if(t.rev&&t.rev.status==='pending')s='<span class="wr">🔎 بانتظار المراجعة</span>';
     else if(t.pending)s='<span class="wr">⏳ تسليم لـ '+esc(nm(t.pending.to))+'</span>';
     if((t.penUntil||0)>Date.now())s+=' <span class="rd">⛔ عقوبة</span>';
-    return `<div class="sr${t.urgent?' urg':''}"><b>${t.urgent?'🔥 ':''}${esc(t.title)}</b><span>عند <span class="who">${esc(nm(t.chain[t.idx]))}</span></span>${timer(t)}${s}</div>`;
+    return `<button class="sr${t.urgent?' urg':''}" data-go="tasks"><b>${t.urgent?'🔥 ':''}${esc(t.title)}</b><span>عند ${W(nm(t.chain[t.idx]))}</span>${timer(t)}${s}</button>`;
   }).join('')||'<div class="ok0 mu">لا توجد مهام شغّالة الآن</div>';
-
   const schRows=sch.map(t=>`<div class="sr"><b>⏰ ${esc(t.title)}</b><span class="mu">تبدأ ${when(t.startAt)} · أول شخص: ${esc(nm(t.chain[0]))}</span></div>`).join('');
-
   const once=[];
   bounties.filter(b=>b.status==='open').forEach(b=>(b.takers||[]).filter(x=>x.state==='taken').forEach(x=>{
     const l=b.durMs?x.at+b.durMs-Date.now():null;
-    once.push(`<div class="sr"><b>🎯 ${esc(b.title)}</b><span>عند <span class="who">${esc(nm(x.uid))}</span></span>${l!==null?`<span class="${l<0?'rd':'wr'}">${l<0?'متأخر '+dur(l):'متبقي '+dur(l)}</span>`:''}</div>`);
+    once.push(`<div class="sr"><b>🎯 ${esc(b.title)}</b><span>عند ${W(nm(x.uid))}</span>${l!==null?`<span class="${l<0?'rd':'wr'}">${l<0?'متأخر '+dur(l):'متبقي '+dur(l)}</span>`:''}</div>`);
   }));
+  h+=`<div class="card sum"><div class="sec" id="sumPend">طلبات تنتظر موافقتك <span class="cnt${P.length?'':' z'}">${P.length}</span></div>${pend}</div>`;
+  h+=`<div class="card sum"><div class="sec" id="sumAct">مهام شغّالة الآن <span class="cnt z">${act.length}</span></div>${rows}`+
+     (sch.length?`<div class="sec">مجدولة <span class="cnt z">${sch.length}</span></div>${schRows}`:'')+
+     (once.length?`<div class="sec">مهام عامة قيد التنفيذ <span class="cnt z">${once.length}</span></div>${once.join('')}`:'')+`</div>`;
 
-  return `<div class="card sum"><h3><span>⚡ ملخص سريع</span></h3>`+
-    `<div class="sec">طلبات تنتظر موافقتك <span class="cnt${P.length?'':' z'}">${P.length}</span></div>${pend}`+
-    `<div class="sec">مهام شغّالة الآن <span class="cnt z">${act.length}</span></div>${rows}`+
-    (sch.length?`<div class="sec">مجدولة <span class="cnt z">${sch.length}</span></div>${schRows}`:'')+
-    (once.length?`<div class="sec">مهام عامة قيد التنفيذ <span class="cnt z">${once.length}</span></div>${once.join('')}`:'')+
-    `</div>`;
+  const att=[];
+  tasks.filter(t=>t.status==='active'&&t.pausedAt).forEach(t=>att.push(srow('⏸','«'+esc(t.title)+'» متوقفة مؤقتًا','tasks')));
+  mem.filter(lowRunU).forEach(u=>att.push(srow('⚠️',W(nm(u.id))+' — آخر 3 تقييمات نجمتان أو أقل','people')));
+  if(att.length)h+=`<div class="card sum"><div class="sec">تنبيهات</div>${att.join('')}</div>`;
+
+  const top=stats('w').filter(x=>x.n>0).slice(0,3),medal=['🥇','🥈','🥉'];
+  if(top.length)h+=`<div class="card sum"><div class="sec">🏆 متصدرو هذا الأسبوع</div>${top.map((x,i)=>srow(medal[i],W(nm(x.u.id))+' <span class="mu">· '+x.n+' مراحل · '+x.pct+'% في الوقت</span>','stats').replace('<span class="mu">‹</span>','<span class="badge">'+x.pts+' نقطة</span>')).join('')}</div>`;
+
+  const rec=[];tasks.forEach(t=>(t.history||[]).forEach(e=>{if(e.end&&e.start&&!e.skippedBySelf)rec.push([t,e])}));
+  rec.sort((a,b)=>b[1].end-a[1].end);
+  if(rec.length)h+=`<div class="card sum"><div class="sec">🕘 آخر التسليمات</div>${rec.slice(0,5).map(([t,e])=>`<div class="sr">${e.late?'⚠️':'✓'} <span style="flex:1">${W(nm(e.uid))} سلّم «${esc(t.title)}»</span><span class="mu">${when(e.end)}</span></div>`).join('')}</div>`;
+  return h;
 }
+
+function memberAlerts(){
+  const A=[],act=tasks.filter(t=>t.status==='active');
+  act.filter(t=>t.pending&&t.pending.to===me.id).forEach(t=>A.push(['📥',W(nm(t.chain[t.idx]))+' يريد تسليمك «'+esc(t.title)+'»','tasks#reqs']));
+  act.filter(t=>t.chain[t.idx]===me.id).forEach(t=>{
+    const l=left(t);
+    if(t.rev&&t.rev.status==='back')A.push(['↩️','أعادها المشرف للتعديل «'+esc(t.title)+'»','tasks#mine']);
+    else if(!t.pausedAt&&l<0)A.push(['⏰','متأخر في «'+esc(t.title)+'» '+dur(l),'tasks#mine']);
+    else if(!t.pausedAt&&warnThr(t)>0&&l<=warnThr(t))A.push(['⚠️','قرب انتهاء وقت «'+esc(t.title)+'» (متبقي '+dur(l)+')','tasks#mine']);
+  });
+  const sum=penSummary(me);if(sum)A.push(['⛔','عليك عقوبة: '+esc(sum),'punish']);
+  if(mcan('prate')){
+    let n=0;
+    tasks.forEach(t=>(t.history||[]).forEach(e=>{if(e.to===me.id&&e.uid!==me.id&&!entryPeerRating(e,t)&&getTaskCriteria(t).some(c=>canRateCrit(c,me,'peer')))n++}));
+    if(n)A.push(['⭐','لديك '+n+' تقييم لزملاء بانتظارك','tasks#peer']);
+  }
+  return A;
+}
+const homeCount=()=>!me?0:staff()?pendingList().length:memberAlerts().length;
+
+function memberHomeHTML(){
+  const act=tasks.filter(t=>t.status==='active'),A=memberAlerts(),mine=act.filter(t=>t.chain[t.idx]===me.id);
+  let rk='—';
+  if(mcan('stats')){const r=stats('w'),i=r.findIndex(x=>x.u.id===me.id);if(i>=0&&r[i].n>0)rk='#'+(i+1)}
+  let h=`<div class="sg">${tile(bal(me.id),'رصيدي','points')}${tile(avg(me.id).split(' ')[0],'تقييمي','hist')}${tile((me.streak||{}).cur||0,'🔥 التزامي','tasks')}${mcan('stats')?tile(rk,'ترتيبي بالأسبوع','stats'):''}</div>`;
+  h+=`<div class="card sum"><div class="sec">تحتاج انتباهك <span class="cnt${A.length?'':' z'}">${A.length}</span></div>${A.length?A.map(a=>srow(a[0],a[1],a[2])).join(''):'<div class="ok0 ok">✅ ما عليك شي الحين</div>'}</div>`;
+  const rows=mine.sort((a,b)=>(!!b.urgent)-(!!a.urgent)).map(t=>`<button class="sr${t.urgent?' urg':''}" data-go="tasks#mine"><b>${t.urgent?'🔥 ':''}${esc(t.title)}</b>${timer(t)}${t.pending?'<span class="wr">⏳ بانتظار قبول '+esc(nm(t.pending.to))+'</span>':''}${t.rev&&t.rev.status==='pending'?'<span class="wr">🔎 بانتظار المراجعة</span>':''}</button>`).join('')||'<div class="ok0 mu">لا توجد مهمة عندك الآن</div>';
+  h+=`<div class="card sum"><div class="sec">مهامي الآن <span class="cnt z">${mine.length}</span></div>${rows}</div>`;
+  const nx=[];
+  tasks.filter(t=>t.status==='scheduled'&&t.chain.includes(me.id)).forEach(t=>nx.push(`<div class="sr"><b>⏰ ${esc(t.title)}</b><span class="mu">تبدأ ${when(t.startAt)}</span></div>`));
+  act.filter(t=>posInfo(t)).forEach(t=>{const p=posInfo(t),show=!t.noQ&&!hq(),w=Math.max(0,left(t))+(p.ahead-1)*t.durMs;nx.push(`<div class="sr${t.urgent?' urg':''}"><b>${t.urgent?'🔥 ':''}${esc(t.title)}</b>${show?`<span class="mu">قبلك ${p.ahead} · تصلك بعد نحو ${dur(w)}</span>`:'<span class="mu">قادمة إليك</span>'}</div>`)});
+  if(nx.length)h+=`<div class="card sum"><div class="sec">قادمة إليّ <span class="cnt z">${nx.length}</span></div>${nx.join('')}</div>`;
+  const av=bounties.filter(b=>b.status==='open'&&(b.takers||[]).length<(+b.slots||1)&&!(b.takers||[]).some(x=>x.uid===me.id)).length;
+  const myb=[];bounties.filter(b=>b.status==='open').forEach(b=>(b.takers||[]).filter(x=>x.uid===me.id&&(x.state==='taken'||x.state==='review')).forEach(x=>{const l=b.durMs&&x.state==='taken'?x.at+b.durMs-Date.now():null;myb.push(`<div class="sr"><b>🎯 ${esc(b.title)}</b>${x.state==='review'?'<span class="wr">بانتظار التحقق</span>':l!==null?`<span class="${l<0?'rd':'wr'}">${l<0?'متأخر '+dur(l):'متبقي '+dur(l)}</span>`:''}</div>`)}));
+  if(av||myb.length)h+=`<div class="card sum"><div class="sec">🎯 المهام العامة</div>${myb.join('')}${av?srow('➕','يوجد '+av+' مهمة عامة متاحة لك','once'):''}</div>`;
+  const my=[];
+  orders.filter(o=>o.uid===me.id&&o.status==='pending').forEach(o=>my.push('🛒 طلب شراء '+esc(o.name)+' بانتظار الموافقة'));
+  tasks.filter(t=>t.proposedBy===me.id&&t.status==='proposed').forEach(t=>my.push('💡 اقتراحك «'+esc(t.title)+'» بانتظار الموافقة'));
+  if(me.away&&me.away.status==='pending')my.push('⏸ طلب الانسحاب المؤقت بانتظار الموافقة');
+  if(me.nameReq&&me.nameReq.status==='pending')my.push('✏️ طلب تغيير الاسم بانتظار الموافقة');
+  appeals.filter(a=>a.uid===me.id&&a.status==='pending').forEach(()=>my.push('📣 اعتراضك بانتظار قرار المالك'));
+  if(my.length)h+=`<div class="card sum"><div class="sec">طلباتي المعلّقة</div>${my.map(x=>`<div class="sr">${x}</div>`).join('')}</div>`;
+  return h;
+}
+
 document.addEventListener('click',e=>{
   const g=e.target.closest('[data-go]');if(!g)return;
-  const k=g.dataset.go;
-  if(k.charAt(0)==='#'){const el=$(k);if(el)el.scrollIntoView({behavior:'smooth',block:'start'})}
-  else{tab=k;chain=[];view='';render();window.scrollTo(0,0)}
+  const [k,anc]=g.dataset.go.split('#');
+  const scr=id=>{const el=document.getElementById(id);if(!el)return;const h=el.previousElementSibling,t=h&&h.tagName==='H2'?h:el;t.scrollIntoView({behavior:'smooth',block:'start'})};
+  if(k){tab=k;chain=[];view='';render();if(anc)setTimeout(()=>scr(anc),60);else window.scrollTo(0,0)}
+  else if(anc)scr(anc);
 });
 
 function lists(){
   if(staff()){
-    put('#sumBox',summaryHTML());
+    put('#homeBox',staffHomeHTML());
     put('#appr',(can('review')?reviewCardsHTML():'')+(can('approve')?tasks.filter(t=>t.status==='active'&&t.early&&t.early.status==='pending').map(t=>`<div class="card cur"><b>${esc(t.title)}</b><div>${esc(nm(t.chain[t.idx]))} يطلب التسليم قبل الوقت (متبقي ${dur(t.startedAt+(t.minMs||0)-Date.now())})</div><div class="mu">السبب: ${esc(t.early.reason)}</div><div class="row" style="margin-top:8px"><button class="p" data-a="eok" data-id="${esc(t.id)}">موافقة</button><button class="d" data-a="eno" data-id="${esc(t.id)}">رفض</button></div></div>`).join(''):'')+(can('swap')?tasks.filter(t=>t.status==='active'&&t.swap&&t.swap.status==='sup').map(t=>`<div class="card cur"><b>${esc(t.title)}</b><div>تبديل دور ${esc(nm(t.swap.from))} مع ${esc(nm(t.swap.to))} (${t.swap.perm?'بشكل دائم':'لمرة واحدة'}) — وافق ${esc(nm(t.swap.to))}</div><div class="row" style="margin-top:8px"><button class="p" data-a="swsup" data-id="${esc(t.id)}">موافقة على التبديل</button></div><div class="row"><input data-r="${esc(t.id)}" placeholder="سبب الرفض (اختياري)" style="flex:1"><button class="d" data-a="swno" data-id="${esc(t.id)}">رفض</button></div></div>`).join(''):'')||'<div class="mu">لا توجد طلبات</div>');
     put('#tasks',tasks.filter(t=>t.status==='active'||t.status==='scheduled').slice().sort((a,b)=>(!!b.urgent)-(!!a.urgent)).map(taskCard).join('')||'<div class="mu">لا توجد مهام</div>');
     put('#props',tasks.filter(t=>t.status==='proposed').map(t=>`<div class="card cur"><b>${esc(t.title)}</b>${t.desc?`<div class="mu">${esc(t.desc)}</div>`:''}<div class="mu">اقترحه ${esc(nm(t.proposedBy))} · مدة كل شخص ${dur(t.durMs)}</div><div>${t.chain.map(c=>`<span class="chip">${esc(nm(c))}</span>`).join('')}</div><div class="row" style="margin-top:8px"><button class="p" data-a="papp" data-id="${esc(t.id)}">موافقة وبدء المهمة</button></div><div class="row"><input data-r="${esc(t.id)}" placeholder="سبب الرفض" style="flex:1"><button class="d" data-a="pno" data-id="${esc(t.id)}">رفض</button></div></div>`).join('')||'<div class="mu">لا توجد اقتراحات</div>');
@@ -1493,6 +1574,7 @@ function lists(){
       `<div class="card"><h3>بنود التقييم</h3><div class="mu">لها خانة مستقلة: تبويب ⭐ التقييم، وكل مهمة لها بنودها الخاصة.</div></div>`
     );
   }else{
+    put('#homeBox',memberHomeHTML());
     const act=tasks.filter(t=>t.status==='active');
     const pr=[];tasks.forEach(t=>(t.history||[]).forEach((e,i)=>{if(e.to===me.id&&e.uid!==me.id)pr.push([t,e,i])}));
     put('#peer',!mcan('prate')?'':pr.sort((a,b)=>(!!entryPeerRating(a[1],a[0]))-(!!entryPeerRating(b[1],a[0]))||b[1].end-a[1].end).slice(0,8).map(([t,e,i])=>{
@@ -1574,6 +1656,7 @@ function lists(){
   put('#auditl', auditHTML());
   put('#perf', me&&me.role==='member'?perfHTML(me.id):'');
   put('#streak', streakHTML());
+  const hb=$('#hb');if(hb){const n=homeCount();hb.textContent=n>9?'9+':(n||'')}
 }
 
 document.addEventListener('click',async e=>{
