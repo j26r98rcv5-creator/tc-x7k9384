@@ -44,6 +44,7 @@ body{padding-bottom:88px}
 #toast{bottom:96px}
 .urg{border:2px solid var(--rd)!important;background:color-mix(in srgb,var(--rd) 8%,var(--card))!important}
 .ubadge{background:var(--rd)!important;color:var(--act)!important;font-weight:700}
+.foldbtn{display:flex;align-items:center;justify-content:space-between;cursor:pointer;background:var(--ac);color:var(--act);border-radius:12px;padding:13px 16px;font-size:16px;font-weight:700;box-shadow:0 2px 6px rgba(0,0,0,.25);user-select:none;margin:14px 0 8px}.foldbtn:active{transform:scale(.98)}
 </style>
 </head>
 <body>
@@ -647,7 +648,7 @@ function ctl(t){
 }
 document.addEventListener('input',e=>{const h=e.target.dataset&&e.target.dataset.hn;if(h!==undefined)hnState[h]=e.target.value});
 const foldSt={};
-function foldify(){document.querySelectorAll('h2').forEach(h=>{const c=h.nextElementSibling,tx=h.textContent.replace(/^[➕➖] /,'');if(h.dataset.f||!c||!c.classList.contains('card')||!/جديدة|إضافة|نشر/.test(tx))return;h.dataset.f=1;h.style.cursor='pointer';const set=()=>{const o=!!foldSt[tx];c.style.display=o?'':'none';h.textContent=(o?'➖ ':'➕ ')+tx};set();h.onclick=()=>{foldSt[tx]=!foldSt[tx];set()}})}
+function foldify(){document.querySelectorAll('h2').forEach(h=>{const c=h.nextElementSibling,tx=h.dataset.t||h.textContent.replace(/^[➕➖] /,'');if(h.dataset.f||!c||!c.classList.contains('card')||!/جديدة|إضافة|نشر/.test(tx))return;h.dataset.f=1;h.dataset.t=tx;h.className='foldbtn';const set=()=>{const o=!!foldSt[tx];c.style.display=o?'':'none';h.innerHTML='';const l=document.createElement('span'),r=document.createElement('span');l.textContent=(o?'➖ ':'➕ ')+tx;r.textContent=o?'▴':'▾';h.appendChild(l);h.appendChild(r)};set();h.onclick=()=>{foldSt[tx]=!foldSt[tx];set()}})}
 function noteBoxHTML(t){
   const m=+(cfg.noteMode??1);if(!m||(t.rev&&t.rev.status==='ok'))return '';
   return `<textarea data-hn="${esc(t.id)}" rows="2" style="width:100%;margin-top:6px" placeholder="ملاحظة للي بعدك${m===2?' (إجبارية)':' (اختيارية)'} — لخّص ما أنجزته">${esc(hnState[t.id]||'')}</textarea>`;
@@ -1222,7 +1223,7 @@ function bountyCard(b){
   const names=tk.map(x=>esc(nm(x.uid))).join(' و ');
   const lab=b.status==='cancelled'?'<span class="rd">ملغاة</span>':b.status==='done'?'<span class="ok">مكتملة</span>':isOpen?`<span class="wr">متاحة (${slots-tk.length} من ${slots})</span>`:'<span class="mu">اكتمل العدد</span>';
   const rows=tk.map(x=>{
-    const st=x.state==='paid'?'<span class="ok">✓ اعتُمدت</span>':x.state==='review'?'<span class="wr">بانتظار الاعتماد</span>':'<span class="mu">قيد التنفيذ</span>';
+    const st=x.state==='paid'?'<span class="ok">✓ اعتُمدت</span>':x.state==='review'?'<span class="wr">بانتظار تحقق المنشئ '+esc(nm(b.by))+'</span>':'<span class="mu">قيد التنفيذ</span>';
     const tm=b.durMs&&x.state==='taken'?(()=>{const l=x.at+b.durMs-Date.now();return `<span class="${l<0?'rd':'wr'}">${l<0?'متأخر '+dur(l):'متبقي '+dur(l)}</span>`})():'';
     let act='';
     if(x.uid===me.id&&x.state==='taken')act=`<button class="p" data-a="bodone" data-id="${id}">أنجزتها</button><button data-a="boleave" data-id="${id}">انسحاب</button>`;
