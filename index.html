@@ -270,9 +270,9 @@ const getTaskCriteria=t=>{
 
 function canSeeCrit(c, u){
   if(!u)return false;
+  if(u.role==='admin')return true;
   const sc=c.scope||'all';
   if(sc==='all')return true;
-  if(sc==='admin')return u.role==='admin';
   if(sc==='sup_only')return u.role==='sup';
   if(sc==='members')return u.role==='member';
   if(sc==='custom')return Array.isArray(c.users) && c.users.includes(u.id);
@@ -287,7 +287,7 @@ function canRateCrit(c, u, mode){
     if(u.role==='sup' && !(u.perms||{}).rate)return false;
     if(sc==='all')return true;
     if(sc==='admin')return u.role==='admin';
-    if(sc==='sup_only')return u.role==='sup';
+    if(sc==='sup_only')return u.role==='sup' || u.role==='admin';
     if(sc==='members')return false;
     if(sc==='custom')return Array.isArray(c.users) && c.users.includes(u.id);
     return false;
