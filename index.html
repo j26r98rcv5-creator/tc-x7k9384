@@ -88,6 +88,20 @@ button.d{border-color:color-mix(in srgb,var(--rd) 45%,var(--bd))}
 .pcard .top .badge{font-size:14px;font-weight:700;padding:3px 12px;background:var(--ac);color:var(--act)}
 .pcard .mu{margin:2px 0 6px}
 .pcard>.row:last-child button{width:100%}
+
+/* ===== ملخص سريع في الرئيسية ===== */
+.sum h3{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.sum .sec{font-size:13px;font-weight:700;color:var(--mu);margin:12px 0 2px;display:flex;align-items:center;gap:6px}
+.sum .sec:first-of-type{margin-top:2px}
+.sum .sr{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;padding:7px 0;border-top:1px dashed var(--bd);font-size:14.5px;line-height:1.55}
+.sum .sec+.sr{border-top:0}
+.sum .sr.urg{border:0;border-top:1px dashed var(--bd)!important;background:none!important;color:var(--rd)}
+button.sr{width:100%;text-align:start;background:none;border-width:1px 0 0;border-radius:0;min-height:0;padding:7px 0;color:var(--tx)}
+button.sr:active{background:color-mix(in srgb,var(--ac) 10%,transparent)}
+.sum .ok0{padding:6px 0;font-size:14.5px}
+.sum .cnt{background:var(--rd);color:var(--act);border-radius:99px;font-size:12px;font-weight:700;padding:0 8px;line-height:1.7}
+.sum .cnt.z{background:var(--ac)}
+.sum .who{font-weight:700}
 </style>
 </head>
 <body>
@@ -789,7 +803,8 @@ service cloud.firestore {
   let body;
   if(st){
     if(tab==='tasks'){
-      body = (can('approve')||can('swap')||can('review') ? '<h2>طلبات تنتظر الموافقة</h2><div id="appr"></div>' : '') +
+      body = '<div id="sumBox"></div>' +
+             (can('approve')||can('swap')||can('review') ? '<h2>طلبات تنتظر الموافقة</h2><div id="appr"></div>' : '') +
              (can('tprop') ? '<h2>مهام مقترحة</h2><div id="props"></div>' : '') +
              (can('tcreate') ? newTask : '') +
              '<h2>المهام</h2><div id="tasks"></div>';
@@ -1402,8 +1417,56 @@ function ratingsPanelHTML(){
     (rated.map(x=>renderItem(x,true)).join('') || '<div class="card"><div class="mu">لا توجد تقييمات مسجّلة بعد</div></div>');
 }
 
+
+function summaryHTML(){
+  const act=tasks.filter(t=>t.status==='active'),sch=tasks.filter(t=>t.status==='scheduled');
+  const tl=t=>'«'+esc(t.title)+'»',P=[];
+  if(can('review'))act.filter(t=>t.rev&&t.rev.status==='pending').forEach(t=>P.push(['🔎','مراجعة '+tl(t)+' — <span class="who">'+esc(nm(t.chain[t.idx]))+'</span>','#appr']));
+  if(can('approve'))act.filter(t=>t.early&&t.early.status==='pending').forEach(t=>P.push(['⏩','تسليم مبكر '+tl(t)+' — <span class="who">'+esc(nm(t.chain[t.idx]))+'</span>','#appr']));
+  if(can('swap'))act.filter(t=>t.swap&&t.swap.status==='sup').forEach(t=>P.push(['🔁','تبديل <span class="who">'+esc(nm(t.swap.from))+'</span> ⇄ <span class="who">'+esc(nm(t.swap.to))+'</span> في '+tl(t),'#appr']));
+  if(can('tprop'))tasks.filter(t=>t.status==='proposed').forEach(t=>P.push(['💡','اقتراح مهمة '+tl(t)+' من <span class="who">'+esc(nm(t.proposedBy))+'</span>','#props']));
+  if(can('mapprove'))users.filter(u=>u.role==='member'&&u.status==='pending').forEach(u=>P.push(['🙋','طلب انضمام <span class="who">'+esc(nm(u.id,{forceReal:true}))+'</span>','people']));
+  if(can('nrname'))users.filter(u=>u.nameReq&&u.nameReq.status==='pending').forEach(u=>P.push(['✏️','تغيير اسم <span class="who">'+esc(nm(u.id,{forceReal:true}))+'</span> ← '+esc(u.nameReq.newName),'people']));
+  if(can('away'))users.filter(u=>u.away&&u.away.status==='pending').forEach(u=>P.push(['⏸','انسحاب مؤقت <span class="who">'+esc(nm(u.id))+'</span> ('+(u.away.cycles||1)+' دورات)','people']));
+  if(can('orders'))orders.filter(o=>o.status==='pending').forEach(o=>P.push(['🛒','<span class="who">'+esc(nm(o.uid))+'</span> يطلب شراء '+esc(o.name)+' ('+o.price+' نقطة)','shop']));
+  if(me.role==='admin')appeals.filter(a=>a.status==='pending').forEach(a=>P.push(['📣','اعتراض من <span class="who">'+esc(nm(a.uid))+'</span>','people']));
+  bounties.filter(b=>b.status==='open'&&(me.role==='admin'||b.by===me.id)).forEach(b=>(b.takers||[]).filter(x=>x.state==='review').forEach(x=>P.push(['🎯','اعتماد إنجاز «'+esc(b.title)+'» — <span class="who">'+esc(nm(x.uid))+'</span>','once'])));
+
+  const pend=P.length?P.map(p=>`<button class="sr" data-go="${p[2]}"><span>${p[0]}</span><span style="flex:1">${p[1]}</span><span class="mu">‹</span></button>`).join(''):'<div class="ok0 ok">✅ لا توجد طلبات تنتظر موافقتك</div>';
+
+  const rows=act.slice().sort((a,b)=>(!!b.urgent)-(!!a.urgent)).map(t=>{
+    let s='';
+    if(t.rev&&t.rev.status==='pending')s='<span class="wr">🔎 بانتظار المراجعة</span>';
+    else if(t.pending)s='<span class="wr">⏳ تسليم لـ '+esc(nm(t.pending.to))+'</span>';
+    if((t.penUntil||0)>Date.now())s+=' <span class="rd">⛔ عقوبة</span>';
+    return `<div class="sr${t.urgent?' urg':''}"><b>${t.urgent?'🔥 ':''}${esc(t.title)}</b><span>عند <span class="who">${esc(nm(t.chain[t.idx]))}</span></span>${timer(t)}${s}</div>`;
+  }).join('')||'<div class="ok0 mu">لا توجد مهام شغّالة الآن</div>';
+
+  const schRows=sch.map(t=>`<div class="sr"><b>⏰ ${esc(t.title)}</b><span class="mu">تبدأ ${when(t.startAt)} · أول شخص: ${esc(nm(t.chain[0]))}</span></div>`).join('');
+
+  const once=[];
+  bounties.filter(b=>b.status==='open').forEach(b=>(b.takers||[]).filter(x=>x.state==='taken').forEach(x=>{
+    const l=b.durMs?x.at+b.durMs-Date.now():null;
+    once.push(`<div class="sr"><b>🎯 ${esc(b.title)}</b><span>عند <span class="who">${esc(nm(x.uid))}</span></span>${l!==null?`<span class="${l<0?'rd':'wr'}">${l<0?'متأخر '+dur(l):'متبقي '+dur(l)}</span>`:''}</div>`);
+  }));
+
+  return `<div class="card sum"><h3><span>⚡ ملخص سريع</span></h3>`+
+    `<div class="sec">طلبات تنتظر موافقتك <span class="cnt${P.length?'':' z'}">${P.length}</span></div>${pend}`+
+    `<div class="sec">مهام شغّالة الآن <span class="cnt z">${act.length}</span></div>${rows}`+
+    (sch.length?`<div class="sec">مجدولة <span class="cnt z">${sch.length}</span></div>${schRows}`:'')+
+    (once.length?`<div class="sec">مهام عامة قيد التنفيذ <span class="cnt z">${once.length}</span></div>${once.join('')}`:'')+
+    `</div>`;
+}
+document.addEventListener('click',e=>{
+  const g=e.target.closest('[data-go]');if(!g)return;
+  const k=g.dataset.go;
+  if(k.charAt(0)==='#'){const el=$(k);if(el)el.scrollIntoView({behavior:'smooth',block:'start'})}
+  else{tab=k;chain=[];view='';render();window.scrollTo(0,0)}
+});
+
 function lists(){
   if(staff()){
+    put('#sumBox',summaryHTML());
     put('#appr',(can('review')?reviewCardsHTML():'')+(can('approve')?tasks.filter(t=>t.status==='active'&&t.early&&t.early.status==='pending').map(t=>`<div class="card cur"><b>${esc(t.title)}</b><div>${esc(nm(t.chain[t.idx]))} يطلب التسليم قبل الوقت (متبقي ${dur(t.startedAt+(t.minMs||0)-Date.now())})</div><div class="mu">السبب: ${esc(t.early.reason)}</div><div class="row" style="margin-top:8px"><button class="p" data-a="eok" data-id="${esc(t.id)}">موافقة</button><button class="d" data-a="eno" data-id="${esc(t.id)}">رفض</button></div></div>`).join(''):'')+(can('swap')?tasks.filter(t=>t.status==='active'&&t.swap&&t.swap.status==='sup').map(t=>`<div class="card cur"><b>${esc(t.title)}</b><div>تبديل دور ${esc(nm(t.swap.from))} مع ${esc(nm(t.swap.to))} (${t.swap.perm?'بشكل دائم':'لمرة واحدة'}) — وافق ${esc(nm(t.swap.to))}</div><div class="row" style="margin-top:8px"><button class="p" data-a="swsup" data-id="${esc(t.id)}">موافقة على التبديل</button></div><div class="row"><input data-r="${esc(t.id)}" placeholder="سبب الرفض (اختياري)" style="flex:1"><button class="d" data-a="swno" data-id="${esc(t.id)}">رفض</button></div></div>`).join(''):'')||'<div class="mu">لا توجد طلبات</div>');
     put('#tasks',tasks.filter(t=>t.status==='active'||t.status==='scheduled').slice().sort((a,b)=>(!!b.urgent)-(!!a.urgent)).map(taskCard).join('')||'<div class="mu">لا توجد مهام</div>');
     put('#props',tasks.filter(t=>t.status==='proposed').map(t=>`<div class="card cur"><b>${esc(t.title)}</b>${t.desc?`<div class="mu">${esc(t.desc)}</div>`:''}<div class="mu">اقترحه ${esc(nm(t.proposedBy))} · مدة كل شخص ${dur(t.durMs)}</div><div>${t.chain.map(c=>`<span class="chip">${esc(nm(c))}</span>`).join('')}</div><div class="row" style="margin-top:8px"><button class="p" data-a="papp" data-id="${esc(t.id)}">موافقة وبدء المهمة</button></div><div class="row"><input data-r="${esc(t.id)}" placeholder="سبب الرفض" style="flex:1"><button class="d" data-a="pno" data-id="${esc(t.id)}">رفض</button></div></div>`).join('')||'<div class="mu">لا توجد اقتراحات</div>');
