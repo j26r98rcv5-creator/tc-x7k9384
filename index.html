@@ -281,6 +281,7 @@ function canSeeCrit(c, u){
 
 function canRateCrit(c, u, mode){
   if(!u)return false;
+  if(u.role==='admin')return true;
   const sc=c.scope||'all';
   if(mode==='staff'){
     if(u.role==='member')return false;
@@ -425,6 +426,7 @@ function render(){
 
 const PERMS={
   tcreate:'إنشاء المهام (وجدولة وقت بدئها)',
+  tmeta:'تغيير اسم ووصف المهمة',
   tedit:'تعديل المهام وترتيب السلسلة وإظهار/إخفاء ترتيب الانتظار',
   tdelete:'حذف المهام والمهمات الماضية',
   tprop:'قبول أو رفض اقتراحات المهام',
@@ -450,7 +452,7 @@ const PERMS={
   pause:'إيقاف واستئناف عدّاد المهام مؤقتًا',
   reset:'إعادة تعيين السلسلة وبدء دورة جديدة'
 };
-const LEG={tcreate:'tasks',tedit:'tasks',tdelete:'tasks',tprop:'tasks',madd:'members',mapprove:'members',nrname:'members',mdel:'members',rcrit:'rate',review:'approve'};
+const LEG={tcreate:'tasks',tmeta:'tasks',tedit:'tasks',tdelete:'tasks',tprop:'tasks',madd:'members',mapprove:'members',nrname:'members',mdel:'members',rcrit:'rate',review:'approve'};
 const effPerm=(u,k)=>{const p=(u&&u.perms)||{};if(p[k]!==undefined)return !!p[k];return LEG[k]?!!p[LEG[k]]:false};
 
 let tab='tasks';
@@ -734,8 +736,8 @@ function shell(v){
 
   const st=staff();
   const NAV = (st
-    ? [['tasks','📋','المهام'],['once','🎯','لمرة واحدة'],['past','🗂️','الماضية'],can('rcrit')?['rating','⭐','التقييم']:null,['people','👥','الأشخاص'],['points','💰','النقاط'],['punish','⚖️','العقوبات'],['shop','🛒','المتجر'],['stats','📊','الإحصائيات'],(me.role==='admin'||can('mperm'))?['settings','⚙️','الإعدادات']:null,me.role==='admin'?['audit','🧾','سجل الإدارة']:null]
-    : [['tasks','📋','مهامي'],['once','🎯','لمرة واحدة'],mcan('propose')?['prop','➕','اقتراح']:null,['points','💰','نقاطي'],['punish','⚖️','عقوباتي'],['shop','🛒','المتجر'],mcan('stats')?['stats','📊','الترتيب']:null,['hist','📜','سجلي'],['me','👤','حسابي']]).filter(Boolean);
+    ? [['tasks','📋','المهام'],['ratings','⭐','التقييمات'],['once','🎯','لمرة واحدة'],['past','🗂️','الماضية'],can('rcrit')?['rating','⚙️','بنود التقييم']:null,['people','👥','الأشخاص'],['points','💰','النقاط'],['punish','⚖️','العقوبات'],['shop','🛒','المتجر'],['stats','📊','الإحصائيات'],(me.role==='admin'||can('mperm'))?['settings','🔧','الإعدادات']:null,me.role==='admin'?['audit','🧾','سجل الإدارة']:null]
+    : [['tasks','📋','مهامي'],['ratings','⭐','التقييمات'],['once','🎯','لمرة واحدة'],mcan('propose')?['prop','➕','اقتراح']:null,['points','💰','نقاطي'],['punish','⚖️','عقوباتي'],['shop','🛒','المتجر'],mcan('stats')?['stats','📊','الترتيب']:null,['hist','📜','سجلي'],['me','👤','حسابي']]).filter(Boolean);
   if(!NAV.some(x=>x[0]===tab))tab=NAV[0][0];
   const navHtml=`<nav class="bnav">${NAV.map(([k,ic,l])=>`<button class="${tab===k?'on':''}" data-a="tab" data-k="${k}"><i>${ic}</i>${l}</button>`).join('')}</nav>`;
 
@@ -748,6 +750,7 @@ function shell(v){
 
   const newTask=`<h2>مهمة جديدة</h2><div class="card">
    <div class="row"><input id="tt" placeholder="عنوان المهمة" style="flex:1"></div>
+   <div class="row"><input id="tdesc" placeholder="وصف المهمة (اختياري)" style="flex:1"></div>
    <div class="row"><span>مدة كل شخص:</span><input id="td" type="number" min="1" value="1" style="width:80px"><select id="tu"><option value="60000">دقيقة</option><option value="3600000" selected>ساعة</option><option value="86400000">يوم</option></select></div>
    <div class="row"><span>أقل مدة قبل التسليم:</span><input id="tm" type="number" min="0" value="0" style="width:80px"><select id="tmu"><option value="60000">دقيقة</option><option value="3600000" selected>ساعة</option><option value="86400000">يوم</option></select><span class="mu">(0 = بدون)</span></div>
    <div class="row"><span>وقت بدء المهمة:</span><input type="datetime-local" id="tsa"><span class="mu">(اتركه فارغًا للبدء الآن)</span></div>
@@ -763,7 +766,8 @@ function shell(v){
 
   const addP=`<div class="card"><h3>إضافة شخص</h3><div class="row"><input id="un" placeholder="الاسم الحقيقي"><input id="unick" placeholder="اللقب الظاهر (اختياري)"><input id="up" type="text" placeholder="كلمة السر"><button class="p" data-a="addu">إضافة</button></div></div>`;
   const addS=`<div class="card"><h3>إضافة مشرف</h3><div class="row"><input id="sn" placeholder="الاسم"><input id="sp" type="text" placeholder="كلمة السر"></div><div class="mu">الصلاحيات:</div>${Object.keys(PERMS).map(k=>`<label class="row"><input type="checkbox" data-pk="${k}"${['pw','mperm','punish','pts','shop','orders','nick','tdelete','mdel','rcrit','pause','reset'].includes(k)?'':' checked'}> ${PERMS[k]}</label>`).join('')}<button class="p" data-a="addsup">إضافة المشرف</button></div>`;
-  const propForm=`<h2>اقتراح مهمة</h2><div class="card"><div class="row"><input id="qt" placeholder="عنوان المهمة" style="flex:1"></div><div class="row"><span>مدة كل شخص:</span><input id="qd" type="number" min="1" value="1" style="width:80px"><select id="qu"><option value="60000">دقيقة</option><option value="3600000" selected>ساعة</option><option value="86400000">يوم</option></select></div><div class="mu">اختر الأعضاء الذين تريدهم معك بالترتيب (أنت الأول تلقائيًا):</div><div id="pick"></div><div class="mu">الأعضاء المختارون (اضغط للإزالة):</div><div id="chain"></div><div class="row" style="margin-top:8px"><button class="p" data-a="propose">إرسال الاقتراح</button></div></div><h2>اقتراحاتي</h2><div id="myprops"></div>`;
+  const propForm=`<h2>اقتراح مهمة</h2><div class="card"><div class="row"><input id="qt" placeholder="عنوان المهمة" style="flex:1"></div>
+   <div class="row"><input id="qdesc" placeholder="وصف المهمة (اختياري)" style="flex:1"></div><div class="row"><span>مدة كل شخص:</span><input id="qd" type="number" min="1" value="1" style="width:80px"><select id="qu"><option value="60000">دقيقة</option><option value="3600000" selected>ساعة</option><option value="86400000">يوم</option></select></div><div class="mu">اختر الأعضاء الذين تريدهم معك بالترتيب (أنت الأول تلقائيًا):</div><div id="pick"></div><div class="mu">الأعضاء المختارون (اضغط للإزالة):</div><div id="chain"></div><div class="row" style="margin-top:8px"><button class="p" data-a="propose">إرسال الاقتراح</button></div></div><h2>اقتراحاتي</h2><div id="myprops"></div>`;
   const bkCard=`<div class="card"><div class="row"><button data-a="exp">تصدير البيانات (ملف احتياطي)</button></div><div class="mu">استيراد نسخة احتياطية (يستبدل البيانات المتطابقة):</div><input type="file" id="impf" accept=".json,application/json"><details style="margin-top:10px"><summary class="mu" style="cursor:pointer">قواعد Firestore المقترحة لضمان الحفظ وعدم الرفض</summary><pre class="rules">rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -789,10 +793,14 @@ service cloud.firestore {
              (can('tprop') ? '<h2>مهام مقترحة</h2><div id="props"></div>' : '') +
              (can('tcreate') ? newTask : '') +
              '<h2>المهام</h2><div id="tasks"></div>';
-    }else if(tab==='once'){
+    }else if(tab==='ratings'){
+    body = '<div id="ratingsPanel"></div>';
+  }else if(tab==='once'){
       body = (can('once') ? onceForm : '') + '<h2>المهام العامة</h2><div id="onceList"></div>';
     }else if(tab==='past'){
       body = '<h2>المهمات الماضية</h2><div id="pastl"></div>';
+    }else if(tab==='ratings'){
+      body = '<div id="ratingsPanel"></div>';
     }else if(tab==='rating'){
       body = '<h2>بنود التقييم لكل مهمة</h2><div id="critl"></div>';
     }else if(tab==='points'){
@@ -965,7 +973,12 @@ async function advance(t,type,reason,now){
   }
   const amt=(cfg.ptsStage||0)+(late?0:(cfg.ptsOnTime||0));
   if(amt>0)await db.collection('pts').add({uid:cur,amt,reason:'إنجاز مرحلة: '+t.title,kind:'stage',by:'',at:now});
-  if(late){const lp=t.lateOff?0:Math.max(0,Math.round(t.latePts??+(cfg.lateDeduct||0)));if(lp>0)await db.collection('pts').add({uid:cur,amt:-lp,reason:'خصم تأخير: '+t.title,kind:'late',by:'',at:now})}
+  if(late){
+    const subTs=(t.rev&&t.rev.subAt)||t.pausedAt||now;
+    const lateMs=Math.max(0, subTs-(t.startedAt+t.durMs));
+    const ld=calcLateDeduct(t, lateMs);
+    if(ld.pts>0)await db.collection('pts').add({uid:cur,amt:-ld.pts,reason:'خصم تأخير: '+t.title+(ld.detail?' ('+ld.detail+')':''),kind:'late',by:'',at:now});
+  }
   const su=U(cur);
   if(su&&su.role==='member'){
     const s0=su.streak||{},nc=late?0:(s0.cur||0)+1;
@@ -1074,7 +1087,7 @@ async function setChain(t,nc,msg){
 }
 
 let ed={},per='w',cfg={};
-const put=(s,h)=>{const e=$(s);if(!e||e.__h===h)return;const a=document.activeElement;if(a&&/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)&&e.contains(a))return;e.__h=h;e.innerHTML=h};
+const put=(s,h,force)=>{const e=$(s);if(!e||(!force&&e.__h===h))return;const a=document.activeElement;if(!force&&a&&/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)&&e.contains(a))return;e.__h=h;e.innerHTML=h};
 const when=ts=>{try{return new Date(ts).toLocaleString('ar',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}catch(e){return ''}};
 const timer=t=>{const l=left(t),th=warnThr(t);return `<span class="${l<0?'rd':'wr'}">${t.pausedAt?'⏸ متوقف · ':''}${l<0?'متأخر '+dur(l):'متبقي '+dur(l)}${!t.pausedAt&&l>=0&&th>0&&l<=th?' ⚠️ قرب انتهاء الوقت':''}</span>`};
 
@@ -1179,13 +1192,19 @@ function taskCard(t){
   const visibleCrits=crits.filter(c=>canSeeCrit(c,me));
   const hs=h.map((e,i)=>[e,i]).slice(-8).reverse().map(([e,i])=>{
     const critHtml = visibleCrits.map(c=>{
-      const isMemberScope = c.scope==='members';
-      const rv = isMemberScope
-        ? ((e.pratings && e.pratings[c.id]) || 0)
-        : ((e.ratings && e.ratings[c.id]) || (c.id==='main' ? (e.rating||0) : 0));
-      const canStfRate = canRateCrit(c, me, 'staff') && !ratingLocked(e,c.id,false);
       const adm = me && me.role==='admin';
-      return `<div class="row" style="margin:2px 0"><span class="mu" style="min-width:130px">${esc(c.name)} <small>(${esc(critScopeSummary(c))})</small>:</span>${isMemberScope&&adm?stars(rv,t.id,i,true,c.id,'prate'):stars(rv,t.id,i,canStfRate,c.id)}${adm&&rv>0?`<button class="d" data-a="ratedel" data-t="${id}" data-i="${i}" data-c="${esc(c.id)}" data-p="${isMemberScope?1:0}">🗑</button>`:(rv>0&&!adm&&!canStfRate&&canRateCrit(c,me,'staff')?'<span class="mu">🔒</span>':'')}</div>`;
+      const isMemberOnly = c.scope==='members';
+      const stfVal = (e.ratings && e.ratings[c.id]) || (c.id==='main' ? (e.rating||0) : 0);
+      const peerVal = (e.pratings && e.pratings[c.id]) || (c.id==='main' ? (e.prate||0) : 0);
+      if(adm && isMemberOnly){
+        return `<div class="row" style="margin:2px 0"><span class="mu" style="min-width:130px">${esc(c.name)} <small>(${esc(critScopeSummary(c))})</small>:</span>${stars(peerVal,t.id,i,true,c.id,'prate')}${peerVal>0?`<button class="d" data-a="ratedel" data-t="${id}" data-i="${i}" data-c="${esc(c.id)}" data-p="1">🗑</button>`:''}</div>`;
+      }
+      const rv = stfVal;
+      const canStfRate = adm || (canRateCrit(c, me, 'staff') && !ratingLocked(e,c.id,false));
+      const extraPeerForAdmin = (adm && peerVal > 0)
+        ? ` <span class="mu">· زميل:</span>${stars(peerVal,t.id,i,true,c.id,'prate')}<button class="d" data-a="ratedel" data-t="${id}" data-i="${i}" data-c="${esc(c.id)}" data-p="1">🗑</button>`
+        : '';
+      return `<div class="row" style="margin:2px 0"><span class="mu" style="min-width:130px">${esc(c.name)} <small>(${esc(critScopeSummary(c))})</small>:</span>${stars(rv,t.id,i,canStfRate,c.id)}${adm&&rv>0?`<button class="d" data-a="ratedel" data-t="${id}" data-i="${i}" data-c="${esc(c.id)}" data-p="0">🗑</button>`:(rv>0&&!adm&&!canStfRate&&canRateCrit(c,me,'staff')?'<span class="mu">🔒</span>':'')}${extraPeerForAdmin}</div>`;
     }).join('');
     const peerVisibleCrits = crits.filter(c=>canSeeCrit(c,me) && ((e.pratings && e.pratings[c.id]>0) || (c.id==='main' && e.prate>0)) && !(me.role==='admin'&&c.scope==='members'));
     const peerSummary = peerVisibleCrits.length && me.role==='admin'
@@ -1195,7 +1214,7 @@ function taskCard(t){
       : '';
     return `<div class="st"><b>${esc(nm(e.uid))}</b><span class="mu">${dur(e.end-e.start)}${e.late?' (تأخر)':''}</span><div style="width:100%">${critHtml||'<span class="mu">لا توجد بنود متاحة لصلاحيتك</span>'}</div>${can('rate')?`<input data-n="${id}" data-i="${i}" value="${esc(e.note||'')}" placeholder="ملاحظة" style="flex:1;min-width:120px">`:`<span class="mu">${esc(e.note||'')}</span>`}${peerSummary}</div>`;
   }).join('');
-  return `<div class="card${t.urgent&&t.status!=='done'?' urg':''}"><div class="top"><b>${t.urgent&&t.status!=='done'?'🔥 ':''}${esc(t.title)}${t.loop?' 🔁':''}</b><span>${act?'<span class="wr">قيد التنفيذ</span>':sch?'<span class="wr">مجدولة</span>':'<span class="ok">مكتملة</span>'} ${can('tdelete')?`<button class="d" data-a="deltask" data-id="${id}">حذف</button>`:''}</span></div><div class="mu">مدة كل شخص: ${dur(t.durMs)}${t.minMs?' · أقل مدة قبل التسليم: '+dur(t.minMs):''}${t.loop?' · تتكرر بلا نهاية':''}${t.review?' · تحتاج مراجعة المشرف':''}</div><div>${t.chain.map((c,i)=>`<span class="chip${act&&i===t.idx?' cur':''}">${esc(nm(c))}</span>`).join('')}</div>${(t.nsw||[]).map(w=>`<span class="mu"> 🔁 ${w.cover?'الدورة القادمة: '+esc(nm(w.hold))+' يأخذ دوره ودور '+esc(nm(w.take)):'تبديل مجدول للدورة القادمة: '+esc(nm(w.a))+' ⇄ '+esc(nm(w.b))+(w.perm?' (دائم)':'')}</span>`).join('')}${Object.keys(t.cycleSkip||{}).filter(k=>t.cycleSkip[k]).map(k=>`<span class="mu"> 🎟️ محذوف من الدورة الحالية: ${esc(nm(k))}</span>`).join('')}${Object.entries(t.skip||{}).filter(([k,v])=>v>0).map(([k,v])=>`<span class="mu"> ⏸ ${esc(nm(k))} (${v})</span>`).join('')}${can('tedit')?`<div class="row" style="margin-top:6px"><button data-a="tq" data-id="${id}">${t.noQ?'إظهار ترتيب الانتظار للأعضاء':'إيقاف ترتيب الانتظار للأعضاء'}</button><button data-a="turg" data-id="${id}">${t.urgent?'إلغاء العاجلة':'🔥 تمييزها كعاجلة'}</button><button data-a="trev" data-id="${id}">${t.review?'إلغاء المراجعة':'✅ تفعيل المراجعة والاعتماد'}</button></div><div class="row"><span class="mu">خصم التأخير (نقاط):</span><input type="number" min="0" data-lp="${id}" value="${t.latePts??''}" placeholder="الافتراضي" style="width:90px"><button data-a="lpsave" data-id="${id}">حفظ</button><button data-a="lpoff" data-id="${id}">${t.lateOff?'تشغيل الخصم':'إيقاف الخصم'}</button></div>`:''}${cur}${ctl(t)}${edit}${lg2?'<div class="mu" style="margin-top:8px"><b>سجل الأحداث</b></div>'+lg2:''}${hs?'<div class="mu" style="margin-top:8px"><b>التقييم</b></div>'+hs:''}</div>`;
+  return `<div class="card${t.urgent&&t.status!=='done'?' urg':''}"><div class="top"><b>${t.urgent&&t.status!=='done'?'🔥 ':''}${esc(t.title)}${t.loop?' 🔁':''}</b><span>${act?'<span class="wr">قيد التنفيذ</span>':sch?'<span class="wr">مجدولة</span>':'<span class="ok">مكتملة</span>'} ${can('tdelete')?`<button class="d" data-a="deltask" data-id="${id}">حذف</button>`:''}</span></div>${t.desc?`<div class="mu">${esc(t.desc)}</div>`:''}<div class="mu">مدة كل شخص: ${dur(t.durMs)}${t.minMs?' · أقل مدة قبل التسليم: '+dur(t.minMs):''}${t.loop?' · تتكرر بلا نهاية':''}${t.review?' · تحتاج مراجعة المشرف':''}</div>${can('tmeta')?`<div class="row" style="margin-top:6px"><input data-ttitle="${id}" value="${esc(t.title)}" placeholder="اسم المهمة" style="flex:1;min-width:130px"><input data-tdesc="${id}" value="${esc(t.desc||'')}" placeholder="وصف المهمة" style="flex:1;min-width:150px"><button class="p" data-a="tmetasave" data-id="${id}">حفظ الاسم والوصف</button></div>`:''}<div>${t.chain.map((c,i)=>`<span class="chip${act&&i===t.idx?' cur':''}">${esc(nm(c))}</span>`).join('')}</div>${(t.nsw||[]).map(w=>`<span class="mu"> 🔁 ${w.cover?'الدورة القادمة: '+esc(nm(w.hold))+' يأخذ دوره ودور '+esc(nm(w.take)):'تبديل مجدول للدورة القادمة: '+esc(nm(w.a))+' ⇄ '+esc(nm(w.b))+(w.perm?' (دائم)':'')}</span>`).join('')}${Object.keys(t.cycleSkip||{}).filter(k=>t.cycleSkip[k]).map(k=>`<span class="mu"> 🎟️ محذوف من الدورة الحالية: ${esc(nm(k))}</span>`).join('')}${Object.entries(t.skip||{}).filter(([k,v])=>v>0).map(([k,v])=>`<span class="mu"> ⏸ ${esc(nm(k))} (${v})</span>`).join('')}${can('tedit')?`<div class="row" style="margin-top:6px"><button data-a="tq" data-id="${id}">${t.noQ?'إظهار ترتيب الانتظار للأعضاء':'إيقاف ترتيب الانتظار للأعضاء'}</button><button data-a="turg" data-id="${id}">${t.urgent?'إلغاء العاجلة':'🔥 تمييزها كعاجلة'}</button><button data-a="trev" data-id="${id}">${t.review?'إلغاء المراجعة':'✅ تفعيل المراجعة والاعتماد'}</button></div><div class="row"><span class="mu">خصم التأخير (نقاط ثابتة):</span><input type="number" min="0" data-lp="${id}" value="${t.latePts??''}" placeholder="الافتراضي" style="width:85px"><button data-a="lpsave" data-id="${id}">حفظ</button><button data-a="lpoff" data-id="${id}">${t.lateOff?'تشغيل الخصم':'إيقاف الخصم'}</button></div><div class="row"><span class="mu">أو كل مدة:</span><input type="number" min="0" data-lpp="${id}" value="${t.latePerPts??''}" placeholder="نقاط" style="width:70px"><span class="mu">كل</span><input type="number" min="0" data-lpd="${id}" value="${t.latePerVal??''}" placeholder="مدة" style="width:70px"><select data-lpu="${id}"><option value="60000"${(t.latePerUnit||3600000)==60000?' selected':''}>د</option><option value="3600000"${(t.latePerUnit||3600000)==3600000?' selected':''}>س</option><option value="86400000"${(t.latePerUnit||3600000)==86400000?' selected':''}>ي</option></select><button data-a="lppsave" data-id="${id}">حفظ المدة</button></div>`:''}${cur}${ctl(t)}${edit}${lg2?'<div class="mu" style="margin-top:8px"><b>سجل الأحداث</b></div>'+lg2:''}${hs?'<div class="mu" style="margin-top:8px"><b>التقييم</b></div>'+hs:''}</div>`;
 }
 
 function pointsPanelHTML(){
@@ -1220,7 +1239,8 @@ function pointsPanelHTML(){
     <div class="row"><span style="flex:1">لوحة الشرف</span><select data-cfgn="honorMode">${[['0','موسمية (تنهيها يدويًا)'],['1','شهرية (تلقائي)'],['2','أسبوعية (تلقائي)']].map(([v,l])=>`<option value="${v}"${String(cfg.honorMode||0)===v?' selected':''}>${l}</option>`).join('')}</select></div>
     ${+(cfg.honorMode||0)===0?`<div class="row"><button class="d" data-a="season">🏁 إنهاء الموسم وبدء موسم جديد</button></div>`:'<div class="mu">تُحفظ المراكز الثلاثة تلقائيًا عند نهاية كل فترة (عند فتح الموقع من المالك).</div>'}
     <div class="mu" style="margin-top:8px"><b>⏱ التأخير والتنبيه</b></div>
-    <div class="row"><span style="flex:1">خصم التأخر عن التسليم (نقاط، 0 = بدون)</span><input type="number" min="0" data-cfgn="lateDeduct" value="${cfg.lateDeduct||0}" style="width:90px"></div>
+    <div class="row"><span style="flex:1">خصم التأخر عن التسليم (نقاط ثابتة، 0 = بدون)</span><input type="number" min="0" data-cfgn="lateDeduct" value="${cfg.lateDeduct||0}" style="width:90px"></div>
+    <div class="row"><span>أو مرتبط بالمدة: خصم</span><input type="number" min="0" id="cfgLatePerPts" value="${cfg.latePerPts||0}" style="width:75px"><span>نقطة كل</span><input type="number" min="0" id="cfgLatePerDur" value="${cfg.latePerDurVal||0}" style="width:75px"><select id="cfgLatePerUnit"><option value="60000"${(cfg.latePerDurUnit||3600000)==60000?' selected':''}>دقيقة</option><option value="3600000"${(cfg.latePerDurUnit||3600000)==3600000?' selected':''}>ساعة</option><option value="86400000"${(cfg.latePerDurUnit||3600000)==86400000?' selected':''}>يوم</option></select><button class="p" data-a="saveLatePerCfg">حفظ</button></div>
     <div class="row"><span style="flex:1">تنبيه قرب انتهاء الوقت: النسبة المتبقية % (0 = إيقاف)</span><input type="number" min="0" data-cfgn="warnPct" value="${cfg.warnPct??20}" style="width:90px"></div>
     <div class="mu" style="margin-top:8px"><b>نقاط أخرى</b></div>
     ${[['ptsStage','نقاط إنجاز كل مرحلة'],['ptsOnTime','نقاط إضافية للتسليم في الوقت'],['ptsWeek','جائزة أفضل عضو في الأسبوع'],['ptsMonth','جائزة أفضل عضو في الشهر']].map(([k,l])=>`<div class="row"><span style="flex:1">${l}</span><input type="number" min="0" data-cfgn="${k}" value="${cfg[k]||0}" style="width:90px"></div>`).join('')}
@@ -1315,11 +1335,78 @@ function adminCfgHTML(){
     `<label class="row"><input type="checkbox" data-a="cfg" data-k="awayAuto"${cfg.awayAuto?' checked':''}> قبول الانسحاب تلقائيًا عند توفر النقاط (بدون موافقة مشرف)</label></div>`;
 }
 
+function calcLateDeduct(t, lateMs){
+  if(!t || t.lateOff || !(lateMs > 0)) return {pts:0, detail:''};
+  const perPts = Math.max(0, Math.round(+(t.latePerPts ?? cfg.latePerPts ?? 0)));
+  const perMs = Math.max(0, Math.round(+(t.latePerMs ?? cfg.latePerDurMs ?? 0)));
+  if(perPts > 0 && perMs > 0){
+    const units = Math.floor(lateMs / perMs);
+    if(units > 0){
+      return {pts: units * perPts, detail: `${units} × ${perPts} نقطة (كل ${dur(perMs)})`};
+    }
+    return {pts:0, detail:''};
+  }
+  const flat = Math.max(0, Math.round(+(t.latePts ?? cfg.lateDeduct ?? 0)));
+  return {pts: flat, detail: flat > 0 ? flat+' نقطة ثابتة' : ''};
+}
+
+function ratingsPanelHTML(){
+  const unrated = [];
+  const rated = [];
+  const isAdm = me && me.role === 'admin';
+  const isSup = me && me.role === 'sup';
+  const isMem = me && me.role === 'member';
+
+  tasks.forEach(t=>{
+    const crits = getTaskCriteria(t);
+    (t.history||[]).forEach((e, i)=>{
+      crits.forEach(c=>{
+        // Determine whether staff or peer rating applies to this user on this entry/criterion
+        const canStaffHere = isAdm || (isSup && canRateCrit(c, me, 'staff'));
+        const canPeerHere = isAdm || (isMem && e.to === me.id && e.uid !== me.id && canRateCrit(c, me, 'peer'));
+
+        if(canStaffHere){
+          const sv = (e.ratings && e.ratings[c.id]) || (c.id==='main' ? (e.rating||0) : 0);
+          const item = {t, e, i, c, isPeer:false, val:sv, label:'تقييم مشرف'};
+          if(sv > 0) rated.push(item);
+          else unrated.push(item);
+        }
+        if(canPeerHere){
+          const pv = (e.pratings && e.pratings[c.id]) || (c.id==='main' ? (e.prate||0) : 0);
+          const item = {t, e, i, c, isPeer:true, val:pv, label:'تقييم زميل'};
+          if(pv > 0) rated.push(item);
+          else if(!canStaffHere) unrated.push(item);
+        }
+      });
+    });
+  });
+
+  const renderItem = (it, isDone) => {
+    const tid = esc(it.t.id), cid = esc(it.c.id), actName = it.isPeer ? 'prate' : 'rate';
+    return `<div class="card${isDone?'':' cur'}">
+      <div class="top">
+        <b>${esc(it.t.title)}</b>
+        <span class="badge">${esc(it.label)} · ${esc(it.c.name)}</span>
+      </div>
+      <div class="mu">العضو: <b>${esc(nm(it.e.uid))}</b>${it.e.to?` ← ${esc(nm(it.e.to))}`:''} · ${when(it.e.end)}${it.e.late?' <span class="rd">(تأخر)</span>':''}</div>
+      <div class="row" style="margin-top:8px">
+        ${stars(it.val, tid, it.i, true, cid, actName)}
+        ${isDone ? `<button class="d" data-a="ratedel" data-t="${tid}" data-i="${it.i}" data-c="${cid}" data-p="${it.isPeer?1:0}">🗑 حذف</button>` : '<span class="mu">اضغط نجمة للتقييم</span>'}
+      </div>
+    </div>`;
+  };
+
+  return `<h2>⏳ تقييمات باقي ما قيّمت (${unrated.length})</h2>` +
+    (unrated.map(x=>renderItem(x,false)).join('') || '<div class="card"><div class="ok">ما عندك تقييمات ناقصة حاليًا</div></div>') +
+    `<h2>✅ تقييمات قد قيّمتها (${rated.length})</h2>` +
+    (rated.map(x=>renderItem(x,true)).join('') || '<div class="card"><div class="mu">لا توجد تقييمات مسجّلة بعد</div></div>');
+}
+
 function lists(){
   if(staff()){
     put('#appr',(can('review')?reviewCardsHTML():'')+(can('approve')?tasks.filter(t=>t.status==='active'&&t.early&&t.early.status==='pending').map(t=>`<div class="card cur"><b>${esc(t.title)}</b><div>${esc(nm(t.chain[t.idx]))} يطلب التسليم قبل الوقت (متبقي ${dur(t.startedAt+(t.minMs||0)-Date.now())})</div><div class="mu">السبب: ${esc(t.early.reason)}</div><div class="row" style="margin-top:8px"><button class="p" data-a="eok" data-id="${esc(t.id)}">موافقة</button><button class="d" data-a="eno" data-id="${esc(t.id)}">رفض</button></div></div>`).join(''):'')+(can('swap')?tasks.filter(t=>t.status==='active'&&t.swap&&t.swap.status==='sup').map(t=>`<div class="card cur"><b>${esc(t.title)}</b><div>تبديل دور ${esc(nm(t.swap.from))} مع ${esc(nm(t.swap.to))} (${t.swap.perm?'بشكل دائم':'لمرة واحدة'}) — وافق ${esc(nm(t.swap.to))}</div><div class="row" style="margin-top:8px"><button class="p" data-a="swsup" data-id="${esc(t.id)}">موافقة على التبديل</button></div><div class="row"><input data-r="${esc(t.id)}" placeholder="سبب الرفض (اختياري)" style="flex:1"><button class="d" data-a="swno" data-id="${esc(t.id)}">رفض</button></div></div>`).join(''):'')||'<div class="mu">لا توجد طلبات</div>');
     put('#tasks',tasks.filter(t=>t.status==='active'||t.status==='scheduled').slice().sort((a,b)=>(!!b.urgent)-(!!a.urgent)).map(taskCard).join('')||'<div class="mu">لا توجد مهام</div>');
-    put('#props',tasks.filter(t=>t.status==='proposed').map(t=>`<div class="card cur"><b>${esc(t.title)}</b><div class="mu">اقترحه ${esc(nm(t.proposedBy))} · مدة كل شخص ${dur(t.durMs)}</div><div>${t.chain.map(c=>`<span class="chip">${esc(nm(c))}</span>`).join('')}</div><div class="row" style="margin-top:8px"><button class="p" data-a="papp" data-id="${esc(t.id)}">موافقة وبدء المهمة</button></div><div class="row"><input data-r="${esc(t.id)}" placeholder="سبب الرفض" style="flex:1"><button class="d" data-a="pno" data-id="${esc(t.id)}">رفض</button></div></div>`).join('')||'<div class="mu">لا توجد اقتراحات</div>');
+    put('#props',tasks.filter(t=>t.status==='proposed').map(t=>`<div class="card cur"><b>${esc(t.title)}</b>${t.desc?`<div class="mu">${esc(t.desc)}</div>`:''}<div class="mu">اقترحه ${esc(nm(t.proposedBy))} · مدة كل شخص ${dur(t.durMs)}</div><div>${t.chain.map(c=>`<span class="chip">${esc(nm(c))}</span>`).join('')}</div><div class="row" style="margin-top:8px"><button class="p" data-a="papp" data-id="${esc(t.id)}">موافقة وبدء المهمة</button></div><div class="row"><input data-r="${esc(t.id)}" placeholder="سبب الرفض" style="flex:1"><button class="d" data-a="pno" data-id="${esc(t.id)}">رفض</button></div></div>`).join('')||'<div class="mu">لا توجد اقتراحات</div>');
 
     const joinCards = users.filter(u=>u.role==='member'&&u.status==='pending').map(u=>`<div class="card cur"><b>${esc(nm(u.id,{forceReal:true}))}</b><div class="mu">طلب انضمام ${when(u.at||0)}</div><div class="row" style="margin-top:8px"><button class="p" data-a="jok" data-id="${esc(u.id)}">قبول</button></div><div class="row"><input data-r="${esc(u.id)}" placeholder="سبب الرفض" style="flex:1"><button class="d" data-a="jno" data-id="${esc(u.id)}">رفض</button></div></div>`).join('');
     const nameReqCards = users.filter(u=>u.nameReq&&u.nameReq.status==='pending').map(u=>`<div class="card cur"><b>طلب تغيير اسم: ${esc(nm(u.id,{forceReal:true}))}</b><div class="mu">الاسم الجديد المطلوب: <b>${esc(u.nameReq.newName)}</b></div><div class="row" style="margin-top:8px"><button class="p" data-a="nrok" data-id="${esc(u.id)}">موافقة وتغيير الاسم</button></div><div class="row"><input data-r="${esc(u.id)}" placeholder="سبب الرفض" style="flex:1"><button class="d" data-a="nrno" data-id="${esc(u.id)}">رفض</button></div></div>`).join('');
@@ -1367,10 +1454,10 @@ function lists(){
       else if(canHand(t))b=`${t.rev&&t.rev.status==='back'?'<div class="rd">↩️ أعادها المشرف للتعديل: '+esc(t.rev.reason||'')+'</div>':''}${er&&er.status==='ok'?'<div class="ok">تمت الموافقة على التسليم المبكر ✓</div>':''}${noteBoxHTML(t)}<div class="row" style="margin-top:8px"><button class="p" data-a="hand" data-id="${esc(t.id)}">${t.review&&!(t.rev&&t.rev.status==='ok')?'تسليم للمراجعة':lab}</button></div>`;
       else{const penOnThis=isPenActiveOnTask(t,me.id),pl=penOnThis?(t.penUntil-Date.now()):0,ml=t.startedAt+(t.minMs||0)-Date.now();
         b=(pl>0?`<div class="rd">عقوبة: لا يمكنك التسليم قبل ${dur(pl)}</div>`:'')+(ml>0&&!(er&&er.status==='ok')?`<div class="wr">لا يمكن التسليم قبل ${dur(ml)} (الحد الأدنى)</div>`:'')+(pl<=0&&ml>0&&mcan('early')?(er&&er.status==='pending'?'<div class="wr">طلب التسليم المبكر بانتظار موافقة المشرف</div>':`${er&&er.status==='no'?'<div class="rd">رُفض طلب التسليم المبكر</div>':''}<div class="row"><input data-er="${esc(t.id)}" placeholder="سبب التسليم المبكر" style="flex:1"><button data-a="early" data-id="${esc(t.id)}">طلب تسليم مبكر</button></div>`):'')}
-      return `<div class="card cur${t.urgent?' urg':''}"><b>${t.urgent?'🔥 ':''}${esc(t.title)}${t.loop?' 🔁':''}</b>${t.urgent?' <span class="badge ubadge">عاجلة</span>':''}<div>${timer(t)}</div>${prevNoteHTML(t)}${L&&L.type==='rej'&&L.from===me.id&&!t.pending?`<div class="rd">رفض ${esc(nm(L.to))} الاستلام — السبب: ${esc(L.reason)}</div>`:''}${L&&L.type==='swrej'&&L.from===me.id?`<div class="rd">رفض ${esc(nm(L.to))} التبديل — السبب: ${esc(L.reason)}</div>`:''}${b}${swapBlock(t)}</div>`;
+      return `<div class="card cur${t.urgent?' urg':''}"><b>${t.urgent?'🔥 ':''}${esc(t.title)}${t.loop?' 🔁':''}</b>${t.urgent?' <span class="badge ubadge">عاجلة</span>':''}${t.desc?`<div class="mu">${esc(t.desc)}</div>`:''}<div>${timer(t)}</div>${prevNoteHTML(t)}${L&&L.type==='rej'&&L.from===me.id&&!t.pending?`<div class="rd">رفض ${esc(nm(L.to))} الاستلام — السبب: ${esc(L.reason)}</div>`:''}${L&&L.type==='swrej'&&L.from===me.id?`<div class="rd">رفض ${esc(nm(L.to))} التبديل — السبب: ${esc(L.reason)}</div>`:''}${b}${swapBlock(t)}</div>`;
     }).join('')||'<div class="mu">لا توجد مهام عندك الآن</div>');
 
-    put('#next',tasks.filter(t=>t.status==='scheduled'&&t.chain.includes(me.id)).map(t=>`<div class="card">⏰ ${esc(t.title)}<div class="mu">تبدأ ${when(t.startAt)} · أول شخص: ${esc(nm(t.chain[0]))}</div></div>`).join('')+act.filter(t=>posInfo(t)).map(t=>{const p=posInfo(t),show=!t.noQ&&!hq(),w=Math.max(0,left(t))+(p.ahead-1)*t.durMs;return `<div class="card${t.urgent?' urg':''}">${t.urgent?'🔥 ':''}${esc(t.title)}${t.loop?' 🔁':''}<div class="mu">عند ${esc(nm(t.chain[t.idx]))} الآن</div>${show?`<div class="wr">باقي ${p.ahead} ${p.ahead===1?'شخص':'أشخاص'} قبل دورك</div><div class="mu">قبلك: ${p.names.map(x=>esc(x)).join(' ← ')}</div><div class="mu">يصلك تقديرًا خلال ${dur(w)} أو أقل</div>`:''}${swapBlock(t)}</div>`}).join('')||'<div class="mu">—</div>');
+    put('#next',tasks.filter(t=>t.status==='scheduled'&&t.chain.includes(me.id)).map(t=>`<div class="card">⏰ ${esc(t.title)}<div class="mu">تبدأ ${when(t.startAt)} · أول شخص: ${esc(nm(t.chain[0]))}</div></div>`).join('')+act.filter(t=>posInfo(t)).map(t=>{const p=posInfo(t),show=!t.noQ&&!hq(),w=Math.max(0,left(t))+(p.ahead-1)*t.durMs;return `<div class="card${t.urgent?' urg':''}">${t.urgent?'🔥 ':''}${esc(t.title)}${t.loop?' 🔁':''}${t.desc?`<div class="mu">${esc(t.desc)}</div>`:''}<div class="mu">عند ${esc(nm(t.chain[t.idx]))} الآن</div>${show?`<div class="wr">باقي ${p.ahead} ${p.ahead===1?'شخص':'أشخاص'} قبل دورك</div><div class="mu">قبلك: ${p.names.map(x=>esc(x)).join(' ← ')}</div><div class="mu">يصلك تقديرًا خلال ${dur(w)} أو أقل</div>`:''}${swapBlock(t)}</div>`}).join('')||'<div class="mu">—</div>');
 
     const nr=me.nameReq;
     put('#profileBox',`<div class="card">
@@ -1419,6 +1506,7 @@ function lists(){
   put('#orders', ordersHTML());
   put('#myorders', me.role==='member' ? myOrdersHTML() : '');
   put('#stat', honorHTML()+statsHTML());
+  put('#ratingsPanel', ratingsPanelHTML());
   put('#appeals', appealsHTML());
   put('#auditl', auditHTML());
   put('#perf', me&&me.role==='member'?perfHTML(me.id):'');
@@ -1427,7 +1515,7 @@ function lists(){
 
 document.addEventListener('click',async e=>{
   const b=e.target.closest('[data-a]');if(!b||!db)return;const a=b.dataset.a,d=b.dataset;
-  const need={addu:'madd',delu:'mdel',mk:'tcreate',tstart:'tcreate',deltask:'tdelete',rate:'rate',force:'force',addsup:'own',delsup:'own',perm:'own',eok:'approve',eno:'approve',mv:'tedit',rmc:'tedit',addc:'tedit',swsup:'swap',swno:'swap',cfg:'own',papp:'tprop',pno:'tprop',jok:'mapprove',jno:'mapprove',nrok:'nrname',nrno:'nrname',savenick:'nick',savesup:'own',copylink:'own',mpg:'mperm',mpu:'mperm',mpr:'mperm',aok:'away',ano:'away',pen:'punish',pencl:'punish',padj:'pts',saveSwapCost:'own',saveSkipCfg:'shop',addcrit:'rcrit',delcrit:'rcrit',tcadd:'rcrit',tcdel:'rcrit',tq:'tedit',exp:'own',shadd:'shop',shsave:'shop',shvis:'shop',shdel:'shop',ook:'orders',ono:'orders',ratedel:'own',dfadd:'rcrit',dfdel:'rcrit',tcdef:'rcrit',bgadd:'own',bocreate:'once',bgset:'own',bgoff:'own',turg:'tedit',trev:'tedit',season:'own',promote:'own',demote:'own',pded:'pts',pausetask:'pause',cyc:'reset',lpsave:'tedit',lpoff:'tedit',shimgdel:'shop',rvok:'review',rvback:'review',apok:'own',apno:'own',shclr:'shop',audclear:'own'}[a];
+  const need={addu:'madd',delu:'mdel',mk:'tcreate',tstart:'tcreate',tmetasave:'tmeta',deltask:'tdelete',rate:'rate',force:'force',addsup:'own',delsup:'own',perm:'own',eok:'approve',eno:'approve',mv:'tedit',rmc:'tedit',addc:'tedit',swsup:'swap',swno:'swap',cfg:'own',saveLatePerCfg:'own',papp:'tprop',pno:'tprop',jok:'mapprove',jno:'mapprove',nrok:'nrname',nrno:'nrname',savenick:'nick',savesup:'own',copylink:'own',mpg:'mperm',mpu:'mperm',mpr:'mperm',aok:'away',ano:'away',pen:'punish',pencl:'punish',padj:'pts',saveSwapCost:'own',saveSkipCfg:'shop',addcrit:'rcrit',delcrit:'rcrit',tcadd:'rcrit',tcdel:'rcrit',tq:'tedit',exp:'own',shadd:'shop',shsave:'shop',shvis:'shop',shdel:'shop',ook:'orders',ono:'orders',ratedel:d.p==='1'?null:'rate',dfadd:'rcrit',dfdel:'rcrit',tcdef:'rcrit',bgadd:'own',bocreate:'once',bgset:'own',bgoff:'own',turg:'tedit',trev:'tedit',season:'own',promote:'own',demote:'own',pded:'pts',pausetask:'pause',cyc:'reset',lpsave:'tedit',lppsave:'tedit',lpoff:'tedit',shimgdel:'shop',rvok:'review',rvback:'review',apok:'own',apno:'own',shclr:'shop',audclear:'own'}[a];
   if(need&&!can(need))return toast('ليست لديك صلاحية لهذا الإجراء');
   const mn={propose:'propose',swreq:'swap',early:'early',awayreq:'away',prate:'prate',chpw:'chpw',reqNameChange:'chname',saveMyNick:'chnick',apsend:'appeal',apsendpen:'appeal'}[a];
   if(mn&&!mcan(mn))return toast('هذه الميزة غير متاحة لك');
@@ -1553,8 +1641,9 @@ document.addEventListener('click',async e=>{
     else if(a==='propose'){
       const title=$('#qt').value.trim(),durMs=Math.round(+$('#qd').value*+$('#qu').value);
       if(!title||!chain.length||!(durMs>0))return toast('اكتب العنوان والمدة واختر عضوًا واحدًا على الأقل');
-      await db.collection('tasks').add({title,chain:[me.id,...chain.filter(x=>x!==me.id)],idx:0,durMs,startedAt:0,status:'proposed',history:[],log:[],pending:null,loop:false,minMs:0,proposedBy:me.id,createdAt:Date.now()});
-      $('#qt').value='';chain=[];toast('تم إرسال اقتراحك للمشرفين');
+      const desc=(($('#qdesc')||{}).value||'').trim().slice(0,500);
+      await db.collection('tasks').add({title,desc,chain:[me.id,...chain.filter(x=>x!==me.id)],idx:0,durMs,startedAt:0,status:'proposed',history:[],log:[],pending:null,loop:false,minMs:0,proposedBy:me.id,createdAt:Date.now()});
+      $('#qt').value='';if($('#qdesc'))$('#qdesc').value='';chain=[];toast('تم إرسال اقتراحك للمشرفين');
     }
     else if(a==='papp'){const t=tasks.find(x=>x.id===d.id);if(!t||t.status!=='proposed')return;await db.doc('tasks/'+t.id).update({status:'active',startedAt:Date.now()});audit('task','وافق على اقتراح المهمة «'+t.title+'»')}
     else if(a==='pno'){
@@ -1833,10 +1922,28 @@ document.addEventListener('click',async e=>{
       if(!adm)h[i].pby=me.id;
       await db.doc('tasks/'+t.id).update({history:h});
     }
+    else if(a==='saveLatePerCfg'){
+      const ptsVal=Math.max(0,Math.round(+($('#cfgLatePerPts')||{}).value||0));
+      const durVal=Math.max(0,Math.round(+($('#cfgLatePerDur')||{}).value||0));
+      const unitVal=+($('#cfgLatePerUnit')||{}).value||3600000;
+      await db.doc('cfg/main').set({latePerPts:ptsVal,latePerDurVal:durVal,latePerDurUnit:unitVal,latePerDurMs:ptsVal>0&&durVal>0?durVal*unitVal:0},{merge:true});
+      toast('تم حفظ إعداد خصم التأخير المرتبط بالمدة');
+    }
+    else if(a==='lppsave'){
+      const pp=fi('data-lpp',d.id),pd=fi('data-lpd',d.id),pu=fi('data-lpu',d.id);
+      const ptsVal=(pp&&pp.value!=='')?Math.max(0,Math.round(+pp.value)):null;
+      const durVal=(pd&&pd.value!=='')?Math.max(0,Math.round(+pd.value)):null;
+      const unitVal=+(pu&&pu.value)||3600000;
+      const perMs=(ptsVal>0&&durVal>0)?durVal*unitVal:(ptsVal===0||durVal===0?0:null);
+      await db.doc('tasks/'+d.id).update({latePerPts:ptsVal,latePerVal:durVal,latePerUnit:unitVal,latePerMs:perMs});
+      audit('task','عدّل خصم التأخير بالمدة لمهمة');
+      toast('تم حفظ خصم التأخير بالمدة');
+    }
     else if(a==='ratedel'){
       const t=tasks.find(x=>x.id===d.t);if(!t)return;
       const h=t.history.map(x=>({...x})),e=h[+d.i];if(!e)return;
       const cid=d.c||'main',peer=d.p==='1';
+      if(peer && me.role!=='admin' && !(me.role==='sup' && can('rate')) && !(me.role==='member' && (e.to===me.id || mcan('prate'))))return toast('ليس لديك صلاحية حذف هذا التقييم');
       if(!confirm('حذف هذا التقييم؟'))return;
       const k=peer?'pratings':'ratings',kt=peer?'prAt':'rAt',kr=peer?'prate':'rating';
       e[k]={...(e[k]||{})};delete e[k][cid];
@@ -2034,10 +2141,20 @@ document.addEventListener('click',async e=>{
         users:c.scope==='custom'?(c.users||[]):[]
       }));
       const sv=($('#tsa')||{}).value||'',startAt=sv?new Date(sv).getTime():0,sched=startAt>Date.now()+20000;
-      await db.collection('tasks').add({title,chain:[...chain],idx:0,durMs,startedAt:sched?0:Date.now(),status:sched?'scheduled':'active',startAt:sched?startAt:0,history:[],log:[],pending:null,loop:$('#tl').checked,urgent:$('#turg').checked,review:$('#trev').checked,minMs,criteria:cleanCrits,createdAt:Date.now()});
+      const desc=(($('#tdesc')||{}).value||'').trim().slice(0,500);
+      await db.collection('tasks').add({title,desc,chain:[...chain],idx:0,durMs,startedAt:sched?0:Date.now(),status:sched?'scheduled':'active',startAt:sched?startAt:0,history:[],log:[],pending:null,loop:$('#tl').checked,urgent:$('#turg').checked,review:$('#trev').checked,minMs,criteria:cleanCrits,createdAt:Date.now()});
       audit('task','أنشأ مهمة «'+title+'»'+($('#turg').checked?' (عاجلة)':'')+($('#trev').checked?' (بمراجعة)':''));
-      if($('#tsa'))$('#tsa').value='';$('#tt').value='';chain=[];draftDirty=false;draftCrits=defaultCrits();toast('تم إنشاء المهمة');
+      if($('#tsa'))$('#tsa').value='';if($('#tdesc'))$('#tdesc').value='';$('#tt').value='';chain=[];draftDirty=false;draftCrits=defaultCrits();toast('تم إنشاء المهمة');
     }else if(a==='tstart'){await db.doc('tasks/'+d.id).update({status:'active',startedAt:Date.now(),startAt:0});audit('task','بدأ مهمة مجدولة الآن')}
+    else if(a==='tmetasave'){
+      const t=tasks.find(x=>x.id===d.id);if(!t)return;
+      const ti=fi('data-ttitle',d.id),di=fi('data-tdesc',d.id);
+      const nt=((ti&&ti.value)||'').trim().slice(0,120),nd=((di&&di.value)||'').trim().slice(0,500);
+      if(!nt)return toast('اكتب اسم المهمة');
+      await db.doc('tasks/'+t.id).update({title:nt,desc:nd});
+      audit('task','عدّل اسم/وصف المهمة من «'+t.title+'» إلى «'+nt+'»');
+      toast('تم حفظ اسم ووصف المهمة');
+    }
     else if(a==='deltask'){const dt=tasks.find(x=>x.id===d.id);await db.doc('tasks/'+d.id).delete();audit('del','حذف المهمة «'+(dt?dt.title:'؟')+'»')}
     else if(a==='hand'){
       const t=tasks.find(x=>x.id===d.id);if(!t||t.chain[t.idx]!==me.id||t.pending||t.swap)return;if(!canHand(t))return toast('لا يمكن التسليم قبل انتهاء الحد الأدنى أو العقوبة');
@@ -2074,7 +2191,7 @@ document.addEventListener('click',async e=>{
       const t=tasks.find(x=>x.id===d.t),h=t.history.map(x=>({...x}));
       const critId=d.c||'main',ix=+d.i;
       const critObj=getTaskCriteria(t).find(c=>c.id===critId);
-      if(critObj && !canRateCrit(critObj,me,'staff'))return toast('ليس لديك صلاحية التقييم بهذا البند');
+      if(me.role!=='admin' && critObj && !canRateCrit(critObj,me,'staff'))return toast('ليس لديك صلاحية التقييم بهذا البند');
       if(ratingLocked(h[ix],critId,false))return toast('انتهت مدة تعديل هذا التقييم، التعديل للمالك فقط');
       const oldV=(h[ix].ratings&&h[ix].ratings[critId])||(critId==='main'?h[ix].rating:0)||0,had=oldV>0;
       h[ix].ratings={...(h[ix].ratings||{}),[critId]:+d.v};
@@ -2107,9 +2224,9 @@ document.addEventListener('change',async e=>{
     if(ds.dfn!==undefined||ds.dfs!==undefined||ds.dfu!==undefined){
       const dc=defaultCrits(),ix=+(ds.dfn??ds.dfs??ds.dfu);
       if(ds.dfn!==undefined)dc[ix].name=t.value.trim().slice(0,60)||dc[ix].name;
-      else if(ds.dfs!==undefined){dc[ix].scope=t.value;if(t.value!=='custom')dc[ix].users=[]}
+      else if(ds.dfs!==undefined){dc[ix].scope=t.value;if(t.value!=='custom')dc[ix].users=[];if(document.activeElement===t)t.blur()}
       else{const a=new Set(dc[ix].users||[]);if(t.checked)a.add(ds.uid);else a.delete(ds.uid);dc[ix].users=[...a]}
-      await db.doc('cfg/main').set({defCrits:dc},{merge:true});return;
+      await db.doc('cfg/main').set({defCrits:dc},{merge:true});lists();return;
     }
     if(ds.lim&&me&&me.role==='admin'){const u=U(ds.lim);if(u)await db.doc('users/'+u.id).update({perms:{...(u.perms||{}),ptsMax:Math.max(0,Math.round(+t.value||0))}})}
     else if(ds.cfgn&&me&&me.role==='admin')await db.doc('cfg/main').set({[ds.cfgn]:Math.max(0,Math.round(+t.value||0))},{merge:true});
@@ -2133,6 +2250,9 @@ document.addEventListener('change',async e=>{
       const cur=getTaskCriteria(tk).map(x=>({...x}));
       cur[+ds.ci].scope=t.value;
       if(t.value!=='custom')cur[+ds.ci].users=[];
+      tk.criteria=cur;
+      if(document.activeElement===t)t.blur();
+      lists();
       await db.doc('tasks/'+tk.id).update({criteria:cur});
     }
     else if(ds.tcu!==undefined){
