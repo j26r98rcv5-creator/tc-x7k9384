@@ -338,7 +338,7 @@ function avg(uid){
   return r.length?(r.reduce((a,b)=>a+b,0)/r.length).toFixed(1)+' / 5 ('+r.length+')':'—';
 }
 
-let honors=[],hnState={},shImg='',bounties=[],appeals=[],audits=[],auditUnsub=null,pcPer='m',audCat='all',audSup='all',audMax=60;
+let pImg={},honors=[],hnState={},shImg='',bounties=[],appeals=[],audits=[],auditUnsub=null,pcPer='m',audCat='all',audSup='all',audMax=60;
 let seen=new Set(),seenFor=null,actx;const actv=new Set();
 const doneTs=t=>t.doneAt||((t.history||[]).slice(-1)[0]||{}).end||t.createdAt||Date.now();
 const loadSeen=()=>{if(!me||seenFor===me.id)return;seenFor=me.id;try{seen=new Set(JSON.parse(storeGet('seen_'+me.id)||'[]'))}catch(e){seen=new Set()}};
@@ -378,6 +378,7 @@ function check(){
     });
   });
   runAwards();
+  autoHonor();
   appeals.forEach(a=>{
     if(me.role==='admin'&&a.status==='pending')onc('ap'+a.id,'اعتراض جديد من '+nm(a.uid)+' على '+(a.kind==='pen'?'عقوبة':'تقييم'+(a.taskTitle?' في «'+a.taskTitle+'»':'')));
     if(a.uid===me.id&&a.status&&a.status!=='pending')onc('apd'+a.id+a.status,(a.status==='ok'?'تم قبول اعتراضك':'تم رفض اعتراضك')+(a.reply?': '+a.reply:''),a.status==='no');
@@ -697,8 +698,22 @@ function noteBoxHTML(t){
   return `<textarea data-hn="${esc(t.id)}" rows="2" style="width:100%;margin-top:6px" placeholder="ملاحظة للي بعدك${m===2?' (إجبارية)':' (اختيارية)'} — لخّص ما أنجزته">${esc(hnState[t.id]||'')}</textarea>`;
 }
 function prevNoteHTML(t){const e=(t.history||[]).slice(-1)[0];return e&&e.hnote&&e.to===me.id?`<div class="mu">📝 ملاحظة من ${esc(nm(e.uid))}: ${esc(e.hnote)}</div>`:''}
-function dedHTML(uid){const l=pts.filter(p=>p.uid===uid&&p.amt<0&&['late','manual','swap','away','gift_fee'].includes(p.kind)).sort((a,b)=>b.at-a.at).slice(0,10);return `<div class="card"><h3>نقاط خُصمت منك</h3>${l.map(p=>`<div class="rd">${p.amt} — ${esc(p.reason||'')} <span class="mu">${when(p.at)}</span></div>`).join('')||'<div class="ok">لا توجد خصومات</div>'}</div>`}
-function honorHTML(){const l=honors.slice(0,5);return `<div class="card"><h3>🏆 لوحة الشرف</h3>${l.length?l.map(h=>`<div style="margin-top:6px"><b>${new Date(h.at).toLocaleDateString('ar',{year:'numeric',month:'long',day:'numeric'})}</b>${(h.top||[]).map((x,i)=>`<div>${['🥇','🥈','🥉'][i]} ${esc(x.name)} — ${x.pts} نقطة · ${x.n} مرحلة</div>`).join('')}</div>`).join(''):'<div class="mu">لا توجد مواسم منتهية بعد</div>'}<div class="mu" style="margin-top:6px">خيار «الكل» في الترتيب = الموسم الحالي منذ ${cfg.seasonStart?when(cfg.seasonStart):'البداية'}.</div></div>`}
+function dedHTML(uid){const l=pts.filter(p=>p.uid===uid&&p.amt<0&&['late','manual','swap','away','gift_fee'].includes(p.kind)).sort((a,b)=>b.at-a.at).slice(0,10);return `<div class="card"><h3>نقاط خُصمت منك</h3>${l.map(p=>`<div class="rd">${p.amt} — ${esc(p.reason||'')} <span class="mu">${when(p.at)}</span></div>${p.img?pimgTag(p.img):''}`).join('')||'<div class="ok">لا توجد خصومات</div>'}</div>`}
+const honorMode=()=>+(cfg.honorMode||0);
+const honorFrom=()=>honorMode()===1?periodFrom('m'):honorMode()===2?periodFrom('w'):+(cfg.seasonStart||0);
+const ahDone=new Set();
+function autoHonor(){
+  const m=honorMode();if(!m||!me||me.role!=='admin')return;
+  const cur=m===1?periodFrom('m'):periodFrom('w'),d=new Date(cur),prev=m===1?new Date(d.getFullYear(),d.getMonth()-1,1).getTime():cur-7*864e5;
+  const id='auto_'+m+'_'+new Date(prev).toISOString().slice(0,10);
+  if(ahDone.has(id)||honors.some(h=>h.id===id))return;ahDone.add(id);
+  const top=statsRange(prev,cur).filter(x=>x.n>0).slice(0,3).map(x=>({uid:x.u.id,name:x.u.name,pts:x.pts,n:x.n}));
+  if(top.length)db.doc('honor/'+id).set({at:cur,from:prev,to:cur,top,label:m===1?'شهر '+new Date(prev).toLocaleDateString('ar',{month:'long',year:'numeric'}):'أسبوع بدأ '+new Date(prev).toLocaleDateString('ar',{day:'numeric',month:'long'})}).catch(()=>{});
+}
+function honorHTML(){const l=honors.filter(h=>(h.top||[]).length).slice(0,6),m=honorMode();return `<div class="card"><h3>🏆 لوحة الشرف (${['موسمية','شهرية','أسبوعية'][m]})</h3>${l.length?l.map(h=>`<div style="margin-top:6px"><b>${esc(h.label||new Date(h.at).toLocaleDateString('ar',{year:'numeric',month:'long',day:'numeric'}))}</b>${(h.top||[]).map((x,i)=>`<div>${['🥇','🥈','🥉'][i]} ${esc(x.name)} — ${x.pts} نقطة · ${x.n} مرحلة</div>`).join('')}</div>`).join(''):'<div class="mu">لا توجد سجلات بعد</div>'}<div class="mu" style="margin-top:6px">خيار «ترتيب لوحة الشرف» في الإحصائيات يعرض ${m===0?'الموسم الحالي منذ '+(cfg.seasonStart?when(cfg.seasonStart):'البداية'):m===1?'الشهر الميلادي الحالي':'الأسبوع الحالي'}.</div></div>`}
+const pimgTag=src=>`<div class="pimg s"><img src="${src}" alt=""></div>`;
+function holdLine(u){const l=tasks.filter(t=>t.status==='active'&&t.chain[t.idx]===u.id);return `<div class="mu">📋 عنده الآن: ${l.length?l.map(t=>esc(t.title)).join('، '):'لا توجد مهمة'}</div>`}
+function activeTasksCard(){const l=tasks.filter(t=>t.status==='active');return `<div class="card"><h3>📋 المهام المفعّلة حالياً</h3>${l.map(t=>`<div class="st"><b>${esc(t.title)}</b><span>عند ${esc(nm(t.chain[t.idx]))}</span>${timer(t)}${(t.penUntil||0)>Date.now()?'<span class="rd">⛔ عقوبة</span>':''}</div>`).join('')||'<div class="mu">لا توجد مهام مفعّلة</div>'}</div>`}
 function posInfo(t){
   if(t.status!=='active'||!t.chain.includes(me.id)||t.chain[t.idx]===me.id)return null;
   let tt={...t,skip:{...(t.skip||{})},cycleSkip:{...(t.cycleSkip||{})}};const names=[];
@@ -1095,7 +1110,7 @@ function ev(e){
   })[e.type]||'';
 }
 
-function periodFrom(p){const d=new Date();d.setHours(0,0,0,0);if(p==='w')return d.setDate(d.getDate()-(d.getDay()-(+(cfg.weekStart??6))+7)%7);if(p==='m')return new Date(d.getFullYear(),d.getMonth(),1).getTime();if(p==='all')return +(cfg.seasonStart||0);return 0}
+function periodFrom(p){const d=new Date();d.setHours(0,0,0,0);if(p==='w')return d.setDate(d.getDate()-(d.getDay()-(+(cfg.weekStart??6))+7)%7);if(p==='m')return new Date(d.getFullYear(),d.getMonth(),1).getTime();if(p==='all')return honorFrom();return 0}
 function stats(p){return statsRange(periodFrom(p),Infinity)}
 function statsRange(from,to){
   const m={};
@@ -1110,7 +1125,7 @@ function statsRange(from,to){
 }
 
 function statsHTML(){
-  const rows=stats(per),lab={w:'هذا الأسبوع',m:'هذا الشهر',all:'الموسم الحالي'},medal=['🥇','🥈','🥉'];let pr=0,pk=null;
+  const rows=stats(per),lab={w:'هذا الأسبوع',m:'هذا الشهر',all:'ترتيب لوحة الشرف'},medal=['🥇','🥈','🥉'];let pr=0,pk=null;
   const cf=me&&me.role==='admin'?`<div class="card"><div class="mu">مصدر التقييم في الإحصائيات:</div><div class="tabs" style="margin:6px 0 10px"><button class="${cfg.statsSrc==='peer'?'':'on'}" data-a="cfg" data-k="statsSrc" data-v="sup">تقييم المشرفين</button><button class="${cfg.statsSrc==='peer'?'on':''}" data-a="cfg" data-k="statsSrc" data-v="peer">تقييم الزملاء</button></div><label class="row"><input type="checkbox" data-a="cfg" data-k="swapApproval"${cfg.swapApproval!==false?' checked':''}> التبديل بين الأعضاء يحتاج موافقة مشرف</label></div>`:'';
   return cf+`<div class="tabs" style="margin-bottom:12px">${['w','m','all'].map(k=>`<button class="${per===k?'on':''}" data-a="per" data-k="${k}">${lab[k]}</button>`).join('')}</div>`+
   (rows.map((x,i)=>{const k=x.pts+'|'+x.avg.toFixed(2)+'|'+x.n;if(k!==pk){pr=i+1;pk=k}
@@ -1202,7 +1217,8 @@ function pointsPanelHTML(){
     <div class="row"><span style="flex:1">أول يوم في الأسبوع (للإحصائيات)</span><select data-cfgn="weekStart">${['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'].map((n,i)=>`<option value="${i}"${(+(cfg.weekStart??6))===i?' selected':''}>${n}</option>`).join('')}</select></div>
     <div class="row"><span style="flex:1">ملاحظة التسليم للي بعدك</span><select data-cfgn="noteMode">${[['0','بدون'],['1','اختيارية'],['2','إجبارية']].map(([v,l])=>`<option value="${v}"${String(cfg.noteMode??1)===v?' selected':''}>${l}</option>`).join('')}</select></div>
     <div class="row"><span style="flex:1">رسوم تحويل النقاط بين الأعضاء % (0 = بدون، تُقرَّب لأقرب عدد صحيح)</span><input type="number" min="0" data-cfgn="giftFee" value="${cfg.giftFee||0}" style="width:90px"></div>
-    <div class="row"><button class="d" data-a="season">🏁 إنهاء الموسم وبدء موسم جديد</button></div>
+    <div class="row"><span style="flex:1">لوحة الشرف</span><select data-cfgn="honorMode">${[['0','موسمية (تنهيها يدويًا)'],['1','شهرية (تلقائي)'],['2','أسبوعية (تلقائي)']].map(([v,l])=>`<option value="${v}"${String(cfg.honorMode||0)===v?' selected':''}>${l}</option>`).join('')}</select></div>
+    ${+(cfg.honorMode||0)===0?`<div class="row"><button class="d" data-a="season">🏁 إنهاء الموسم وبدء موسم جديد</button></div>`:'<div class="mu">تُحفظ المراكز الثلاثة تلقائيًا عند نهاية كل فترة (عند فتح الموقع من المالك).</div>'}
     <div class="mu" style="margin-top:8px"><b>⏱ التأخير والتنبيه</b></div>
     <div class="row"><span style="flex:1">خصم التأخر عن التسليم (نقاط، 0 = بدون)</span><input type="number" min="0" data-cfgn="lateDeduct" value="${cfg.lateDeduct||0}" style="width:90px"></div>
     <div class="row"><span style="flex:1">تنبيه قرب انتهاء الوقت: النسبة المتبقية % (0 = إيقاف)</span><input type="number" min="0" data-cfgn="warnPct" value="${cfg.warnPct??20}" style="width:90px"></div>
@@ -1228,26 +1244,29 @@ function punishPanelHTML(){
     const myPen = me.pen;
     const myTaskPens = Object.values(me.taskPens||{}).filter(x=>x&&x.left>0);
     return `<div class="card">` +
-      (activeTasks.length ? activeTasks.map(t=>`<div class="rd">⛔ عقوبة نشطة على «${esc(t.title)}»: لا يمكنك تسليمها قبل ${dur(t.penUntil-Date.now())}</div>`).join('') : '') +
-      (myPen ? `<div class="rd">عقوبة مجدولة: +${dur(myPen.extraMs)} لـ ${myPen.left} مرة — ${esc(myPen.reason)} (${myPen.taskTitle||'أي مهمة'})</div>` : '') +
-      myTaskPens.map(tp=>`<div class="rd">عقوبة مجدولة على «${esc(tp.taskTitle)}»: +${dur(tp.extraMs)} لـ ${tp.left} مرة — ${esc(tp.reason)}</div>`).join('') +
+      (activeTasks.length ? activeTasks.map(t=>`<div class="rd">⛔ عقوبة نشطة على «${esc(t.title)}»: لا يمكنك تسليمها قبل ${dur(t.penUntil-Date.now())}${t.penReason?' — '+esc(t.penReason):''}</div>${t.penImg?pimgTag(t.penImg):''}`).join('') : '') +
+      (myPen ? `<div class="rd">عقوبة مجدولة: +${dur(myPen.extraMs)} لـ ${myPen.left} مرة — ${esc(myPen.reason)} (${myPen.taskTitle||'أي مهمة'})</div>${myPen.img?pimgTag(myPen.img):''}` : '') +
+      myTaskPens.map(tp=>`<div class="rd">عقوبة مجدولة على «${esc(tp.taskTitle)}»: +${dur(tp.extraMs)} لـ ${tp.left} مرة — ${esc(tp.reason)}</div>${tp.img?pimgTag(tp.img):''}`).join('') +
       (!activeTasks.length && !myPen && !myTaskPens.length ? '<div class="ok">لا توجد عقوبات عليك حالياً</div>' : '') +
       `</div>` + dedHTML(me.id) + penAppealHTML();
   }
   const members = users.filter(u=>u.role==='member'&&isAct(u));
   const actTaskOpts = `<option value="ANY">أي مهمة</option>` + tasks.filter(t=>t.status==='active').map(t=>`<option value="${esc(t.id)}">مهمة محددة: ${esc(t.title)}</option>`).join('');
 
-  return members.map(u=>{
+  return activeTasksCard()+members.map(u=>{
     const id=esc(u.id), pn=u.pen;
     const uTaskPens=Object.values(u.taskPens||{}).filter(x=>x&&x.left>0);
     const curPenTasks=tasks.filter(t=>t.status==='active'&&t.chain[t.idx]===u.id&&(t.penUntil||0)>Date.now());
     const hasAny=pn||uTaskPens.length||curPenTasks.length;
     return `<div class="card">
       <div class="top"><b>${esc(nm(u.id))}</b>${hasAny?'<span class="rd">⚖️ عقوبة سارية</span>':'<span class="mu">لا توجد عقوبة</span>'}</div>
+      ${holdLine(u)}
       ${curPenTasks.map(t=>`<div class="rd">⛔ ممنوع من التسليم الآن في «${esc(t.title)}» (${t.penTargetTaskId && t.penTargetTaskId!=='ANY'?'مهمة محددة':'أي مهمة'}) — متبقي ${dur(t.penUntil-Date.now())}</div>`).join('')}
       ${pn?`<div class="rd">عقوبة قائمة: +${dur(pn.extraMs)} لـ ${pn.left} مرة (${esc(pn.taskTitle||'أي مهمة')}) — ${esc(pn.reason)}</div>`:''}
       ${uTaskPens.map(tp=>`<div class="rd">عقوبة مجدولة (${esc(tp.taskTitle)}): +${dur(tp.extraMs)} لـ ${tp.left} مرة — ${esc(tp.reason)}</div>`).join('')}
       ${hasAny?`<div class="row" style="margin-top:6px"><button data-a="pencl" data-id="${id}">إلغاء العقوبة</button></div>`:''}
+      ${(can('punish')||can('pts'))?`<div class="row" style="margin-top:8px"><span class="mu">📷 صورة اختيارية تظهر للعضو:</span><input type="file" accept="image/*" data-pimg="${id}">${pImg[u.id]?'<span class="ok">✓ تم اختيار صورة</span>':''}</div>`:''}
+      ${can('pts')?`<div class="row"><input type="number" min="1" data-da="${id}" placeholder="نقاط" style="width:80px"><input data-dq="${id}" placeholder="سبب الخصم" style="flex:1;min-width:110px"><button class="d" data-a="pded" data-id="${id}">خصم نقاط</button></div>`:''}
       ${can('punish')?`<div class="row" style="margin-top:8px">
         <select data-ptask="${id}">${actTaskOpts}</select>
         <input type="number" min="1" data-pe="${id}" placeholder="مدة إضافية" style="width:95px">
@@ -1408,7 +1427,7 @@ function lists(){
 
 document.addEventListener('click',async e=>{
   const b=e.target.closest('[data-a]');if(!b||!db)return;const a=b.dataset.a,d=b.dataset;
-  const need={addu:'madd',delu:'mdel',mk:'tcreate',tstart:'tcreate',deltask:'tdelete',rate:'rate',force:'force',addsup:'own',delsup:'own',perm:'own',eok:'approve',eno:'approve',mv:'tedit',rmc:'tedit',addc:'tedit',swsup:'swap',swno:'swap',cfg:'own',papp:'tprop',pno:'tprop',jok:'mapprove',jno:'mapprove',nrok:'nrname',nrno:'nrname',savenick:'nick',savesup:'own',copylink:'own',mpg:'mperm',mpu:'mperm',mpr:'mperm',aok:'away',ano:'away',pen:'punish',pencl:'punish',padj:'pts',saveSwapCost:'own',saveSkipCfg:'shop',addcrit:'rcrit',delcrit:'rcrit',tcadd:'rcrit',tcdel:'rcrit',tq:'tedit',exp:'own',shadd:'shop',shsave:'shop',shvis:'shop',shdel:'shop',ook:'orders',ono:'orders',ratedel:'own',dfadd:'rcrit',dfdel:'rcrit',tcdef:'rcrit',bgadd:'own',bocreate:'once',bgset:'own',bgoff:'own',turg:'tedit',trev:'tedit',season:'own',promote:'own',demote:'own',pausetask:'pause',cyc:'reset',lpsave:'tedit',lpoff:'tedit',shimgdel:'shop',rvok:'review',rvback:'review',apok:'own',apno:'own',shclr:'shop',audclear:'own'}[a];
+  const need={addu:'madd',delu:'mdel',mk:'tcreate',tstart:'tcreate',deltask:'tdelete',rate:'rate',force:'force',addsup:'own',delsup:'own',perm:'own',eok:'approve',eno:'approve',mv:'tedit',rmc:'tedit',addc:'tedit',swsup:'swap',swno:'swap',cfg:'own',papp:'tprop',pno:'tprop',jok:'mapprove',jno:'mapprove',nrok:'nrname',nrno:'nrname',savenick:'nick',savesup:'own',copylink:'own',mpg:'mperm',mpu:'mperm',mpr:'mperm',aok:'away',ano:'away',pen:'punish',pencl:'punish',padj:'pts',saveSwapCost:'own',saveSkipCfg:'shop',addcrit:'rcrit',delcrit:'rcrit',tcadd:'rcrit',tcdel:'rcrit',tq:'tedit',exp:'own',shadd:'shop',shsave:'shop',shvis:'shop',shdel:'shop',ook:'orders',ono:'orders',ratedel:'own',dfadd:'rcrit',dfdel:'rcrit',tcdef:'rcrit',bgadd:'own',bocreate:'once',bgset:'own',bgoff:'own',turg:'tedit',trev:'tedit',season:'own',promote:'own',demote:'own',pded:'pts',pausetask:'pause',cyc:'reset',lpsave:'tedit',lpoff:'tedit',shimgdel:'shop',rvok:'review',rvback:'review',apok:'own',apno:'own',shclr:'shop',audclear:'own'}[a];
   if(need&&!can(need))return toast('ليست لديك صلاحية لهذا الإجراء');
   const mn={propose:'propose',swreq:'swap',early:'early',awayreq:'away',prate:'prate',chpw:'chpw',reqNameChange:'chname',saveMyNick:'chnick',apsend:'appeal',apsendpen:'appeal'}[a];
   if(mn&&!mcan(mn))return toast('هذه الميزة غير متاحة لك');
@@ -1585,11 +1604,11 @@ document.addEventListener('click',async e=>{
       const tn=Math.max(1,Math.round(+(fi('data-pt',d.id)||{}).value||1));
       const r=((fi('data-pr',d.id)||{}).value||'').trim().slice(0,300);
       if(!(ex>0)||r.length<2)return toast('اكتب مدة العقوبة وسببها');
-      const pen={extraMs:ex,left:tn,taskId,taskTitle,reason:r,at:Date.now(),by:me.id};
+      const pen={extraMs:ex,left:tn,taskId,taskTitle,reason:r,at:Date.now(),by:me.id,img:pImg[d.id]||''};
       const ht=tasks.find(x=>x.status==='active'&&x.chain[x.idx]===u.id&&(taskId==='ANY'||x.id===taskId));
       if(ht){
         const baseTime=Math.max(Date.now(), ht.penUntil||0);
-        await db.doc('tasks/'+ht.id).update({penUntil:baseTime+ex,penTargetTaskId:taskId});
+        await db.doc('tasks/'+ht.id).update({penUntil:baseTime+ex,penTargetTaskId:taskId,penReason:r,penImg:pImg[d.id]||''});
         pen.left=tn-1;
       }
       if(taskId!=='ANY'){
@@ -1599,6 +1618,7 @@ document.addEventListener('click',async e=>{
       }else{
         await db.doc('users/'+u.id).update({pen:pen.left>0?pen:null});
       }
+      delete pImg[d.id];
       audit('pen','فرض عقوبة على '+rnm(u.id)+': +'+dur(ex)+' × '+tn+' ('+taskTitle+') — '+r);
       toast('تم فرض العقوبة — لن يتمكن العضو من تسليم المهمة حتى ينتهي وقت العقوبة');
     }
@@ -1623,6 +1643,17 @@ document.addEventListener('click',async e=>{
       audit('pts',(sg>0?'أضاف ':'خصم ')+v+' نقطة '+(sg>0?'إلى ':'من ')+rnm(u.id)+' — '+r);
       const i1=fi('data-pa',d.id),i2=fi('data-pq',d.id);if(i1)i1.value='';if(i2)i2.value='';
       toast('تم تحديث النقاط');
+    }
+    else if(a==='pded'){
+      const u=U(d.id);if(!u)return;
+      const v=Math.round(+(fi('data-da',d.id)||{}).value||0),r=((fi('data-dq',d.id)||{}).value||'').trim().slice(0,200),mx=me.role==='sup'?((me.perms||{}).ptsMax||0):0;
+      if(!(v>0)||r.length<2)return toast('اكتب عدد النقاط وسبب الخصم');
+      if(mx>0&&v>mx)return toast('الحد الأقصى المسموح لك '+mx+' نقطة');
+      const o={uid:u.id,amt:-v,reason:r,kind:'manual',by:me.id,at:Date.now()};if(pImg[d.id])o.img=pImg[d.id];
+      await db.collection('pts').add(o);delete pImg[d.id];
+      audit('pts','خصم '+v+' نقطة من '+rnm(u.id)+' — '+r);
+      const i1=fi('data-da',d.id),i2=fi('data-dq',d.id);if(i1)i1.value='';if(i2)i2.value='';
+      toast('تم خصم النقاط');
     }
     else if(a==='shadd'){
       const name=$('#shn').value.trim(),desc=$('#shd').value.trim().slice(0,500),price=Math.round(+$('#shp').value);
@@ -2069,7 +2100,7 @@ document.addEventListener('change',async e=>{
 document.addEventListener('change',async e=>{
   const t=e.target,ds=t.dataset||{};
   try{
-    if(t.files&&t.files[0]&&(t.id==='shimgf'||ds.shimg!==undefined)){readImg(t.files[0]).then(u=>{if(t.id==='shimgf'){shImg=u;toast('تم اختيار الصورة')}else{db.doc('shop/'+ds.shimg).update({img:u});toast('تم حفظ الصورة')}});return}
+    if(t.files&&t.files[0]&&(t.id==='shimgf'||ds.shimg!==undefined||ds.pimg!==undefined)){readImg(t.files[0]).then(u=>{if(ds.pimg!==undefined){pImg[ds.pimg]=u;toast('تم اختيار الصورة ✓')}else if(t.id==='shimgf'){shImg=u;toast('تم اختيار الصورة')}else{db.doc('shop/'+ds.shimg).update({img:u});toast('تم حفظ الصورة')}});return}
     if(ds.audsup!==undefined){audSup=t.value;audMax=60;view='';render();return}
     if((ds.tcn!==undefined||ds.tcs!==undefined||ds.tcu!==undefined||ds.dfn!==undefined||ds.dfs!==undefined||ds.dfu!==undefined)&&!can('rcrit'))return toast('ليست لديك صلاحية');
     if(ds.dcn!==undefined||ds.dcs!==undefined||ds.dcu!==undefined)draftDirty=true;
