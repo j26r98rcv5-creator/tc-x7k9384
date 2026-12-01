@@ -1201,6 +1201,8 @@ function critEditorHTML(t){
         `</div>`;
 }
 
+const tv=ms=>{ms=ms||0;const u=ms>0&&ms%864e5===0?864e5:ms>0&&ms%36e5===0?36e5:ms>0?6e4:36e5;return [Math.round(ms/u*100)/100,u]};
+const unitOpts=u=>[[6e4,'دقيقة'],[36e5,'ساعة'],[864e5,'يوم']].map(([v,l])=>`<option value="${v}"${v===u?' selected':''}>${l}</option>`).join('');
 function taskCard(t){
   const h=t.history||[],act=t.status==='active',sch=t.status==='scheduled',nx=nextOf(t),p=t.pending,sw=t.swap,er=t.early,id=esc(t.id);
   const wait=act&&t.minMs&&Date.now()<t.startedAt+t.minMs;
@@ -1209,6 +1211,7 @@ function taskCard(t){
   const cand=users.filter(u=>u.role==='member'&&isAct(u)&&!t.chain.includes(u.id));
   const crits=getTaskCriteria(t);
   const allPeople=users.filter(u=>isAct(u));
+  const open=!!ed['x'+t.id],canEd=can('tedit')||can('tmeta');
   let edit='';
   if(act&&can('tedit')){
     edit=`<div class="row" style="margin-top:6px">` +
@@ -1242,7 +1245,7 @@ function taskCard(t){
       : '';
     return `<div class="st"><b>${esc(nm(e.uid))}</b><span class="mu">${dur(e.end-e.start)}${e.late?' (تأخر)':''}</span><div style="width:100%">${critHtml||'<span class="mu">لا توجد بنود متاحة لصلاحيتك</span>'}</div>${can('rate')?`<input data-n="${id}" data-i="${i}" value="${esc(e.note||'')}" placeholder="ملاحظة" style="flex:1;min-width:120px">`:`<span class="mu">${esc(e.note||'')}</span>`}${peerSummary}</div>`;
   }).join('');
-  return `<div class="card${t.urgent&&t.status!=='done'?' urg':''}"><div class="top"><b>${t.urgent&&t.status!=='done'?'🔥 ':''}${esc(t.title)}${t.loop?' 🔁':''}</b><span>${act?'<span class="wr">قيد التنفيذ</span>':sch?'<span class="wr">مجدولة</span>':'<span class="ok">مكتملة</span>'} ${can('tdelete')?`<button class="d" data-a="deltask" data-id="${id}">حذف</button>`:''}</span></div>${t.desc?`<div class="mu">${esc(t.desc)}</div>`:''}<div class="mu">مدة كل شخص: ${dur(t.durMs)}${t.minMs?' · أقل مدة قبل التسليم: '+dur(t.minMs):''}${t.loop?' · تتكرر بلا نهاية':''}${t.review?' · تحتاج مراجعة المشرف':''}</div>${can('tmeta')?`<div class="row" style="margin-top:6px"><input data-ttitle="${id}" value="${esc(t.title)}" placeholder="اسم المهمة" style="flex:1;min-width:130px"><input data-tdesc="${id}" value="${esc(t.desc||'')}" placeholder="وصف المهمة" style="flex:1;min-width:150px"><button class="p" data-a="tmetasave" data-id="${id}">حفظ الاسم والوصف</button></div>`:''}<div>${t.chain.map((c,i)=>`<span class="chip${act&&i===t.idx?' cur':''}">${esc(nm(c))}</span>`).join('')}</div>${(t.nsw||[]).map(w=>`<span class="mu"> 🔁 ${w.cover?'الدورة القادمة: '+esc(nm(w.hold))+' يأخذ دوره ودور '+esc(nm(w.take)):'تبديل مجدول للدورة القادمة: '+esc(nm(w.a))+' ⇄ '+esc(nm(w.b))+(w.perm?' (دائم)':'')}</span>`).join('')}${Object.keys(t.cycleSkip||{}).filter(k=>t.cycleSkip[k]).map(k=>`<span class="mu"> 🎟️ محذوف من الدورة الحالية: ${esc(nm(k))}</span>`).join('')}${Object.entries(t.skip||{}).filter(([k,v])=>v>0).map(([k,v])=>`<span class="mu"> ⏸ ${esc(nm(k))} (${v})</span>`).join('')}${can('tedit')?`<div class="row" style="margin-top:6px"><button data-a="tq" data-id="${id}">${t.noQ?'إظهار ترتيب الانتظار للأعضاء':'إيقاف ترتيب الانتظار للأعضاء'}</button><button data-a="turg" data-id="${id}">${t.urgent?'إلغاء العاجلة':'🔥 تمييزها كعاجلة'}</button><button data-a="trev" data-id="${id}">${t.review?'إلغاء المراجعة':'✅ تفعيل المراجعة والاعتماد'}</button></div><div class="row"><span class="mu">خصم التأخير (نقاط ثابتة):</span><input type="number" min="0" data-lp="${id}" value="${t.latePts??''}" placeholder="الافتراضي" style="width:85px"><button data-a="lpsave" data-id="${id}">حفظ</button><button data-a="lpoff" data-id="${id}">${t.lateOff?'تشغيل الخصم':'إيقاف الخصم'}</button></div><div class="row"><span class="mu">أو كل مدة:</span><input type="number" min="0" data-lpp="${id}" value="${t.latePerPts??''}" placeholder="نقاط" style="width:70px"><span class="mu">كل</span><input type="number" min="0" data-lpd="${id}" value="${t.latePerVal??''}" placeholder="مدة" style="width:70px"><select data-lpu="${id}"><option value="60000"${(t.latePerUnit||3600000)==60000?' selected':''}>د</option><option value="3600000"${(t.latePerUnit||3600000)==3600000?' selected':''}>س</option><option value="86400000"${(t.latePerUnit||3600000)==86400000?' selected':''}>ي</option></select><button data-a="lppsave" data-id="${id}">حفظ المدة</button></div>`:''}${cur}${ctl(t)}${edit}${lg2?'<div class="mu" style="margin-top:8px"><b>سجل الأحداث</b></div>'+lg2:''}${hs?'<div class="mu" style="margin-top:8px"><b>التقييم</b></div>'+hs:''}</div>`;
+  return `<div class="card${t.urgent&&t.status!=='done'?' urg':''}"><div class="top"><b>${t.urgent&&t.status!=='done'?'🔥 ':''}${esc(t.title)}${t.loop?' 🔁':''}</b><span>${act?'<span class="wr">قيد التنفيذ</span>':sch?'<span class="wr">مجدولة</span>':'<span class="ok">مكتملة</span>'} ${canEd?`<button data-a="tedpanel" data-id="${id}">${open?'✖ إغلاق التعديل':'✏️ تعديل'}</button>`:''} ${can('tdelete')?`<button class="d" data-a="deltask" data-id="${id}">حذف</button>`:''}</span></div>${t.desc?`<div class="mu">${esc(t.desc)}</div>`:''}<div class="mu">مدة كل شخص: ${dur(t.durMs)}${t.minMs?' · أقل مدة قبل التسليم: '+dur(t.minMs):''}${t.loop?' · تتكرر بلا نهاية':''}${t.review?' · تحتاج مراجعة المشرف':''}</div><div>${t.chain.map((c,i)=>`<span class="chip${act&&i===t.idx?' cur':''}">${esc(nm(c))}</span>`).join('')}</div>${(t.nsw||[]).map(w=>`<span class="mu"> 🔁 ${w.cover?'الدورة القادمة: '+esc(nm(w.hold))+' يأخذ دوره ودور '+esc(nm(w.take)):'تبديل مجدول للدورة القادمة: '+esc(nm(w.a))+' ⇄ '+esc(nm(w.b))+(w.perm?' (دائم)':'')}</span>`).join('')}${Object.keys(t.cycleSkip||{}).filter(k=>t.cycleSkip[k]).map(k=>`<span class="mu"> 🎟️ محذوف من الدورة الحالية: ${esc(nm(k))}</span>`).join('')}${Object.entries(t.skip||{}).filter(([k,v])=>v>0).map(([k,v])=>`<span class="mu"> ⏸ ${esc(nm(k))} (${v})</span>`).join('')}${open&&canEd?`<div class="card" style="margin:8px 0"><div class="mu"><b>✏️ تعديل المهمة</b></div>${can('tmeta')?`<div class="row" style="margin-top:6px"><input data-ttitle="${id}" value="${esc(t.title)}" placeholder="اسم المهمة" style="flex:1;min-width:130px"><input data-tdesc="${id}" value="${esc(t.desc||'')}" placeholder="وصف المهمة" style="flex:1;min-width:150px"><button class="p" data-a="tmetasave" data-id="${id}">حفظ الاسم والوصف</button></div>`:''}${(act||sch)&&can('tedit')?`<div class="mu" style="margin-top:6px"><b>⏱ الأوقات</b></div><div class="row"><span class="mu">أقل مدة قبل التسليم (قبلها لا يقدر يسلّم):</span><input type="number" min="0" step="any" data-tmv="${id}" value="${tv(t.minMs)[0]}" style="width:70px"><select data-tmu="${id}">${unitOpts(tv(t.minMs)[1])}</select></div><div class="row"><span class="mu">مدة كل شخص (بعدها يُعتبر متأخر):</span><input type="number" min="0" step="any" data-tdv="${id}" value="${tv(t.durMs)[0]}" style="width:70px"><select data-tdu="${id}">${unitOpts(tv(t.durMs)[1])}</select></div><div class="row"><button class="p" data-a="ttimes" data-id="${id}">حفظ الأوقات</button></div><div class="mu">يسري التعديل فورًا على الشخص الحالي وعلى الأدوار القادمة.</div>`:''}${can('tedit')?`<div class="row" style="margin-top:6px"><button data-a="tq" data-id="${id}">${t.noQ?'إظهار ترتيب الانتظار للأعضاء':'إيقاف ترتيب الانتظار للأعضاء'}</button><button data-a="turg" data-id="${id}">${t.urgent?'إلغاء العاجلة':'🔥 تمييزها كعاجلة'}</button><button data-a="trev" data-id="${id}">${t.review?'إلغاء المراجعة':'✅ تفعيل المراجعة والاعتماد'}</button></div><div class="row"><span class="mu">خصم التأخير (نقاط ثابتة):</span><input type="number" min="0" data-lp="${id}" value="${t.latePts??''}" placeholder="الافتراضي" style="width:85px"><button data-a="lpsave" data-id="${id}">حفظ</button><button data-a="lpoff" data-id="${id}">${t.lateOff?'تشغيل الخصم':'إيقاف الخصم'}</button></div><div class="row"><span class="mu">أو كل مدة:</span><input type="number" min="0" data-lpp="${id}" value="${t.latePerPts??''}" placeholder="نقاط" style="width:70px"><span class="mu">كل</span><input type="number" min="0" data-lpd="${id}" value="${t.latePerVal??''}" placeholder="مدة" style="width:70px"><select data-lpu="${id}"><option value="60000"${(t.latePerUnit||3600000)==60000?' selected':''}>د</option><option value="3600000"${(t.latePerUnit||3600000)==3600000?' selected':''}>س</option><option value="86400000"${(t.latePerUnit||3600000)==86400000?' selected':''}>ي</option></select><button data-a="lppsave" data-id="${id}">حفظ المدة</button></div>`:''}${edit}</div>`:''}${cur}${ctl(t)}${lg2?'<div class="mu" style="margin-top:8px"><b>سجل الأحداث</b></div>'+lg2:''}${hs?'<div class="mu" style="margin-top:8px"><b>التقييم</b></div>'+hs:''}</div>`;
 }
 
 function pointsPanelHTML(){
@@ -1437,6 +1440,14 @@ const W=n=>'<span class="who">'+esc(n)+'</span>';
 const tile=(n,l,go,bad)=>`<button class="tl${bad?' bad':''}" data-go="${go}"><b>${n}</b><span>${l}</span></button>`;
 const srow=(ic,txt,go)=>`<button class="sr" data-go="${go}"><span>${ic}</span><span style="flex:1">${txt}</span><span class="mu">‹</span></button>`;
 
+const handSt=t=>{
+  if(t.pausedAt)return '';
+  const n=Date.now(),w=t.startedAt+(t.minMs||0)-n,early=!!(t.early&&t.early.status==='ok');
+  if(isPenActiveOnTask(t,t.chain[t.idx]))return '<span class="rd">⛔ عقوبة — ما يقدر يسلّم'+(t.penUntil>n?' ('+dur(t.penUntil-n)+')':'')+'</span>';
+  if(w>0&&!early)return '<span class="wr">🔒 ما يقدر يسلّم قبل '+dur(w)+'</span>';
+  return '<span class="ok">✅ يقدر يسلّم الآن'+(w>0&&early?' (بموافقة التسليم المبكر)':'')+'</span>';
+};
+const handIdle=t=>t.pausedAt||t.pending||(t.rev&&t.rev.status==='pending');
 function pendingList(){
   const act=tasks.filter(t=>t.status==='active'),tl=t=>'«'+esc(t.title)+'»',P=[];
   if(can('review'))act.filter(t=>t.rev&&t.rev.status==='pending').forEach(t=>P.push(['🔎','مراجعة '+tl(t)+' — '+W(nm(t.chain[t.idx])),'tasks#appr']));
@@ -1456,6 +1467,7 @@ function staffHomeHTML(){
   const act=tasks.filter(t=>t.status==='active'),sch=tasks.filter(t=>t.status==='scheduled'),P=pendingList();
   const late=act.filter(t=>!t.pausedAt&&left(t)<0),mem=users.filter(u=>u.role==='member'&&isAct(u));
   const openOnce=bounties.filter(b=>b.status==='open');
+  const rdy=act.filter(t=>!handIdle(t)&&canHand(t)).length,lck=act.filter(t=>!handIdle(t)&&!canHand(t)).length;
   let h=`<div class="sg">${tile(P.length,'طلبات معلّقة','#sumPend',P.length)}${tile(act.length,'مهام شغّالة','#sumAct')}${tile(late.length,'متأخرة','#sumAct',late.length)}${tile(mem.length,'أعضاء','people')}${tile(openOnce.length,'مهام عامة','once')}</div>`;
 
   const qa=[can('tcreate')?['➕ مهمة جديدة','tasks']:null,can('once')?['🎯 مهمة عامة','once']:null,['⭐ التقييمات','ratings'],['📊 الإحصائيات','stats'],['💰 الأرصدة','points']].filter(Boolean);
@@ -1467,7 +1479,7 @@ function staffHomeHTML(){
     if(t.rev&&t.rev.status==='pending')s='<span class="wr">🔎 بانتظار المراجعة</span>';
     else if(t.pending)s='<span class="wr">⏳ تسليم لـ '+esc(nm(t.pending.to))+'</span>';
     if((t.penUntil||0)>Date.now())s+=' <span class="rd">⛔ عقوبة</span>';
-    return `<button class="sr${t.urgent?' urg':''}" data-go="tasks"><b>${t.urgent?'🔥 ':''}${esc(t.title)}</b><span>عند ${W(nm(t.chain[t.idx]))}</span>${timer(t)}${s}</button>`;
+    return `<button class="sr${t.urgent?' urg':''}" data-go="tasks"><b>${t.urgent?'🔥 ':''}${esc(t.title)}</b><span>عند ${W(nm(t.chain[t.idx]))}</span>${timer(t)}${s}${handIdle(t)?'':handSt(t)}</button>`;
   }).join('')||'<div class="ok0 mu">لا توجد مهام شغّالة الآن</div>';
   const schRows=sch.map(t=>`<div class="sr"><b>⏰ ${esc(t.title)}</b><span class="mu">تبدأ ${when(t.startAt)} · أول شخص: ${esc(nm(t.chain[0]))}</span></div>`).join('');
   const once=[];
@@ -1476,7 +1488,7 @@ function staffHomeHTML(){
     once.push(`<div class="sr"><b>🎯 ${esc(b.title)}</b><span>عند ${W(nm(x.uid))}</span>${l!==null?`<span class="${l<0?'rd':'wr'}">${l<0?'متأخر '+dur(l):'متبقي '+dur(l)}</span>`:''}</div>`);
   }));
   h+=`<div class="card sum"><div class="sec" id="sumPend">طلبات تنتظر موافقتك <span class="cnt${P.length?'':' z'}">${P.length}</span></div>${pend}</div>`;
-  h+=`<div class="card sum"><div class="sec" id="sumAct">مهام شغّالة الآن <span class="cnt z">${act.length}</span></div>${rows}`+
+  h+=`<div class="card sum"><div class="sec" id="sumAct">مهام شغّالة الآن <span class="cnt z">${act.length}</span> <span class="mu" style="font-weight:400">✅ ${rdy} جاهزة للتسليم · 🔒 ${lck} مقفلة</span></div>${rows}`+
      (sch.length?`<div class="sec">مجدولة <span class="cnt z">${sch.length}</span></div>${schRows}`:'')+
      (once.length?`<div class="sec">مهام عامة قيد التنفيذ <span class="cnt z">${once.length}</span></div>${once.join('')}`:'')+`</div>`;
 
@@ -1695,7 +1707,7 @@ function lists(){
 
 document.addEventListener('click',async e=>{
   const b=e.target.closest('[data-a]');if(!b||!db)return;const a=b.dataset.a,d=b.dataset;
-  const need={addu:'madd',delu:'mdel',mk:'tcreate',tstart:'tcreate',tmetasave:'tmeta',deltask:'tdelete',rate:'rate',force:'force',addsup:'own',delsup:'own',perm:'own',eok:'approve',eno:'approve',mv:'tedit',rmc:'tedit',addc:'tedit',swsup:'swap',swno:'swap',cfg:'own',saveLatePerCfg:'own',papp:'tprop',pno:'tprop',jok:'mapprove',jno:'mapprove',nrok:'nrname',nrno:'nrname',savenick:'nick',savetag:'nick',savesup:'own',copylink:'own',mpg:'mperm',mpu:'mperm',mpr:'mperm',aok:'away',ano:'away',pen:'punish',pencl:'punish',padj:'pts',saveSwapCost:'own',saveSkipCfg:'shop',addcrit:'rcrit',delcrit:'rcrit',tcadd:'rcrit',tcdel:'rcrit',tq:'tedit',exp:'own',shadd:'shop',shsave:'shop',shvis:'shop',shdel:'shop',ook:'orders',ono:'orders',ratedel:d.p==='1'?null:'rate',dfadd:'rcrit',dfdel:'rcrit',tcdef:'rcrit',bgadd:'own',bocreate:'once',bgset:'own',bgoff:'own',bgauto:'own',bgautooff:'own',turg:'tedit',trev:'tedit',season:'own',promote:'own',demote:'own',pded:'pts',pausetask:'pause',cyc:'reset',lpsave:'tedit',lppsave:'tedit',lpoff:'tedit',shimgdel:'shop',rvok:'review',rvback:'review',apok:'own',apno:'own',shclr:'shop',audclear:'own'}[a];
+  const need={addu:'madd',delu:'mdel',mk:'tcreate',tstart:'tcreate',tmetasave:'tmeta',deltask:'tdelete',rate:'rate',force:'force',addsup:'own',delsup:'own',perm:'own',eok:'approve',eno:'approve',mv:'tedit',rmc:'tedit',addc:'tedit',swsup:'swap',swno:'swap',cfg:'own',saveLatePerCfg:'own',papp:'tprop',pno:'tprop',jok:'mapprove',jno:'mapprove',nrok:'nrname',nrno:'nrname',savenick:'nick',savetag:'nick',savesup:'own',copylink:'own',mpg:'mperm',mpu:'mperm',mpr:'mperm',aok:'away',ano:'away',pen:'punish',pencl:'punish',padj:'pts',saveSwapCost:'own',saveSkipCfg:'shop',addcrit:'rcrit',delcrit:'rcrit',tcadd:'rcrit',tcdel:'rcrit',tq:'tedit',ttimes:'tedit',exp:'own',shadd:'shop',shsave:'shop',shvis:'shop',shdel:'shop',ook:'orders',ono:'orders',ratedel:d.p==='1'?null:'rate',dfadd:'rcrit',dfdel:'rcrit',tcdef:'rcrit',bgadd:'own',bocreate:'once',bgset:'own',bgoff:'own',bgauto:'own',bgautooff:'own',turg:'tedit',trev:'tedit',season:'own',promote:'own',demote:'own',pded:'pts',pausetask:'pause',cyc:'reset',lpsave:'tedit',lppsave:'tedit',lpoff:'tedit',shimgdel:'shop',rvok:'review',rvback:'review',apok:'own',apno:'own',shclr:'shop',audclear:'own'}[a];
   if(need&&!can(need))return toast('ليست لديك صلاحية لهذا الإجراء');
   const mn={propose:'propose',swreq:'swap',early:'early',awayreq:'away',prate:'prate',chpw:'chpw',reqNameChange:'chname',saveMyNick:'chnick',apsend:'appeal',apsendpen:'appeal'}[a];
   if(mn&&!mcan(mn))return toast('هذه الميزة غير متاحة لك');
@@ -2141,6 +2153,17 @@ document.addEventListener('click',async e=>{
       toast('تم حذف التقييم');
     }
     else if(a==='ted'){ed[d.id]=!ed[d.id]}
+    else if(a==='tedpanel'){ed['x'+d.id]=!ed['x'+d.id]}
+    else if(a==='ttimes'){
+      const t=tasks.find(x=>x.id===d.id);if(!t)return;
+      const g=k=>fi(k,d.id)||{value:''};
+      const mn=Math.round((+g('data-tmv').value||0)*+g('data-tmu').value),du=Math.round((+g('data-tdv').value||0)*+g('data-tdu').value);
+      if(!(du>0))return toast('اكتب مدة كل شخص');
+      if(mn<0||mn>du)return toast('أقل مدة قبل التسليم لا تتجاوز مدة كل شخص');
+      await db.doc('tasks/'+t.id).update({minMs:mn,durMs:du});
+      audit('task','عدّل أوقات «'+t.title+'»: أقل مدة قبل التسليم '+dur(mn)+'، مدة كل شخص '+dur(du));
+      toast('تم حفظ الأوقات');
+    }
     else if(a==='mv'){const t=tasks.find(x=>x.id===d.id);if(!t)return;const i=+d.i,j=i+ +d.d;if(j<0||j>=t.chain.length)return;const nc=[...t.chain];[nc[i],nc[j]]=[nc[j],nc[i]];await setChain(t,nc,'تغيير الترتيب')}
     else if(a==='rmc'){const t=tasks.find(x=>x.id===d.id);if(!t)return;if(t.chain.length<2)return toast('لا يمكن إزالة آخر شخص');await setChain(t,t.chain.filter((_,k)=>k!==+d.i),'إزالة '+nm(t.chain[+d.i]))}
     else if(a==='addc'){const t=tasks.find(x=>x.id===d.id),s=[...document.querySelectorAll('[data-c]')].find(x=>x.dataset.c===d.id);if(!t||!s||!s.value||t.chain.includes(s.value))return;await setChain(t,[...t.chain,s.value],'إضافة '+nm(s.value))}
