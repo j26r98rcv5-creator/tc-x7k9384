@@ -1440,6 +1440,21 @@ const W=n=>'<span class="who">'+esc(n)+'</span>';
 const tile=(n,l,go,bad)=>`<button class="tl${bad?' bad':''}" data-go="${go}"><b>${n}</b><span>${l}</span></button>`;
 const srow=(ic,txt,go)=>`<button class="sr" data-go="${go}"><span>${ic}</span><span style="flex:1">${txt}</span><span class="mu">‹</span></button>`;
 
+function pendingRatings(){
+  const out=[],isAdm=me&&me.role==='admin',isSup=me&&me.role==='sup',isMem=me&&me.role==='member';
+  tasks.forEach(t=>{const crits=getTaskCriteria(t);(t.history||[]).forEach((e,i)=>{crits.forEach(c=>{
+    const cs=isAdm||(isSup&&canRateCrit(c,me,'staff')),cp=isAdm||(isMem&&e.to===me.id&&e.uid!==me.id&&canRateCrit(c,me,'peer'));
+    if(cs){const sv=(e.ratings&&e.ratings[c.id])||(c.id==='main'?(e.rating||0):0);if(!(sv>0))out.push({t,e,i,c,isPeer:false})}
+    if(cp&&!cs){const pv=(e.pratings&&e.pratings[c.id])||(c.id==='main'?(e.prate||0):0);if(!(pv>0))out.push({t,e,i,c,isPeer:true})}
+  })})});
+  return out.sort((a,b)=>(b.e.end||0)-(a.e.end||0));
+}
+function pendRateHTML(PR){
+  PR=PR||pendingRatings();
+  if(!PR.length)return '';
+  const rows=PR.slice(0,5).map(it=>`<div class="sr"><b>${esc(it.t.title)}</b><span>${W(nm(it.e.uid))}</span><span class="mu">${esc(it.c.name)}${it.isPeer?' (تقييم زميل)':''} · ${when(it.e.end)}${it.e.late?' <span class="rd">تأخر</span>':''}</span><span style="margin-inline-start:auto">${stars(0,esc(it.t.id),it.i,true,esc(it.c.id),it.isPeer?'prate':'rate')}</span></div>`).join('');
+  return `<div class="card sum"><div class="sec" id="sumRate">⭐ تقييمات باقية عليك <span class="cnt">${PR.length}</span></div>${rows}${PR.length>5?srow('⭐','عرض الكل ('+PR.length+')','ratings'):''}</div>`;
+}
 const handSt=t=>{
   if(t.pausedAt)return '';
   const n=Date.now(),w=t.startedAt+(t.minMs||0)-n,early=!!(t.early&&t.early.status==='ok');
@@ -1468,7 +1483,7 @@ function staffHomeHTML(){
   const late=act.filter(t=>!t.pausedAt&&left(t)<0),mem=users.filter(u=>u.role==='member'&&isAct(u));
   const openOnce=bounties.filter(b=>b.status==='open');
   const rdy=act.filter(t=>!handIdle(t)&&canHand(t)).length,lck=act.filter(t=>!handIdle(t)&&!canHand(t)).length;
-  let h=`<div class="sg">${tile(P.length,'طلبات معلّقة','#sumPend',P.length)}${tile(act.length,'مهام شغّالة','#sumAct')}${tile(late.length,'متأخرة','#sumAct',late.length)}${tile(mem.length,'أعضاء','people')}${tile(openOnce.length,'مهام عامة','once')}</div>`;
+  let h=`<div class="sg">${tile(P.length,'طلبات معلّقة','#sumPend',P.length)}${tile(act.length,'مهام شغّالة','#sumAct')}${tile(late.length,'متأخرة','#sumAct',late.length)}${tile(mem.length,'أعضاء','people')}${tile(openOnce.length,'مهام عامة','once')}${tile(pendingRatings().length,'تقييمات باقية','ratings')}</div>`;
 
   const qa=[can('tcreate')?['➕ مهمة جديدة','tasks']:null,can('once')?['🎯 مهمة عامة','once']:null,['⭐ التقييمات','ratings'],['📊 الإحصائيات','stats'],['💰 الأرصدة','points']].filter(Boolean);
   h+=`<div class="qa">${qa.map(q=>`<button data-go="${q[1]}">${q[0]}</button>`).join('')}</div>`;
@@ -1488,6 +1503,7 @@ function staffHomeHTML(){
     once.push(`<div class="sr"><b>🎯 ${esc(b.title)}</b><span>عند ${W(nm(x.uid))}</span>${l!==null?`<span class="${l<0?'rd':'wr'}">${l<0?'متأخر '+dur(l):'متبقي '+dur(l)}</span>`:''}</div>`);
   }));
   h+=`<div class="card sum"><div class="sec" id="sumPend">طلبات تنتظر موافقتك <span class="cnt${P.length?'':' z'}">${P.length}</span></div>${pend}</div>`;
+  const PR=pendingRatings();h+=pendRateHTML(PR);
   h+=`<div class="card sum"><div class="sec" id="sumAct">مهام شغّالة الآن <span class="cnt z">${act.length}</span> <span class="mu" style="font-weight:400">✅ ${rdy} جاهزة للتسليم · 🔒 ${lck} مقفلة</span></div>${rows}`+
      (sch.length?`<div class="sec">مجدولة <span class="cnt z">${sch.length}</span></div>${schRows}`:'')+
      (once.length?`<div class="sec">مهام عامة قيد التنفيذ <span class="cnt z">${once.length}</span></div>${once.join('')}`:'')+`</div>`;
@@ -1527,7 +1543,7 @@ function memberAlerts(){
   if(mcan('prate')){
     let n=0;
     tasks.forEach(t=>(t.history||[]).forEach(e=>{if(e.to===me.id&&e.uid!==me.id&&!entryPeerRating(e,t)&&getTaskCriteria(t).some(c=>canRateCrit(c,me,'peer')))n++}));
-    if(n)A.push(['⭐','لديك '+n+' تقييم لزملاء بانتظارك','tasks#peer']);
+    if(n)A.push(['⭐','لديك '+n+' تقييم لزملاء بانتظارك','ratings']);
   }
   return A;
 }
@@ -1539,6 +1555,7 @@ function memberHomeHTML(){
   if(mcan('stats')){const r=stats('w'),i=r.findIndex(x=>x.u.id===me.id);if(i>=0&&r[i].n>0)rk='#'+(i+1)}
   let h=`<div class="sg">${tile(bal(me.id),'رصيدي','points')}${tile(avg(me.id).split(' ')[0],'تقييمي','hist')}${tile((me.streak||{}).cur||0,'🔥 التزامي','tasks')}${mcan('stats')?tile(rk,'ترتيبي بالأسبوع','stats'):''}</div>`;
   h+=`<div class="card sum"><div class="sec">تحتاج انتباهك <span class="cnt${A.length?'':' z'}">${A.length}</span></div>${A.length?A.map(a=>srow(a[0],a[1],a[2])).join(''):'<div class="ok0 ok">✅ ما عليك شي الحين</div>'}</div>`;
+  h+=pendRateHTML();
   const rows=mine.sort((a,b)=>(!!b.urgent)-(!!a.urgent)).map(t=>`<button class="sr${t.urgent?' urg':''}" data-go="tasks#mine"><b>${t.urgent?'🔥 ':''}${esc(t.title)}</b>${timer(t)}${t.pending?'<span class="wr">⏳ بانتظار قبول '+esc(nm(t.pending.to))+'</span>':''}${t.rev&&t.rev.status==='pending'?'<span class="wr">🔎 بانتظار المراجعة</span>':''}</button>`).join('')||'<div class="ok0 mu">لا توجد مهمة عندك الآن</div>';
   h+=`<div class="card sum"><div class="sec">مهامي الآن <span class="cnt z">${mine.length}</span></div>${rows}</div>`;
   const nx=[];
