@@ -297,7 +297,7 @@ const SCOPE_LABELS={
   admin:'أنا فقط (المالك)',
   sup_only:'المشرفون فقط',
   members:'الأعضاء فقط',
-  custom:'بعضهم (تحديد أشخاص)'
+  custom:'بعضهم (تحديد أعضاء)'
 };
 
 const getTaskCriteria=t=>{
@@ -513,7 +513,7 @@ const linkOf=()=>{const c=getCfg();return location.href.split('#')[0].split('?')
 let pwOpen=false,pts=[],ptsReady=0,shop=[],orders=[];
 const hq=()=>{return storeGet('hq')==='1'};
 const fi=(a,id)=>[...document.querySelectorAll('['+a+']')].find(x=>x.getAttribute(a)===id);
-const MP={propose:'اقتراح مهام',swap:'طلب تبديل الدور',early:'طلب تسليم مبكر',away:'طلب انسحاب مؤقت',prate:'تقييم من سلّمه المهمة',chpw:'تغيير كلمة السر',stats:'رؤية الترتيب والإحصائيات',chnick:'تعديل اللقب الشخصي',chname:'طلب تغيير الاسم الحقيقي',appeal:'تقديم اعتراض على تقييم أو عقوبة'};
+const MP={propose:'اقتراح مهام',swap:'طلب تبديل الدور',early:'طلب تسليم مبكر',away:'طلب انسحاب مؤقت',prate:'تقييم من سلّمه المهمة',chpw:'تغيير كلمة السر',stats:'رؤية الترتيب والإحصائيات',chnick:'تعديل اللقب الشخصي',chname:'طلب تغيير اسم المستخدم',appeal:'تقديم اعتراض على تقييم أو عقوبة'};
 const mcan=k=>{if(!me||me.role!=='member')return true;const o=me.mp&&me.mp[k];if(typeof o==='boolean')return o;return(cfg.mp||{})[k]!==false};
 const bal=u=>pts.filter(p=>p.uid===u).reduce((a,p)=>a+(+p.amt||0),0);
 
@@ -776,7 +776,7 @@ function layApply(arr,saved,kf){
   return arr.map((x,i)=>[x,i]).sort((a,b)=>pos(kf(a[0]))-pos(kf(b[0]))||a[1]-b[1]).map(x=>x[0]);
 }
 function layNavBase(){const st=staff();return (st
-    ? [['home','🏠','الرئيسية'],['tasks','📋','المهام'],['ratings','⭐','التقييمات'],['once','🎯','لمرة واحدة'],['past','🗂️','الماضية'],can('rcrit')?['rating','⚙️','بنود التقييم']:null,['people','👥','الأشخاص'],['points','💰','الأرصدة'],['punish','⚖️','العقوبات'],['shop','🛒','المتجر'],['stats','📊','الإحصائيات'],(me.role==='admin'||can('mperm'))?['settings','🔧','الإعدادات']:null,me.role==='admin'?['audit','🧾','سجل الإدارة']:null]
+    ? [['home','🏠','الرئيسية'],['tasks','📋','المهام'],['ratings','⭐','التقييمات'],['once','🎯','لمرة واحدة'],['past','🗂️','الماضية'],can('rcrit')?['rating','⚙️','بنود التقييم']:null,['people','👥','الأعضاء'],['points','💰','الأرصدة'],['punish','⚖️','العقوبات'],['shop','🛒','المتجر'],['stats','📊','الإحصائيات'],(me.role==='admin'||can('mperm'))?['settings','🔧','الإعدادات']:null,me.role==='admin'?['audit','🧾','سجل الإدارة']:null]
     : [['home','🏠','الرئيسية'],['tasks','📋','مهامي'],['ratings','⭐','التقييمات'],['once','🎯','لمرة واحدة'],mcan('propose')?['prop','➕','اقتراح']:null,['points','💰','رصيدي'],['punish','⚖️','عقوباتي'],['shop','🛒','المتجر'],mcan('stats')?['stats','📊','الترتيب']:null,['hist','📜','سجلي'],['me','👤','حسابي']]).filter(Boolean)}
 function layNavItems(){return layApply(layNavBase(),layGet().nav,x=>x[0])}
 function buildNav(){return `<nav class="bnav">${layNavItems().map(([k,ic,l])=>`<button class="${tab===k?'on':''}" data-a="tab" data-k="${k}"><i>${ic}</i>${l}${k==='home'?'<span class="nb" id="hb"></span>':''}</button>`).join('')}</nav>`}
@@ -860,24 +860,24 @@ function shell(v){
   const newTask=`<h2>مهمة جديدة</h2><div class="card">
    <div class="row"><input id="tt" placeholder="عنوان المهمة" style="flex:1"></div>
    <div class="row"><input id="tdesc" placeholder="وصف المهمة (اختياري)" style="flex:1"></div>
-   <div class="row"><span>مدة كل شخص:</span><input id="td" type="number" min="1" value="1" style="width:80px"><select id="tu"><option value="60000">دقيقة</option><option value="3600000" selected>ساعة</option><option value="86400000">يوم</option></select></div>
+   <div class="row"><span>مدة كل عضو:</span><input id="td" type="number" min="1" value="1" style="width:80px"><select id="tu"><option value="60000">دقيقة</option><option value="3600000" selected>ساعة</option><option value="86400000">يوم</option></select></div>
    <div class="row"><span>أقل مدة قبل التسليم:</span><input id="tm" type="number" min="0" value="0" style="width:80px"><select id="tmu"><option value="60000">دقيقة</option><option value="3600000" selected>ساعة</option><option value="86400000">يوم</option></select><span class="mu">(0 = بدون)</span></div>
    <div class="row"><span>وقت بدء المهمة:</span><input type="datetime-local" id="tsa"><span class="mu">(اتركه فارغًا للبدء الآن)</span></div>
    <div class="row"><span>التسليم التلقائي إذا لم يقبل التالي:</span><select id="tahMode"><option value="def" selected>حسب الإعداد الافتراضي</option><option value="off">معطّل لهذه المهمة</option><option value="custom">مدة مخصصة</option></select><input type="number" min="1" step="any" id="tahV" value="1" style="width:75px"><select id="tahU"><option value="60000">دقيقة</option><option value="3600000" selected>ساعة</option><option value="86400000">يوم</option></select></div>
-   <label class="row"><input type="checkbox" id="tl"> تكرار السلسلة بلا نهاية (بعد آخر شخص تعود إلى الأول)</label>
+   <label class="row"><input type="checkbox" id="tl"> تكرار السلسلة بلا نهاية (بعد آخر عضو تعود إلى الأول)</label>
    <label class="row"><input type="checkbox" id="turg"> 🔥 مهمة عاجلة (تظهر بلون أحمر وتتقدم في القائمة)</label>
    <label class="row"><input type="checkbox" id="trev"> ✅ تحتاج مراجعة واعتماد المشرف قبل انتقالها للتالي</label>
-   <div class="mu">اضغط على الأشخاص بالترتيب لبناء السلسلة:</div><div id="pick"></div>
+   <div class="mu">اضغط على الأعضاء بالترتيب لبناء السلسلة:</div><div id="pick"></div>
    <div class="mu">السلسلة (اضغط للإزالة):</div><div id="chain"></div>
    <hr style="border:0;border-top:1px dashed var(--bd);margin:10px 0">
    <div class="mu"><b>بنود تقييم هذه المهمة ومن يملكها:</b></div>
    <div id="draftCritsBox"></div>
    <div class="row" style="margin-top:8px"><button class="p" data-a="mk">إنشاء المهمة</button></div></div>`;
 
-  const addP=`<div class="card"><h3>إضافة شخص</h3><div class="row"><input id="un" placeholder="الاسم الحقيقي"><input id="unick" placeholder="اللقب الظاهر (اختياري)"><input id="up" type="text" placeholder="كلمة السر"><button class="p" data-a="addu">إضافة</button></div></div>`;
+  const addP=`<div class="card"><h3>إضافة عضو</h3><div class="row"><input id="un" placeholder="اسم المستخدم"><input id="unick" placeholder="اللقب الظاهر (اختياري)"><input id="up" type="text" placeholder="كلمة السر"><button class="p" data-a="addu">إضافة</button></div></div>`;
   const addS=`<div class="card"><div class="row"><input id="sn" placeholder="الاسم"><input id="sp" type="text" placeholder="كلمة السر"></div><div class="mu">الصلاحيات:</div>${Object.keys(PERMS).map(k=>`<label class="row"><input type="checkbox" data-pk="${k}"${['pw','mperm','punish','pts','shop','orders','nick','tdelete','mdel','rcrit','pause','reset'].includes(k)?'':' checked'}> ${PERMS[k]}</label>`).join('')}<button class="p" data-a="addsup">إضافة المشرف</button></div>`;
   const propForm=`<h2>اقتراح مهمة</h2><div class="card"><div class="row"><input id="qt" placeholder="عنوان المهمة" style="flex:1"></div>
-   <div class="row"><input id="qdesc" placeholder="وصف المهمة (اختياري)" style="flex:1"></div><div class="row"><span>مدة كل شخص:</span><input id="qd" type="number" min="1" value="1" style="width:80px"><select id="qu"><option value="60000">دقيقة</option><option value="3600000" selected>ساعة</option><option value="86400000">يوم</option></select></div><div class="mu">اختر الأعضاء الذين تريدهم معك بالترتيب (أنت الأول تلقائيًا):</div><div id="pick"></div><div class="mu">الأعضاء المختارون (اضغط للإزالة):</div><div id="chain"></div><div class="row" style="margin-top:8px"><button class="p" data-a="propose">إرسال الاقتراح</button></div></div><h2>اقتراحاتي</h2><div id="myprops"></div>`;
+   <div class="row"><input id="qdesc" placeholder="وصف المهمة (اختياري)" style="flex:1"></div><div class="row"><span>مدة كل عضو:</span><input id="qd" type="number" min="1" value="1" style="width:80px"><select id="qu"><option value="60000">دقيقة</option><option value="3600000" selected>ساعة</option><option value="86400000">يوم</option></select></div><div class="mu">اختر الأعضاء الذين تريدهم معك بالترتيب (أنت الأول تلقائيًا):</div><div id="pick"></div><div class="mu">الأعضاء المختارون (اضغط للإزالة):</div><div id="chain"></div><div class="row" style="margin-top:8px"><button class="p" data-a="propose">إرسال الاقتراح</button></div></div><h2>اقتراحاتي</h2><div id="myprops"></div>`;
   const bkCard=`<div class="card"><div class="row"><button data-a="exp">تصدير البيانات (ملف احتياطي)</button></div><div class="mu">استيراد نسخة احتياطية (يستبدل البيانات المتطابقة):</div><input type="file" id="impf" accept=".json,application/json"><details style="margin-top:10px"><summary class="mu" style="cursor:pointer">قواعد Firestore المقترحة لضمان الحفظ وعدم الرفض</summary><pre class="rules">rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -892,8 +892,8 @@ service cloud.firestore {
   const onceForm=`<h2>مهمة عامة جديدة (لمرة واحدة)</h2><div class="card">
    <div class="row"><input id="bot" placeholder="عنوان المهمة" style="flex:1"></div>
    <div class="row"><input id="bod" placeholder="وصف (اختياري)" style="flex:1"></div>
-   <div class="row"><span>عدد الأشخاص:</span><input id="bos" type="number" min="1" value="1" style="width:75px"><span>النقاط لكل شخص:</span><input id="bop" type="number" min="0" value="0" style="width:85px"></div>
-   <div class="row"><span>المدة لكل شخص:</span><input id="bodur" type="number" min="0" value="0" style="width:75px"><select id="bodu"><option value="60000">دقيقة</option><option value="3600000" selected>ساعة</option><option value="86400000">يوم</option></select><span class="mu">(0 = بدون مدة)</span></div>
+   <div class="row"><span>عدد الأعضاء:</span><input id="bos" type="number" min="1" value="1" style="width:75px"><span>النقاط لكل عضو:</span><input id="bop" type="number" min="0" value="0" style="width:85px"></div>
+   <div class="row"><span>المدة لكل عضو:</span><input id="bodur" type="number" min="0" value="0" style="width:75px"><select id="bodu"><option value="60000">دقيقة</option><option value="3600000" selected>ساعة</option><option value="86400000">يوم</option></select><span class="mu">(0 = بدون مدة)</span></div>
    <div class="row"><span>تظهر لمن:</span><select id="boaud"><option value="all" selected>جميع الأعضاء</option><option value="custom">أعضاء محددون فقط</option></select></div>
    <div id="boUsersBox" style="display:none;margin-bottom:8px"></div>
    ${me.role==='sup'&&(U(me.id)||me).budget!=null?`<div class="mu">تُحجز النقاط (النقاط × العدد) من رصيد توزيعك: ${(U(me.id)||me).budget} نقطة، ويرجع غير المصروف منها إذا ألغيت المهمة.</div>`:''}
@@ -933,7 +933,7 @@ service cloud.firestore {
              (me.role==='admin' ? fsec('set_bk','نسخة احتياطية',bkCard,false,true) + fsec('set_sup','المشرفون',fsec('set_addsup','➕ إضافة مشرف',addS,false)+'<div id="sups"></div>',true,true) : '');
     }else{
       body = (me.role==='admin' ? fh2('pp_app','الاعتراضات','appeals') : '') + ((can('mapprove')||can('nrname')) ? fh2('pp_join','طلبات الانضمام وتغيير الأسماء','joins') : '') +
-             (can('madd') ? '<h2>إضافة شخص</h2>' + addP : '') +
+             (can('madd') ? '<h2>إضافة عضو</h2>' + addP : '') +
              (can('away') ? fh2('pp_away','طلبات الانسحاب المؤقت','aways') : '') +
              fh2('pp_mem','الأعضاء','members');
     }
@@ -981,7 +981,7 @@ function picks(){
   renderBoUsersBox();
   if(!$('#pick'))return;
   chain=chain.filter(id=>U(id));
-  $('#pick').innerHTML=users.filter(u=>u.role==='member'&&isAct(u)).filter(u=>staff()||u.id!==me.id).map(u=>`<button class="chip" data-a="pick" data-id="${esc(u.id)}">${esc(nm(u.id))}</button>`).join('')||'<span class="mu">أضف أشخاصًا أولًا</span>';
+  $('#pick').innerHTML=users.filter(u=>u.role==='member'&&isAct(u)).filter(u=>staff()||u.id!==me.id).map(u=>`<button class="chip" data-a="pick" data-id="${esc(u.id)}">${esc(nm(u.id))}</button>`).join('')||'<span class="mu">أضف أعضاءً أولًا</span>';
   $('#chain').innerHTML=chain.map((id,i)=>`<button class="chip cur" data-a="unpick" data-i="${i}">${i+1}. ${esc(nm(id))}</button>`).join('')||'<span class="mu">—</span>';
   renderDraftCrits();
 }
@@ -1017,7 +1017,7 @@ function renderDraftCrits(){
         </select>
         ${draftCrits.length>1?`<button class="d" data-a="dcdel" data-i="${i}">✕</button>`:''}
       </div>
-      ${c.scope==='custom'?`<div class="mu" style="margin-top:4px">اختر الأشخاص المسموح لهم بهذا البند:</div>
+      ${c.scope==='custom'?`<div class="mu" style="margin-top:4px">اختر الأعضاء المسموح لهم بهذا البند:</div>
       <div class="row" style="margin-top:4px">${allPeople.map(u=>`<label class="chip" style="cursor:pointer"><input type="checkbox" data-dcu="${i}" data-uid="${esc(u.id)}"${(c.users||[]).includes(u.id)?' checked':''}> ${esc(nm(u.id))} (${u.role==='admin'?'مالك':u.role==='sup'?'مشرف':'عضو'})</label>`).join('')}</div>`:''}
     </div>
   `).join('') + `<div class="row"><button data-a="dcadd">+ إضافة بند تقييم للمهمة</button></div>`;
@@ -1298,7 +1298,7 @@ function critEditorHTML(t){
             </select>
             ${crits.length>1?`<button class="d" data-a="tcdel" data-id="${id}" data-ci="${ci}">حذف</button>`:''}
           </div>
-          ${c.scope==='custom'?`<div class="mu" style="margin-top:4px">اختر الأشخاص المسموح لهم بهذا البند:</div>
+          ${c.scope==='custom'?`<div class="mu" style="margin-top:4px">اختر الأعضاء المسموح لهم بهذا البند:</div>
           <div class="row" style="margin-top:4px">${allPeople.map(u=>`<label class="chip" style="cursor:pointer"><input type="checkbox" data-tcu="${id}" data-ci="${ci}" data-uid="${esc(u.id)}"${(c.users||[]).includes(u.id)?' checked':''}> ${esc(nm(u.id))} (${u.role==='admin'?'مالك':u.role==='sup'?'مشرف':'عضو'})</label>`).join('')}</div>`:''}
         </div>`).join('') +
         `<div class="row"><button data-a="tcdef" data-id="${id}">استبدال ببنود الافتراضية</button></div>`+`<div class="row"><input data-tcnew="${id}" placeholder="اسم بند جديد للمهمة" style="flex:1"><button class="p" data-a="tcadd" data-id="${id}">+ إضافة بند</button></div>` +
@@ -1351,7 +1351,7 @@ function taskCard(t){
       : '';
     return `<div class="st"><b>${esc(nm(e.uid))}</b><span class="mu">${dur(e.end-e.start)}${e.late?' (تأخر)':''}</span><div style="width:100%">${critHtml||'<span class="mu">لا توجد بنود متاحة لصلاحيتك</span>'}</div>${can('rate')?`<input data-n="${id}" data-i="${i}" value="${esc(e.note||'')}" placeholder="ملاحظة" style="flex:1;min-width:120px">`:`<span class="mu">${esc(e.note||'')}</span>`}${peerSummary}</div>`;
   }).join('');
-  return `<div class="card${t.urgent&&t.status!=='done'?' urg':''}"><div class="top"><b>${t.urgent&&t.status!=='done'?'🔥 ':''}${esc(t.title)}${t.loop?' 🔁':''}</b><span>${act?'<span class="wr">قيد التنفيذ</span>':sch?'<span class="wr">مجدولة</span>':'<span class="ok">مكتملة</span>'} ${canEd?`<button data-a="tedpanel" data-id="${id}">${open?'✖ إغلاق التعديل':'✏️ تعديل'}</button>`:''} ${can('tdelete')?`<button class="d" data-a="deltask" data-id="${id}">حذف</button>`:''}</span></div>${t.desc?`<div class="mu">${esc(t.desc)}</div>`:''}<div class="mu">مدة كل شخص: ${dur(t.durMs)}${t.minMs?' · أقل مدة قبل التسليم: '+dur(t.minMs):''}${t.loop?' · تتكرر بلا نهاية':''}${t.review?' · تحتاج مراجعة المشرف':''}</div><div>${t.chain.map((c,i)=>`<span class="chip${act&&i===t.idx?' cur':''}">${esc(nm(c))}</span>`).join('')}</div>${(t.nsw||[]).map(w=>`<span class="mu"> 🔁 ${w.cover?'الدورة القادمة: '+esc(nm(w.hold))+' يأخذ دوره ودور '+esc(nm(w.take)):'تبديل مجدول للدورة القادمة: '+esc(nm(w.a))+' ⇄ '+esc(nm(w.b))+(w.perm?' (دائم)':'')}</span>`).join('')}${Object.keys(t.cycleSkip||{}).filter(k=>t.cycleSkip[k]).map(k=>`<span class="mu"> 🎟️ محذوف من الدورة الحالية: ${esc(nm(k))}</span>`).join('')}${Object.entries(t.skip||{}).filter(([k,v])=>v>0).map(([k,v])=>`<span class="mu"> ⏸ ${esc(nm(k))} (${v})</span>`).join('')}${open&&canEd?`<div class="card" style="margin:8px 0"><div class="mu"><b>✏️ تعديل المهمة</b></div>${can('tmeta')?`<div class="row" style="margin-top:6px"><input data-ttitle="${id}" value="${esc(t.title)}" placeholder="اسم المهمة" style="flex:1;min-width:130px"><input data-tdesc="${id}" value="${esc(t.desc||'')}" placeholder="وصف المهمة" style="flex:1;min-width:150px"><button class="p" data-a="tmetasave" data-id="${id}">حفظ الاسم والوصف</button></div>`:''}${(act||sch)&&can('tedit')?`<div class="mu" style="margin-top:6px"><b>⏱ الأوقات</b></div><div class="row"><span class="mu">أقل مدة قبل التسليم (قبلها لا يقدر يسلّم):</span><input type="number" min="0" step="any" data-tmv="${id}" value="${tv(t.minMs)[0]}" style="width:70px"><select data-tmu="${id}">${unitOpts(tv(t.minMs)[1])}</select></div><div class="row"><span class="mu">مدة كل شخص (بعدها يُعتبر متأخر):</span><input type="number" min="0" step="any" data-tdv="${id}" value="${tv(t.durMs)[0]}" style="width:70px"><select data-tdu="${id}">${unitOpts(tv(t.durMs)[1])}</select></div><div class="row"><button class="p" data-a="ttimes" data-id="${id}">حفظ الأوقات</button></div><div class="mu">يسري التعديل فورًا على الشخص الحالي وعلى الأدوار القادمة.</div>
+  return `<div class="card${t.urgent&&t.status!=='done'?' urg':''}"><div class="top"><b>${t.urgent&&t.status!=='done'?'🔥 ':''}${esc(t.title)}${t.loop?' 🔁':''}</b><span>${act?'<span class="wr">قيد التنفيذ</span>':sch?'<span class="wr">مجدولة</span>':'<span class="ok">مكتملة</span>'} ${canEd?`<button data-a="tedpanel" data-id="${id}">${open?'✖ إغلاق التعديل':'✏️ تعديل'}</button>`:''} ${can('tdelete')?`<button class="d" data-a="deltask" data-id="${id}">حذف</button>`:''}</span></div>${t.desc?`<div class="mu">${esc(t.desc)}</div>`:''}<div class="mu">مدة كل عضو: ${dur(t.durMs)}${t.minMs?' · أقل مدة قبل التسليم: '+dur(t.minMs):''}${t.loop?' · تتكرر بلا نهاية':''}${t.review?' · تحتاج مراجعة المشرف':''}</div><div>${t.chain.map((c,i)=>`<span class="chip${act&&i===t.idx?' cur':''}">${esc(nm(c))}</span>`).join('')}</div>${(t.nsw||[]).map(w=>`<span class="mu"> 🔁 ${w.cover?'الدورة القادمة: '+esc(nm(w.hold))+' يأخذ دوره ودور '+esc(nm(w.take)):'تبديل مجدول للدورة القادمة: '+esc(nm(w.a))+' ⇄ '+esc(nm(w.b))+(w.perm?' (دائم)':'')}</span>`).join('')}${Object.keys(t.cycleSkip||{}).filter(k=>t.cycleSkip[k]).map(k=>`<span class="mu"> 🎟️ محذوف من الدورة الحالية: ${esc(nm(k))}</span>`).join('')}${Object.entries(t.skip||{}).filter(([k,v])=>v>0).map(([k,v])=>`<span class="mu"> ⏸ ${esc(nm(k))} (${v})</span>`).join('')}${open&&canEd?`<div class="card" style="margin:8px 0"><div class="mu"><b>✏️ تعديل المهمة</b></div>${can('tmeta')?`<div class="row" style="margin-top:6px"><input data-ttitle="${id}" value="${esc(t.title)}" placeholder="اسم المهمة" style="flex:1;min-width:130px"><input data-tdesc="${id}" value="${esc(t.desc||'')}" placeholder="وصف المهمة" style="flex:1;min-width:150px"><button class="p" data-a="tmetasave" data-id="${id}">حفظ الاسم والوصف</button></div>`:''}${(act||sch)&&can('tedit')?`<div class="mu" style="margin-top:6px"><b>⏱ الأوقات</b></div><div class="row"><span class="mu">أقل مدة قبل التسليم (قبلها لا يقدر يسلّم):</span><input type="number" min="0" step="any" data-tmv="${id}" value="${tv(t.minMs)[0]}" style="width:70px"><select data-tmu="${id}">${unitOpts(tv(t.minMs)[1])}</select></div><div class="row"><span class="mu">مدة كل عضو (بعدها يُعتبر متأخر):</span><input type="number" min="0" step="any" data-tdv="${id}" value="${tv(t.durMs)[0]}" style="width:70px"><select data-tdu="${id}">${unitOpts(tv(t.durMs)[1])}</select></div><div class="row"><button class="p" data-a="ttimes" data-id="${id}">حفظ الأوقات</button></div><div class="mu">يسري التعديل فورًا على العضو الحالي وعلى الأدوار القادمة.</div>
 <div class="mu" style="margin-top:6px"><b>⏩ التسليم التلقائي عند عدم قبول التالي</b></div>
 <div class="row">
   <select data-tahm="${id}">
@@ -1474,7 +1474,7 @@ function bountyCard(b){
   }).join('');
   return `<div class="card${isOpen?' cur':''}"><div class="top"><b>🎯 ${esc(b.title)}</b>${lab}</div>
     ${b.desc?`<div class="mu">${esc(b.desc)}</div>`:''}
-    <div class="mu">${b.pts} نقطة لكل شخص · ${slots} ${slots===1?'شخص':'أشخاص'} · ${b.durMs?'المدة '+dur(b.durMs):'بدون مدة'} · أنشأها ${esc(nm(b.by))}${b.audience==='custom'?' · 🎯 مخصصة لـ '+((b.targetUsers||[]).map(uid=>esc(nm(uid))).join('، ')||'أعضاء محددين'):''}</div>
+    <div class="mu">${b.pts} نقطة لكل عضو · ${slots} ${slots===1?'عضو':'أعضاء'} · ${b.durMs?'المدة '+dur(b.durMs):'بدون مدة'} · أنشأها ${esc(nm(b.by))}${b.audience==='custom'?' · 🎯 مخصصة لـ '+((b.targetUsers||[]).map(uid=>esc(nm(uid))).join('، ')||'أعضاء محددين'):''}</div>
     ${tk.length?`<div>${tk.length>=slots||b.status!=='open'?'أخذها':'أخذها حتى الآن'}: <b>${names}</b></div>`:''}${rows}
     ${isOpen&&me.role==='member'&&!myT?`<div class="row" style="margin-top:8px"><button class="p" data-a="boacc" data-id="${id}">قبول المهمة</button></div>`:''}
     ${mgr?`<div class="row" style="margin-top:8px">${b.status==='open'?`<button class="d" data-a="bocancel" data-id="${id}">إلغاء المهمة</button>`:''}<button class="d" data-a="bodel" data-id="${id}">حذف</button></div>`:''}${b.status!=='open'&&can('once')?`<div class="row" style="margin-top:8px"><button class="p" data-a="bocopy" data-id="${id}">📋 نسخ وتعديل</button></div>`:''}</div>`;
@@ -1497,7 +1497,7 @@ function adminCfgHTML(){
     `<hr style="border:0;border-top:1px dashed var(--bd);margin:10px 0">`+
     `<div class="mu"><b>⏩ التسليم التلقائي عند عدم قبول التالي (الافتراضي لجميع المهام):</b></div>`+
     `<div class="row"><span style="flex:1">إذا طلب العضو التسليم ولم يقبل التالي خلال (0 = معطّل افتراضيًا):</span><input type="number" min="0" step="any" id="cfgAutoHandV" value="${ahV}" style="width:80px"><select id="cfgAutoHandU">${unitOpts(ahU)}</select><button class="p" data-a="saveAutoHandCfg">حفظ</button></div>`+
-    `<div class="mu">عند انتهاء هذه المدة دون قبول، تُسلَّم المهمة تلقائيًا للشخص التالي وتُحتسب له. ويمكنك تخصيص مدة مختلفة أو تعطيلها لكل مهمة على حدة.</div></div>`;
+    `<div class="mu">عند انتهاء هذه المدة دون قبول، تُسلَّم المهمة تلقائيًا للعضو التالي وتُحتسب له. ويمكنك تخصيص مدة مختلفة أو تعطيلها لكل مهمة على حدة.</div></div>`;
 }
 
 function calcLateDeduct(t, lateMs){
@@ -1643,7 +1643,7 @@ function staffHomeHTML(){
     if((t.penUntil||0)>Date.now())s+=' <span class="rd">⛔ عقوبة</span>';
     return `<button class="sr${t.urgent?' urg':''}" data-go="tasks"><b>${t.urgent?'🔥 ':''}${esc(t.title)}</b><span>عند ${W(nm(t.chain[t.idx]))}</span>${timer(t)}${s}${handIdle(t)?'':handSt(t)}</button>`;
   }).join('')||'<div class="ok0 mu">لا توجد مهام شغّالة الآن</div>';
-  const schRows=sch.map(t=>`<div class="sr"><b>⏰ ${esc(t.title)}</b><span class="mu">تبدأ ${when(t.startAt)} · أول شخص: ${esc(nm(t.chain[0]))}</span></div>`).join('');
+  const schRows=sch.map(t=>`<div class="sr"><b>⏰ ${esc(t.title)}</b><span class="mu">تبدأ ${when(t.startAt)} · أول عضو: ${esc(nm(t.chain[0]))}</span></div>`).join('');
   const once=[];
   bounties.filter(b=>b.status==='open').forEach(b=>(b.takers||[]).filter(x=>x.state==='taken').forEach(x=>{
     const l=b.durMs?x.at+b.durMs-Date.now():null;
@@ -1771,7 +1771,7 @@ function lists(){
     put('#homeBox',staffHomeHTML());
     put('#appr',(can('review')?reviewCardsHTML():'')+(can('approve')?tasks.filter(t=>t.status==='active'&&t.early&&t.early.status==='pending').map(t=>`<div class="card cur"><b>${esc(t.title)}</b><div>${esc(nm(t.chain[t.idx]))} يطلب التسليم قبل الوقت (متبقي ${dur(t.startedAt+(t.minMs||0)-Date.now())})</div><div class="mu">السبب: ${esc(t.early.reason)}</div><div class="row" style="margin-top:8px"><button class="p" data-a="eok" data-id="${esc(t.id)}">موافقة</button><button class="d" data-a="eno" data-id="${esc(t.id)}">رفض</button></div></div>`).join(''):'')+(can('swap')?tasks.filter(t=>t.status==='active'&&t.swap&&t.swap.status==='sup').map(t=>`<div class="card cur"><b>${esc(t.title)}</b><div>تبديل دور ${esc(nm(t.swap.from))} مع ${esc(nm(t.swap.to))} (${t.swap.perm?'بشكل دائم':'لمرة واحدة'}) — وافق ${esc(nm(t.swap.to))}</div><div class="row" style="margin-top:8px"><button class="p" data-a="swsup" data-id="${esc(t.id)}">موافقة على التبديل</button></div><div class="row"><input data-r="${esc(t.id)}" placeholder="سبب الرفض (اختياري)" style="flex:1"><button class="d" data-a="swno" data-id="${esc(t.id)}">رفض</button></div></div>`).join(''):'')||'<div class="mu">لا توجد طلبات</div>');
     put('#tasks',tasks.filter(t=>t.status==='active'||t.status==='scheduled').slice().sort((a,b)=>(!!b.urgent)-(!!a.urgent)).map(taskCard).join('')||'<div class="mu">لا توجد مهام</div>');
-    put('#props',tasks.filter(t=>t.status==='proposed').map(t=>`<div class="card cur"><b>${esc(t.title)}</b>${t.desc?`<div class="mu">${esc(t.desc)}</div>`:''}<div class="mu">اقترحه ${esc(nm(t.proposedBy))} · مدة كل شخص ${dur(t.durMs)}</div><div>${t.chain.map(c=>`<span class="chip">${esc(nm(c))}</span>`).join('')}</div><div class="row" style="margin-top:8px"><button class="p" data-a="papp" data-id="${esc(t.id)}">موافقة وبدء المهمة</button></div><div class="row"><input data-r="${esc(t.id)}" placeholder="سبب الرفض" style="flex:1"><button class="d" data-a="pno" data-id="${esc(t.id)}">رفض</button></div></div>`).join('')||'<div class="mu">لا توجد اقتراحات</div>');
+    put('#props',tasks.filter(t=>t.status==='proposed').map(t=>`<div class="card cur"><b>${esc(t.title)}</b>${t.desc?`<div class="mu">${esc(t.desc)}</div>`:''}<div class="mu">اقترحه ${esc(nm(t.proposedBy))} · مدة كل عضو ${dur(t.durMs)}</div><div>${t.chain.map(c=>`<span class="chip">${esc(nm(c))}</span>`).join('')}</div><div class="row" style="margin-top:8px"><button class="p" data-a="papp" data-id="${esc(t.id)}">موافقة وبدء المهمة</button></div><div class="row"><input data-r="${esc(t.id)}" placeholder="سبب الرفض" style="flex:1"><button class="d" data-a="pno" data-id="${esc(t.id)}">رفض</button></div></div>`).join('')||'<div class="mu">لا توجد اقتراحات</div>');
 
     const joinCards = users.filter(u=>u.role==='member'&&u.status==='pending').map(u=>`<div class="card cur"><b>${esc(nm(u.id,{forceReal:true}))}</b><div class="mu">طلب انضمام ${when(u.at||0)}</div><div class="row" style="margin-top:8px"><button class="p" data-a="jok" data-id="${esc(u.id)}">قبول</button></div><div class="row"><input data-r="${esc(u.id)}" placeholder="سبب الرفض" style="flex:1"><button class="d" data-a="jno" data-id="${esc(u.id)}">رفض</button></div></div>`).join('');
     const nameReqCards = users.filter(u=>u.nameReq&&u.nameReq.status==='pending').map(u=>`<div class="card cur"><b>طلب تغيير اسم: ${esc(nm(u.id,{forceReal:true}))}</b><div class="mu">الاسم الجديد المطلوب: <b>${esc(u.nameReq.newName)}</b></div><div class="row" style="margin-top:8px"><button class="p" data-a="nrok" data-id="${esc(u.id)}">موافقة وتغيير الاسم</button></div><div class="row"><input data-r="${esc(u.id)}" placeholder="سبب الرفض" style="flex:1"><button class="d" data-a="nrno" data-id="${esc(u.id)}">رفض</button></div></div>`).join('');
@@ -1785,7 +1785,7 @@ function lists(){
       const mpRow=can('mperm')?`<div class="row"><button data-a="mpx" data-id="${id}">${ed['mp'+u.id]?'إغلاق الصلاحيات':'صلاحيات هذا العضو'}</button></div>`+(ed['mp'+u.id]?Object.keys(MP).map(k=>{const o=u.mp&&u.mp[k],eff=typeof o==='boolean'?o:(cfg.mp||{})[k]!==false;return `<label class="row"><input type="checkbox" data-a="mpu" data-id="${id}" data-k="${k}"${eff?' checked':''}> ${MP[k]}</label>`}).join('')+`<div class="row"><button data-a="mpr" data-id="${id}">إعادة للافتراضي</button></div>`:''):'';
       const nickEdit = can('nick') ? `<div class="row"><input data-nick="${id}" value="${esc(u.nickname||'')}" placeholder="اللقب الظاهر للعضو" style="flex:1"><button data-a="savenick" data-id="${id}">حفظ اللقب</button></div>` : '';
       const tagEdit = can('nick') ? `<div class="row"><input data-tag="${id}" value="${esc(u.tag||'')}" placeholder="🏷️ تسمية خاصة (تظهر للمالك والمشرفين فقط)" maxlength="60" style="flex:1"><button data-a="savetag" data-id="${id}">حفظ التسمية</button></div>` : '';
-      return `<div class="card"><div class="top"><b>${esc(nm(u.id))}</b><span class="mu">التقييم: ${avg(u.id)} · الرصيد: ${bal(u.id)} · 🔥 ${(u.streak||{}).cur||0}</span></div>${lowRun(u)?'<div class="rd">⚠️ آخر 3 تقييمات سيئة (نجمتان أو أقل)</div>':''}${u.away&&u.away.status==='ok'?'<div class="mu">⏸ انسحاب مؤقت معتمد ('+u.away.cycles+' دورات)</div>':''}${nickEdit}${tagEdit}${pwRow(u)}${mpRow}${me.role==='admin'?`<div class="row"><button data-a="promote" data-id="${id}">⬆️ ترقية إلى مشرف</button></div>`:''}<div class="row"><button data-a="pcx" data-id="${id}">${ed['pc'+u.id]?'إغلاق بطاقة الأداء':'📇 بطاقة الأداء'}</button></div>${ed['pc'+u.id]?perfHTML(u.id):''}${can('mdel')?`<div class="row"><button class="d" data-a="delu" data-id="${id}">حذف الشخص</button></div>`:''}</div>`;
+      return `<div class="card"><div class="top"><b>${esc(nm(u.id))}</b><span class="mu">التقييم: ${avg(u.id)} · الرصيد: ${bal(u.id)} · 🔥 ${(u.streak||{}).cur||0}</span></div>${lowRun(u)?'<div class="rd">⚠️ آخر 3 تقييمات سيئة (نجمتان أو أقل)</div>':''}${u.away&&u.away.status==='ok'?'<div class="mu">⏸ انسحاب مؤقت معتمد ('+u.away.cycles+' دورات)</div>':''}${nickEdit}${tagEdit}${pwRow(u)}${mpRow}${me.role==='admin'?`<div class="row"><button data-a="promote" data-id="${id}">⬆️ ترقية إلى مشرف</button></div>`:''}<div class="row"><button data-a="pcx" data-id="${id}">${ed['pc'+u.id]?'إغلاق بطاقة الأداء':'📇 بطاقة الأداء'}</button></div>${ed['pc'+u.id]?perfHTML(u.id):''}${can('mdel')?`<div class="row"><button class="d" data-a="delu" data-id="${id}">حذف العضو</button></div>`:''}</div>`;
     }).join('')||'<div class="mu">لا يوجد أعضاء</div>');
 
     put('#sups',users.filter(u=>u.role==='sup'||(u.role==='admin'&&u.id===me.id)).map(u=>`<div class="card"><div class="top"><b>${esc(nm(u.id))}</b><span class="badge">${u.role==='admin'?'مالك':'مشرف'}</span></div><div class="row"><input data-sn="${esc(u.id)}" value="${esc(u.name)}" placeholder="الاسم" style="flex:1;min-width:110px"><input data-snk="${esc(u.id)}" value="${esc(u.nickname||'')}" placeholder="اللقب" style="flex:1;min-width:110px"><button class="p" data-a="savesup" data-id="${esc(u.id)}">حفظ الاسم واللقب</button></div>${u.role==='sup'?fsec('sp_'+u.id,'🔐 الصلاحيات والرصيد',Object.keys(PERMS).map(k=>`<label class="row"><input type="checkbox" data-a="perm" data-id="${esc(u.id)}" data-k="${k}"${effPerm(u,k)?' checked':''}> ${PERMS[k]}</label>`).join('')+`<div class="row"><span class="mu">رصيد التوزيع المتبقي: <b>${u.budget==null?'بلا حد':u.budget}</b></span><input type="number" min="0" data-bg="${esc(u.id)}" placeholder="الكمية" style="width:90px"><button class="p" data-a="bgadd" data-id="${esc(u.id)}">إضافة للرصيد</button><button data-a="bgset" data-id="${esc(u.id)}">تعيين</button>${u.budget!=null?`<button data-a="bgoff" data-id="${esc(u.id)}">إلغاء الحد</button>`:''}</div>${(()=>{const au=u.auto&&u.auto.amt>0?u.auto:null;return `<div class="row"><span class="mu">🔁 تعبئة تلقائية:</span><input type="number" min="1" data-ba="${esc(u.id)}" value="${au?au.amt:''}" placeholder="نقاط" style="width:75px"><select data-bp="${esc(u.id)}" style="width:105px"><option value="w"${au&&au.per==='m'?'':' selected'}>كل أسبوع</option><option value="m"${au&&au.per==='m'?' selected':''}>كل شهر</option></select><input type="number" min="0" data-bc="${esc(u.id)}" value="${au&&au.cap?au.cap:''}" placeholder="السقف" style="width:75px"><button class="p" data-a="bgauto" data-id="${esc(u.id)}">${au?'تحديث':'تفعيل'}</button>${au?`<button data-a="bgautooff" data-id="${esc(u.id)}">إيقاف</button>`:''}</div><div class="mu">${au?'مفعّلة: +'+au.amt+' '+(au.per==='m'?'كل شهر':'كل أسبوع')+(au.cap?' (لا يتجاوز الرصيد '+au.cap+')':'')+' · الإضافة التالية '+when(nextAuto(au)):'السقف اختياري (فارغ = بلا سقف). تحتاج رصيدًا محددًا للمشرف أولاً، وتقدر تضيف يدويًا بأي وقت بزر «إضافة للرصيد».'}</div>`})()}<div class="row"><span class="mu">أقصى نقاط في كل تعديل (0 = بلا حد):</span><input type="number" min="0" data-lim="${esc(u.id)}" value="${(u.perms||{}).ptsMax||0}" style="width:90px"></div>`,false):'<div class="mu">كل الصلاحيات</div>'}${pwRow(u)}${u.role==='sup'?`<div class="row"><button class="d" data-a="delsup" data-id="${esc(u.id)}">حذف المشرف</button><button data-a="demote" data-id="${esc(u.id)}">⬇️ تخفيض لعضو</button></div>`:''}</div>`).join(''));
@@ -1824,7 +1824,7 @@ function lists(){
       return `<div class="card cur${t.urgent?' urg':''}"><b>${t.urgent?'🔥 ':''}${esc(t.title)}${t.loop?' 🔁':''}</b>${t.urgent?' <span class="badge ubadge">عاجلة</span>':''}${t.desc?`<div class="mu">${esc(t.desc)}</div>`:''}<div>${timer(t)}</div>${prevNoteHTML(t)}${L&&L.type==='rej'&&L.from===me.id&&!t.pending?`<div class="rd">رفض ${esc(nm(L.to))} الاستلام — السبب: ${esc(L.reason)}</div>`:''}${L&&L.type==='swrej'&&L.from===me.id?`<div class="rd">رفض ${esc(nm(L.to))} التبديل — السبب: ${esc(L.reason)}</div>`:''}${b}${swapBlock(t)}</div>`;
     }).join('')||'<div class="mu">لا توجد مهام عندك الآن</div>');
 
-    put('#next',tasks.filter(t=>t.status==='scheduled'&&t.chain.includes(me.id)).map(t=>`<div class="card">⏰ ${esc(t.title)}<div class="mu">تبدأ ${when(t.startAt)} · أول شخص: ${esc(nm(t.chain[0]))}</div></div>`).join('')+act.filter(t=>posInfo(t)).map(t=>{const p=posInfo(t),show=!t.noQ&&!hq(),w=Math.max(0,left(t))+(p.ahead-1)*t.durMs;return `<div class="card${t.urgent?' urg':''}">${t.urgent?'🔥 ':''}${esc(t.title)}${t.loop?' 🔁':''}${t.desc?`<div class="mu">${esc(t.desc)}</div>`:''}<div class="mu">عند ${esc(nm(t.chain[t.idx]))} الآن</div>${show?`<div class="wr">باقي ${p.ahead} ${p.ahead===1?'شخص':'أشخاص'} قبل دورك</div><div class="mu">قبلك: ${p.names.map(x=>esc(x)).join(' ← ')}</div><div class="mu">يصلك تقديرًا خلال ${dur(w)} أو أقل</div>`:''}${swapBlock(t)}</div>`}).join('')||'<div class="mu">—</div>');
+    put('#next',tasks.filter(t=>t.status==='scheduled'&&t.chain.includes(me.id)).map(t=>`<div class="card">⏰ ${esc(t.title)}<div class="mu">تبدأ ${when(t.startAt)} · أول عضو: ${esc(nm(t.chain[0]))}</div></div>`).join('')+act.filter(t=>posInfo(t)).map(t=>{const p=posInfo(t),show=!t.noQ&&!hq(),w=Math.max(0,left(t))+(p.ahead-1)*t.durMs;return `<div class="card${t.urgent?' urg':''}">${t.urgent?'🔥 ':''}${esc(t.title)}${t.loop?' 🔁':''}${t.desc?`<div class="mu">${esc(t.desc)}</div>`:''}<div class="mu">عند ${esc(nm(t.chain[t.idx]))} الآن</div>${show?`<div class="wr">باقي ${p.ahead} ${p.ahead===1?'عضو':'أعضاء'} قبل دورك</div><div class="mu">قبلك: ${p.names.map(x=>esc(x)).join(' ← ')}</div><div class="mu">يصلك تقديرًا خلال ${dur(w)} أو أقل</div>`:''}${swapBlock(t)}</div>`}).join('')||'<div class="mu">—</div>');
 
     const nr=me.nameReq;
     put('#profileBox',`<div class="card">
@@ -1900,7 +1900,7 @@ document.addEventListener('click',async e=>{
       const docData={name:n,nickname:nick,role:a==='setup'?'admin':'member',salt,hash:await sha(salt+p),pw:p};
       const r=await db.collection('users').add(docData);
       if(a==='setup'){me={id:r.id,...docData};sess(r.id);toast('تم إنشاء حساب المالك وحفظه')}
-      else{$('#un').value='';$('#unick').value='';$('#up').value='';toast('تمت إضافة الشخص');audit('mem','أضاف عضوًا جديدًا: '+n)}
+      else{$('#un').value='';$('#unick').value='';$('#up').value='';toast('تمت إضافة العضو');audit('mem','أضاف عضوًا جديدًا: '+n)}
     }else if(a==='login'){
       const nn=$('#n').value.trim(),u=users.find(x=>x.name===nn);
       if(!u||await sha(u.salt+$('#p').value)!==u.hash)return lmsg('الاسم أو كلمة السر غير صحيحة');
@@ -2348,10 +2348,10 @@ document.addEventListener('click',async e=>{
       const t=tasks.find(x=>x.id===d.id);if(!t)return;
       const g=k=>fi(k,d.id)||{value:''};
       const mn=Math.round((+g('data-tmv').value||0)*+g('data-tmu').value),du=Math.round((+g('data-tdv').value||0)*+g('data-tdu').value);
-      if(!(du>0))return toast('اكتب مدة كل شخص');
-      if(mn<0||mn>du)return toast('أقل مدة قبل التسليم لا تتجاوز مدة كل شخص');
+      if(!(du>0))return toast('اكتب مدة كل عضو');
+      if(mn<0||mn>du)return toast('أقل مدة قبل التسليم لا تتجاوز مدة كل عضو');
       await db.doc('tasks/'+t.id).update({minMs:mn,durMs:du});
-      audit('task','عدّل أوقات «'+t.title+'»: أقل مدة قبل التسليم '+dur(mn)+'، مدة كل شخص '+dur(du));
+      audit('task','عدّل أوقات «'+t.title+'»: أقل مدة قبل التسليم '+dur(mn)+'، مدة كل عضو '+dur(du));
       toast('تم حفظ الأوقات');
     }
     else if(a==='saveAutoHandCfg'){
@@ -2377,7 +2377,7 @@ document.addEventListener('click',async e=>{
       toast('تم حفظ إعداد التسليم التلقائي للمهمة');
     }
     else if(a==='mv'){const t=tasks.find(x=>x.id===d.id);if(!t)return;const i=+d.i,j=i+ +d.d;if(j<0||j>=t.chain.length)return;const nc=[...t.chain];[nc[i],nc[j]]=[nc[j],nc[i]];await setChain(t,nc,'تغيير الترتيب')}
-    else if(a==='rmc'){const t=tasks.find(x=>x.id===d.id);if(!t)return;if(t.chain.length<2)return toast('لا يمكن إزالة آخر شخص');await setChain(t,t.chain.filter((_,k)=>k!==+d.i),'إزالة '+nm(t.chain[+d.i]))}
+    else if(a==='rmc'){const t=tasks.find(x=>x.id===d.id);if(!t)return;if(t.chain.length<2)return toast('لا يمكن إزالة آخر عضو');await setChain(t,t.chain.filter((_,k)=>k!==+d.i),'إزالة '+nm(t.chain[+d.i]))}
     else if(a==='addc'){const t=tasks.find(x=>x.id===d.id),s=[...document.querySelectorAll('[data-c]')].find(x=>x.dataset.c===d.id);if(!t||!s||!s.value||t.chain.includes(s.value))return;await setChain(t,[...t.chain,s.value],'إضافة '+nm(s.value))}
     else if(a==='early'){
       const t=tasks.find(x=>x.id===d.id);if(!t||t.chain[t.idx]!==me.id||canHand(t))return;
@@ -2542,7 +2542,7 @@ document.addEventListener('click',async e=>{
         if(r.length<2)return toast('اكتب سبب الرفض');
         tk[i].state='taken';tk[i].rej={reason:r,at:Date.now()};
       }else{
-        if(!confirm('إزالة هذا الشخص من المهمة وفتح مكانه؟'))return;
+        if(!confirm('إزالة هذا العضو من المهمة وفتح مكانه؟'))return;
         tk.splice(i,1);
       }
       upd.takers=tk;await db.doc('once/'+b.id).update(upd);
@@ -2603,7 +2603,7 @@ document.addEventListener('click',async e=>{
     }else if(a==='mk'){
       const title=$('#tt').value.trim(),durMs=Math.round(+$('#td').value*+$('#tu').value),minMs=Math.round((+$('#tm').value||0)*+$('#tmu').value);
       if(minMs>durMs)return toast('الحد الأدنى لا يتجاوز مدة المهمة');
-      if(!title||!chain.length||!(durMs>0))return toast('أدخل العنوان والمدة وسلسلة تضم شخصًا واحدًا على الأقل');
+      if(!title||!chain.length||!(durMs>0))return toast('أدخل العنوان والمدة وسلسلة تضم عضوًا واحدًا على الأقل');
       const cleanCrits=draftCrits.map((c,idx)=>({
         id:c.id||('c_'+idx),
         name:(c.name||'').trim()||('بند '+(idx+1)),
