@@ -1551,6 +1551,9 @@ function ratingsPanelHTML(){
     const id = it.isPeer ? (it.e.pby || it.e.to) : ((it.e.rBy||{})[it.c.id]);
     return id ? nm(id) + (id===me.id ? ' (أنت)' : '') : 'مشرف';
   };
+  const rts = it => (it.isPeer ? (it.e.prAt && it.e.prAt[it.c.id]) : (it.e.rAt && it.e.rAt[it.c.id])) || it.e.end || 0;
+  const asc = layGet().rtSort === 'old';
+  rated.sort((a,b)=> asc ? rts(a)-rts(b) : rts(b)-rts(a));
   const renderItem = (it, isDone) => {
     const tid = esc(it.t.id), cid = esc(it.c.id), actName = it.isPeer ? 'prate' : 'rate';
     return `<div class="card${isDone?'':' cur'}">
@@ -1571,6 +1574,7 @@ function ratingsPanelHTML(){
   return fsec('rt_un','⏳ تقييمات باقي ما قيّمت ('+unrated.length+')',
     (unrated.map(x=>renderItem(x,false)).join('') || '<div class="card"><div class="ok">ما عندك تقييمات ناقصة حاليًا</div></div>'),true,true) +
     fsec('rt_dn','✅ تقييمات قد قيّمتها ('+rated.length+')',
+    (rated.length>1?`<div class="row"><button data-a="rtsort">${asc?'⬆️ الأقدم أولًا':'⬇️ الأحدث أولًا'} (اضغط للتبديل)</button></div>`:'') +
     (rated.map(x=>renderItem(x,true)).join('') || '<div class="card"><div class="mu">لا توجد تقييمات مسجّلة بعد</div></div>'),true,true);
 }
 
@@ -2481,6 +2485,7 @@ document.addEventListener('click',async e=>{
       renderBoUsersBox();
       toast(aud==='custom'?'تم نشر المهمة للأعضاء المحددين':'تم نشر المهمة للجميع');
     }
+    else if(a==='rtsort'){const lay=layGet();lay.rtSort=lay.rtSort==='old'?'new':'old';laySet(lay)}
     else if(a==='layedit'){layEdit=!layEdit}
     else if(a==='laymv'){
       const lay=layGet(),dir=+d.dir,isNav=d.g==='nav';
