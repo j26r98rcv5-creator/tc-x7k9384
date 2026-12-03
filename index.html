@@ -452,7 +452,7 @@ function check(){
   });
   if(can('nrname'))users.filter(u=>u.nameReq&&u.nameReq.status==='pending').forEach(u=>onc('nr'+u.id+':'+u.nameReq.at,'طلب تغيير اسم من '+nm(u.id)+' إلى: '+u.nameReq.newName));
   if(me.nameReq&&me.nameReq.status&&me.nameReq.status!=='pending')onc('nrd'+me.id+':'+me.nameReq.at+me.nameReq.status,me.nameReq.status==='ok'?'تمت الموافقة على تغيير اسمك':'رُفض طلب تغيير الاسم'+(me.nameReq.reason?': '+me.nameReq.reason:''),me.nameReq.status==='no');
-  if(me.away&&me.away.status&&me.away.status!=='pending')onc('ad'+me.id+':'+me.away.at+me.away.status,me.away.status==='ok'?'تمت الموافقة على انسحابك المؤقت':'رُفض طلب انسحابك'+(me.away.reason?': '+me.away.reason:''),me.away.status==='no');
+  if(me.away&&me.away.status&&me.away.status!=='pending')onc('ad'+me.id+':'+me.away.at+me.away.status,me.away.status==='confirm'?'تم تحديد نقاط انسحابك المؤقت ('+(me.away.fee||0)+' نقطة) — بانتظار موافقتك أو إلغاء الطلب':me.away.status==='ok'?'تمت الموافقة على انسحابك المؤقت':'رُفض طلب انسحابك'+(me.away.reason?': '+me.away.reason:''),me.away.status==='no');
   if(can('orders'))orders.filter(o=>o.status==='pending').forEach(o=>onc('od'+o.id,'طلب شراء جديد: '+o.name+' من '+nm(o.uid)));
   orders.filter(o=>o.uid===me.id&&o.status!=='pending').forEach(o=>onc('od'+o.id+o.status,o.status==='ok'?'تمت الموافقة على شرائك: '+o.name:'رُفض طلب شرائك: '+o.name+(o.reason?' — '+o.reason:''),o.status==='no'));
   bounties.forEach(b=>{
@@ -1819,6 +1819,7 @@ function memberAlerts(){
     else if(!t.pausedAt&&l<0)A.push(['⏰','متأخر في «'+esc(t.title)+'» '+dur(l),'tasks#mine']);
     else if(!t.pausedAt&&warnThr(t)>0&&l<=warnThr(t))A.push(['⚠️','قرب انتهاء وقت «'+esc(t.title)+'» (متبقي '+dur(l)+')','tasks#mine']);
   });
+  if(me.away&&me.away.status==='confirm')A.push(['⏸','تم تحديد رسوم انسحابك المؤقت ('+(me.away.fee||0)+' نقطة): وافق أو ألغِ الطلب','me#away']);
   act.filter(t=>t.chain[t.idx]===me.id&&t.awayHoldPrompt).forEach(t=>A.push(['⏸','انسحابك المؤقت فعّال الآن: اختر إنجاز «'+esc(t.title)+'» أو الانسحاب منها','tasks#mine']));
   const sum=penSummary(me);if(sum)A.push(['⛔','عليك عقوبة: '+esc(sum),'punish']);
   appeals.filter(a=>a.kind==='penfix'&&a.uid===me.id&&(a.status==='open'||a.status==='verify')).forEach(a=>A.push([a.status==='verify'?'⏳':'🛠','فترة تصحيح: '+esc(a.text)+(a.status==='verify'?' (بانتظار التحقق)':' — تنتهي '+when(a.fixUntil)),'punish']));
@@ -1863,6 +1864,7 @@ function memberHomeHTML(){
   orders.filter(o=>o.uid===me.id&&o.status==='pending').forEach(o=>my.push('🛒 طلب شراء '+esc(o.name)+' بانتظار الموافقة'));
   tasks.filter(t=>t.proposedBy===me.id&&t.status==='proposed').forEach(t=>my.push('💡 اقتراحك «'+esc(t.title)+'» بانتظار الموافقة'));
   if(me.away&&me.away.status==='pending')my.push('⏸ طلب الانسحاب المؤقت بانتظار الموافقة');
+  if(me.away&&me.away.status==='confirm')my.push('⏸ تم تحديد نقاط الانسحاب المؤقت ('+(me.away.fee||0)+' نقطة) — بانتظار موافقتك');
   if(me.nameReq&&me.nameReq.status==='pending')my.push('✏️ طلب تغيير الاسم بانتظار الموافقة');
   appeals.filter(a=>a.uid===me.id&&a.status==='pending').forEach(a=>my.push(a.kind==='penreq'?'⚖️ طلب العقوبة بانتظار القرار':'📣 اعتراضك بانتظار قرار المالك'));
   if(my.length)h+=`<div class="card sum"><div class="sec">طلباتي المعلّقة</div>${my.map(x=>`<div class="sr">${x}</div>`).join('')}</div>`;
@@ -1932,10 +1934,11 @@ function lists(){
         <div class="row" style="margin-top:8px">
           <span>النقاط التي سيدفعها (0 = مجاني):</span>
           <input type="number" min="0" data-afee="${esc(u.id)}" value="${Math.max(0,+(cfg.awayPrice||0))}" style="width:95px">
-          <button class="p" data-a="aok" data-id="${esc(u.id)}">قبول وتحديد النقاط</button>
+          <button class="p" data-a="aok" data-id="${esc(u.id)}">تحديد النقاط وإرسال للعضو</button>
         </div>
         <div class="row"><input data-r="${esc(u.id)}" placeholder="سبب الرفض (إجباري عند الرفض)" style="flex:1"><button class="d" data-a="ano" data-id="${esc(u.id)}">رفض</button></div>
       </div>`).join('')||'<div class="mu">لا توجد طلبات معلّقة</div>') +
+      users.filter(u=>u.away&&u.away.status==='confirm').map(u=>`<div class="card"><div class="top"><b>⏳ ${esc(nm(u.id))}</b><span class="wr">بانتظار موافقة العضو على النقاط</span></div><div class="mu">📅 ${esc(awayRangeLabel(u.away))} · النقاط المحددة: <b>${u.away.fee||0} نقطة</b> (رصيده الحالي: ${bal(u.id)})</div><div class="row" style="margin-top:6px"><button class="d" data-a="awend" data-id="${esc(u.id)}">إلغاء الطلب</button></div></div>`).join('') +
       users.filter(u=>u.away&&u.away.status==='ok'&&(u.away.toMs||0)>=Date.now()).map(u=>`<div class="card"><div class="top"><b>⏸ ${esc(nm(u.id))}</b><span class="${isUserAwayNow(u)?'wr':'mu'}">${isUserAwayNow(u)?'منسحب حاليًا':'مجدول'}</span></div><div class="mu">${esc(awayRangeLabel(u.away))}${u.away.fee?' · دفع '+u.away.fee+' نقطة':''} — ${esc(u.away.reason||'')}</div><div class="row" style="margin-top:6px"><button class="d" data-a="awend" data-id="${esc(u.id)}">إنهاء الانسحاب المؤقت الآن</button></div></div>`).join('')
     );
 
@@ -2003,12 +2006,23 @@ function lists(){
     const aw=me.away;
     const todayStr=new Date().toISOString().slice(0,10);
     const awActive=aw&&aw.status==='ok'&&(aw.toMs||0)>=Date.now();
-    put('#away',`<div class="card">
-      ${aw&&aw.status==='pending'?`<div class="wr">⏳ طلبك بانتظار موافقة المالك أو المشرف (${esc(awayRangeLabel(aw))})</div><div class="mu">السبب: ${esc(aw.reason||'')}</div><div class="row" style="margin-top:8px"><button class="d" data-a="awcancel">إلغاء الطلب</button></div>`
+    const awFee = aw ? Math.max(0, +aw.fee || 0) : 0;
+    const awCanPay = bal(me.id) >= awFee;
+    put('#away',`<div class="card${aw&&aw.status==='confirm'?' cur':''}">
+      ${aw&&aw.status==='confirm'?`
+        <div><b>⏸ تم تحديد رسوم الانسحاب المؤقت (${esc(awayRangeLabel(aw))})</b></div>
+        <div style="margin-top:6px;font-size:16px">بتدفع <b class="wr">${awFee} نقطة</b> مقابل الانسحاب المؤقت (رصيدك الحالي: <b>${bal(me.id)} نقطة</b>). هل موافق؟</div>
+        ${aw.reason?`<div class="mu">السبب: ${esc(aw.reason)}</div>`:''}
+        ${!awCanPay?`<div class="rd" style="margin-top:6px">⚠️ رصيدك الحالي لا يكفي لدفع ${awFee} نقطة (ينقصك ${awFee - bal(me.id)} نقطة)</div>`:''}
+        <div class="row" style="margin-top:10px">
+          <button class="p" data-a="awconfirm"${awCanPay?'':' disabled'}>موافق وتأكيد الدفع (${awFee} نقطة)</button>
+          <button class="d" data-a="awcancel">إلغاء الطلب</button>
+        </div>`
+      :aw&&aw.status==='pending'?`<div class="wr">⏳ طلبك بانتظار مراجعة المالك أو المشرف وتحديد النقاط (${esc(awayRangeLabel(aw))})</div><div class="mu">السبب: ${esc(aw.reason||'')}</div><div class="row" style="margin-top:8px"><button class="d" data-a="awcancel">إلغاء الطلب</button></div>`
       :`${aw&&aw.status==='ok'?`<div class="ok">✅ تمت الموافقة على انسحابك المؤقت (${esc(awayRangeLabel(aw))})${aw.fee>0?' — خُصمت '+aw.fee+' نقطة':' — مجانًا'}</div>`:''}
         ${aw&&aw.status==='no'?`<div class="rd">❌ رُفض طلبك (${esc(awayRangeLabel(aw))})${aw.reason?': '+esc(aw.reason):''}</div>`:''}
         ${awActive?`<div class="mu" style="margin-top:4px">خلال هذه الفترة لن تستلم أي مهام جديدة وسيتخطّاك الدور من اللي قبلك للي بعدك تلقائيًا.</div>`
-        :`<div class="mu">حدد فترة الانسحاب المؤقت بالتاريخ واكتب السبب، وسيراجعه المالك والمشرفون ويحددون النقاط المطلوبة:</div>
+        :`<div class="mu">حدد فترة الانسحاب المؤقت بالتاريخ واكتب السبب، وسيراجعه المالك والمشرفون ويحددون النقاط المطلوبة ثم يرجع لك الطلب للموافقة:</div>
           <div class="row" style="margin-top:8px">
             <span>من تاريخ:</span><input type="date" data-afrom="${esc(me.id)}" min="${todayStr}" value="${todayStr}">
             <span>إلى تاريخ:</span><input type="date" data-ato="${esc(me.id)}" min="${todayStr}" value="${todayStr}">
@@ -2229,9 +2243,16 @@ document.addEventListener('click',async e=>{
       toast('تم إرسال طلب الانسحاب المؤقت للمراجعة');
     }
     else if(a==='awcancel'){
-      if(!me.away||me.away.status!=='pending')return;
+      if(!me.away||(me.away.status!=='pending'&&me.away.status!=='confirm'))return;
       await db.doc('users/'+me.id).update({away:null});
       toast('تم إلغاء طلب الانسحاب');
+    }
+    else if(a==='awconfirm'){
+      if(!me.away||me.away.status!=='confirm')return;
+      const fee=Math.max(0,Math.round(+me.away.fee||0));
+      if(await applyAway(me,fee,me.away.by||'auto',me.away.reason||'')){
+        toast(fee>0?'تمت الموافقة وخصم '+fee+' نقطة وتفعيل الانسحاب المؤقت':'تمت الموافقة وتفعيل الانسحاب المؤقت');
+      }
     }
     else if(a==='awend'){
       const u=U(d.id);if(!u||!u.away)return;
@@ -2246,10 +2267,9 @@ document.addEventListener('click',async e=>{
     else if(a==='aok'){
       const u=U(d.id);if(!u||!u.away||u.away.status!=='pending')return;
       const fee=Math.max(0,Math.round(+(fi('data-afee',d.id)||{}).value||0));
-      if(await applyAway(u,fee,me.id)){
-        audit('mem','وافق على انسحاب '+rnm(u.id)+' ('+awayRangeLabel(u.away)+') مقابل '+fee+' نقطة');
-        toast('تمت الموافقة على الانسحاب المؤقت');
-      }
+      await db.doc('users/'+u.id).update({away:{...u.away,fee,status:'confirm',by:me.id,quotedAt:Date.now()}});
+      audit('mem','حدد نقاط انسحاب '+rnm(u.id)+' ('+awayRangeLabel(u.away)+') بـ '+fee+' نقطة وأرسله للعضو للموافقة');
+      toast('تم تحديد النقاط ('+fee+' نقطة) وإرسال الطلب للعضو للموافقة');
     }
     else if(a==='ano'){
       const u=U(d.id);if(!u||!u.away||u.away.status!=='pending')return;
