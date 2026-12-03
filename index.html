@@ -125,6 +125,7 @@ button.sr:active{background:color-mix(in srgb,var(--ac) 10%,transparent)}
 .layb{display:flex;justify-content:flex-end;margin:0 0 8px}
 .layb button{min-height:0;font-size:12.5px;padding:5px 11px;color:var(--mu)}
 .mvb{min-height:34px;padding:2px 14px}
+.card .fsec>div.fh{margin:8px 0 4px;font-size:14px;padding:8px 12px}
 </style>
 </head>
 <body>
@@ -1284,7 +1285,7 @@ function swapBlock(t){
   if(s&&s.from===me.id)return `<div class="row" style="margin-top:8px"><span class="wr">${s.status==='sup'?'وافق '+esc(nm(s.to))+' وبانتظار موافقة المشرف':'بانتظار '+esc(nm(s.to))+' للرد على طلب التبديل'}</span><button data-a="swcancel" data-id="${esc(t.id)}">إلغاء</button></div>`;
   const o=t.chain.filter(c=>c!==me.id&&U(c));
   if(!o.length||t.pending||s||(t.rev&&t.rev.status==='pending'))return '';
-  return `<div class="row" style="margin-top:8px"><select data-sw="${esc(t.id)}">${o.map(c=>`<option value="${esc(c)}">${esc(nm(c))}</option>`).join('')}</select><select data-sk="${esc(t.id)}"><option value="once">لمرة واحدة</option><option value="perm">بشكل دائم</option></select><button data-a="swreq" data-id="${esc(t.id)}">طلب تبديل (${cost===0?'مجاني':cost+' نقطة'})</button></div><div class="mu">إذا كان أحدكما صاحب الدور الآن: يستلمه الآخر فورًا، وفي الدورة التالية يأخذ صاحب الدور دوره ودور الآخر. (خيار «دائم» يبدّل مكانيكما في السلسلة بشكل دائم).</div>`;
+  return fsec('sw_'+t.id,'🔄 تبديل مع عضو ثاني ('+(cost===0?'مجاني':cost+' نقطة')+')',`<div class="row" style="margin-top:8px"><select data-sw="${esc(t.id)}">${o.map(c=>`<option value="${esc(c)}">${esc(nm(c))}</option>`).join('')}</select><select data-sk="${esc(t.id)}"><option value="once">لمرة واحدة</option><option value="perm">بشكل دائم</option></select><button data-a="swreq" data-id="${esc(t.id)}">طلب تبديل (${cost===0?'مجاني':cost+' نقطة'})</button></div><div class="mu">إذا كان أحدكما صاحب الدور الآن: يستلمه الآخر فورًا، وفي الدورة التالية يأخذ صاحب الدور دوره ودور الآخر. (خيار «دائم» يبدّل مكانيكما في السلسلة بشكل دائم).</div>`,false);
 }
 
 function critEditorHTML(t){
@@ -1712,7 +1713,13 @@ function memberHomeHTML(){
   h+=`<div class="card sum"><div class="sec">تحتاج انتباهك <span class="cnt${A.length?'':' z'}">${A.length}</span></div>${A.length?A.map(a=>srow(a[0],a[1],a[2])).join(''):'<div class="ok0 ok">✅ ما عليك شي الحين</div>'}</div>`;
   S.alerts=h;h='';
   h+=pendRateHTML();S.rate=h;h='';
-  const rows=mine.sort((a,b)=>(!!b.urgent)-(!!a.urgent)).map(t=>`<button class="sr${t.urgent?' urg':''}" data-go="tasks#mine"><b>${t.urgent?'🔥 ':''}${esc(t.title)}</b>${timer(t)}${t.pending?'<span class="wr">⏳ بانتظار قبول '+esc(nm(t.pending.to))+'</span>':''}${t.rev&&t.rev.status==='pending'?'<span class="wr">🔎 بانتظار المراجعة</span>':''}</button>`).join('')||'<div class="ok0 mu">لا توجد مهمة عندك الآن</div>';
+  const rows=mine.sort((a,b)=>(!!b.urgent)-(!!a.urgent)).map(t=>{
+    const ready=!t.pending&&!(t.rev&&t.rev.status==='pending')&&!t.pausedAt&&!t.swap&&canHand(t);
+    if(ready){
+      const nx=nextOf(t),er=t.early,lab=nx&&nx!==me.id?'تسليم إلى '+esc(nm(nx)):(nx?'بدء دورة جديدة':'إنهاء المهمة');
+      return `<div class="sr${t.urgent?' urg':''}"><b>${t.urgent?'🔥 ':''}${esc(t.title)}</b>${timer(t)}<span class="ok">✅ تقدر تسلّمها الحين</span>${t.rev&&t.rev.status==='back'?'<div class="rd" style="width:100%">↩️ أعادها المشرف للتعديل: '+esc(t.rev.reason||'')+'</div>':''}${er&&er.status==='ok'?'<div class="ok" style="width:100%">تمت الموافقة على التسليم المبكر ✓</div>':''}${noteBoxHTML(t)}<button class="p" style="width:100%;margin-top:4px" data-a="hand" data-id="${esc(t.id)}">${t.review&&!(t.rev&&t.rev.status==='ok')?'تسليم للمراجعة':lab}</button></div>`;
+    }
+    return `<button class="sr${t.urgent?' urg':''}" data-go="tasks#mine"><b>${t.urgent?'🔥 ':''}${esc(t.title)}</b>${timer(t)}${t.pending?'<span class="wr">⏳ بانتظار قبول '+esc(nm(t.pending.to))+'</span>':''}${t.rev&&t.rev.status==='pending'?'<span class="wr">🔎 بانتظار المراجعة</span>':''}</button>`}).join('')||'<div class="ok0 mu">لا توجد مهمة عندك الآن</div>';
   h+=`<div class="card sum"><div class="sec">مهامي الآن <span class="cnt z">${mine.length}</span></div>${rows}</div>`;
   S.mine=h;h='';
   const nx=[];
@@ -1820,7 +1827,7 @@ function lists(){
       else if(t.swap)b='<div class="mu">يوجد طلب تبديل معلّق، يتوقف التسليم حتى يُحسم</div>';
       else if(canHand(t))b=`${t.rev&&t.rev.status==='back'?'<div class="rd">↩️ أعادها المشرف للتعديل: '+esc(t.rev.reason||'')+'</div>':''}${er&&er.status==='ok'?'<div class="ok">تمت الموافقة على التسليم المبكر ✓</div>':''}${noteBoxHTML(t)}<div class="row" style="margin-top:8px"><button class="p" data-a="hand" data-id="${esc(t.id)}">${t.review&&!(t.rev&&t.rev.status==='ok')?'تسليم للمراجعة':lab}</button></div>`;
       else{const penOnThis=isPenActiveOnTask(t,me.id),pl=penOnThis?(t.penUntil-Date.now()):0,ml=t.startedAt+(t.minMs||0)-Date.now();
-        b=(pl>0?`<div class="rd">عقوبة: لا يمكنك التسليم قبل ${dur(pl)}</div>`:'')+(ml>0&&!(er&&er.status==='ok')?`<div class="wr">لا يمكن التسليم قبل ${dur(ml)} (الحد الأدنى)</div>`:'')+(pl<=0&&ml>0&&mcan('early')?(er&&er.status==='pending'?'<div class="wr">طلب التسليم المبكر بانتظار موافقة المشرف</div>':`${er&&er.status==='no'?'<div class="rd">رُفض طلب التسليم المبكر</div>':''}<div class="row"><input data-er="${esc(t.id)}" placeholder="سبب التسليم المبكر" style="flex:1"><button data-a="early" data-id="${esc(t.id)}">طلب تسليم مبكر</button></div>`):'')}
+        b=(pl>0?`<div class="rd">عقوبة: لا يمكنك التسليم قبل ${dur(pl)}</div>`:'')+(ml>0&&!(er&&er.status==='ok')?`<div class="wr">لا يمكن التسليم قبل ${dur(ml)} (الحد الأدنى)</div>`:'')+(pl<=0&&ml>0&&mcan('early')?(er&&er.status==='pending'?'<div class="wr">طلب التسليم المبكر بانتظار موافقة المشرف</div>':`${er&&er.status==='no'?'<div class="rd">رُفض طلب التسليم المبكر</div>':''}${fsec('er_'+t.id,'⚡ طلب تسليم مبكر',`<div class="row"><input data-er="${esc(t.id)}" placeholder="سبب التسليم المبكر" style="flex:1"><button data-a="early" data-id="${esc(t.id)}">إرسال الطلب</button></div>`,false)}`):'')}
       return `<div class="card cur${t.urgent?' urg':''}"><b>${t.urgent?'🔥 ':''}${esc(t.title)}${t.loop?' 🔁':''}</b>${t.urgent?' <span class="badge ubadge">عاجلة</span>':''}${t.desc?`<div class="mu">${esc(t.desc)}</div>`:''}<div>${timer(t)}</div>${prevNoteHTML(t)}${L&&L.type==='rej'&&L.from===me.id&&!t.pending?`<div class="rd">رفض ${esc(nm(L.to))} الاستلام — السبب: ${esc(L.reason)}</div>`:''}${L&&L.type==='swrej'&&L.from===me.id?`<div class="rd">رفض ${esc(nm(L.to))} التبديل — السبب: ${esc(L.reason)}</div>`:''}${b}${swapBlock(t)}</div>`;
     }).join('')||'<div class="mu">لا توجد مهام عندك الآن</div>');
 
