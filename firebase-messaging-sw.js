@@ -1,55 +1,42 @@
-importScripts('https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js');
-importScripts('https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js');
+// Service Worker للإشعارات: يعرض الإشعار مباشرة من حدث push،
+// بدون الحاجة لأي إعدادات تصل من الصفحة (تعمل حتى والتطبيق مغلق).
+self.addEventListener('install', () => self.skipWaiting());
+self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()));
 
-let fcmInitialized = false;
-
-function initFcm(config) {
-  if (fcmInitialized || !config || !config.apiKey || !config.projectId) return;
+self.addEventListener('push', (event) => {
+  let payload = {};
   try {
-    if (!firebase.apps.length) {
-      firebase.initializeApp(config);
-    }
-    const messaging = firebase.messaging();
-    messaging.onBackgroundMessage((payload) => {
-      const n = payload.notification || {};
-      const d = payload.data || {};
-      const title = n.title || d.title || 'سلسلة المهام';
-      const body = n.body || d.body || 'لديك تحديث جديد';
-      const url = d.url || './';
-      self.registration.showNotification(title, {
-        body,
-        dir: 'rtl',
-        lang: 'ar',
-        tag: d.tag || 'task-chain-push',
-        data: { url }
-      });
-    });
-    fcmInitialized = true;
+    payload = event.data ? event.data.json() : {};
   } catch (e) {
-    console.warn('SW FCM init error:', e);
+    try { payload = { data: { body: event.data.text() } }; } catch (e2) {}
   }
-}
-
-self.addEventListener('message', (event) => {
-  if (event.data && event.data.type === 'INIT_FCM' && event.data.config) {
-    initFcm(event.data.config);
-  }
+  const n = payload.notification || {};
+  const d = payload.data || {};
+  const title = n.title || d.title || 'سلسلة المهام';
+  const body = n.body || d.body || 'لديك تحديث جديد';
+  const url = d.url || './';
+  event.waitUntil(
+    self.registration.showNotification(title, {
+      body,
+      dir: 'rtl',
+      lang: 'ar',
+      tag: d.tag || 'task-chain-push',
+      renotify: true,
+      data: { url }
+    })
+  );
 });
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const targetUrl = (event.notification.data && event.notification.data.url) || './';
+  const raw = (event.notification.data && event.notification.data.url) || './';
+  const targetUrl = new URL(raw, self.registration.scope).href;
   event.waitUntil(
-    clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
-      for (const client of clientList) {
-        if ('focus' in client) {
-          if (targetUrl && targetUrl !== './') {
-            try { client.navigate(targetUrl); } catch (e) {}
-          }
-          return client.focus();
-        }
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+      for (const client of list) {
+        if ('focus' in client) return client.focus();
       }
-      if (clients.openWindow) return clients.openWindow(targetUrl);
+      if (self.clients.openWindow) return self.clients.openWindow(targetUrl);
     })
   );
 });
