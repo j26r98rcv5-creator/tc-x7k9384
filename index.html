@@ -447,8 +447,10 @@ async function enableWebPush(silent){
     if(!fcmForegroundBound){
       fcmForegroundBound = true;
       messaging.onMessage((payload) => {
-        const n = payload.notification || {};
-        ping((n.title ? n.title + ': ' : '') + (n.body || 'إشعار جديد'));
+        const n = payload.notification || {}, d = payload.data || {};
+        if(d.key){ loadSeen(); if(seen.has(d.key)) return; mark(d.key); }
+        const ti = n.title || d.title || '', bo = n.body || d.body || 'إشعار جديد';
+        ping((ti ? ti + ': ' : '') + bo);
       });
     }
     const vapidKey = (cfg && cfg.vapidKey ? String(cfg.vapidKey).trim() : '');
@@ -651,7 +653,8 @@ const PERMS={
   once:'إنشاء المهام العامة (لمرة واحدة) واعتماد إنجازها',
   review:'مراجعة واعتماد التسليم (للمهام المفعّلة عليها المراجعة) وإعادته للتعديل',
   pause:'إيقاف واستئناف عدّاد المهام مؤقتًا',
-  reset:'إعادة تعيين السلسلة وبدء دورة جديدة'
+  reset:'إعادة تعيين السلسلة وبدء دورة جديدة',
+  push:'إرسال إشعارات مخصصة (عنوان ومحتوى) للأعضاء'
 };
 const LEG={tcreate:'tasks',tmeta:'tasks',tedit:'tasks',tdelete:'tasks',tprop:'tasks',madd:'members',mapprove:'members',nrname:'members',mdel:'members',rcrit:'rate',review:'approve'};
 const effPerm=(u,k)=>{const p=(u&&u.perms)||{};if(p[k]!==undefined)return !!p[k];return LEG[k]?!!p[LEG[k]]:false};
@@ -1219,8 +1222,15 @@ function shell(v){
    <div id="draftCritsBox"></div>
    <div class="row" style="margin-top:8px"><button class="p" data-a="mk">إنشاء المهمة</button></div></div>`;
 
+  const pushForm=`<h2>📢 إرسال إشعار</h2><div class="card">
+   <div class="row"><input id="pushT" placeholder="عنوان الإشعار" maxlength="80" style="flex:1"></div>
+   <div class="row"><textarea id="pushB" placeholder="محتوى الإشعار" maxlength="300" rows="3" style="flex:1;width:100%"></textarea></div>
+   <div class="row"><span>إلى:</span><select id="pushA"><option value="all">الجميع (أعضاء ومشرفون)</option><option value="members">الأعضاء فقط</option><option value="sups">المشرفون فقط</option><option value="user">شخص محدد</option></select>
+   <select id="pushU" style="display:none">${users.filter(u=>isAct(u)&&u.id!==me.id).map(u=>`<option value="${esc(u.id)}">${esc(nm(u.id))}</option>`).join('')}</select></div>
+   <div class="mu">يصل الإشعار حتى لو كان التطبيق مغلقًا، خلال دقائق قليلة.</div>
+   <div class="row"><button class="p" data-a="sendPush">إرسال</button></div></div>`;
   const addP=`<div class="card"><h3>إضافة عضو</h3><div class="row"><input id="un" placeholder="اسم المستخدم"><input id="unick" placeholder="اللقب الظاهر (اختياري)"><input id="up" type="text" placeholder="كلمة السر"><button class="p" data-a="addu">إضافة</button></div></div>`;
-  const addS=`<div class="card"><div class="row"><input id="sn" placeholder="الاسم"><input id="sp" type="text" placeholder="كلمة السر"></div><div class="mu">الصلاحيات:</div>${Object.keys(PERMS).map(k=>`<label class="row"><input type="checkbox" data-pk="${k}"${['pw','mperm','punish','pts','shop','orders','nick','tdelete','mdel','rcrit','pause','reset'].includes(k)?'':' checked'}> ${PERMS[k]}</label>`).join('')}<button class="p" data-a="addsup">إضافة المشرف</button></div>`;
+  const addS=`<div class="card"><div class="row"><input id="sn" placeholder="الاسم"><input id="sp" type="text" placeholder="كلمة السر"></div><div class="mu">الصلاحيات:</div>${Object.keys(PERMS).map(k=>`<label class="row"><input type="checkbox" data-pk="${k}"${['pw','mperm','punish','pts','shop','orders','nick','tdelete','mdel','rcrit','pause','reset','push'].includes(k)?'':' checked'}> ${PERMS[k]}</label>`).join('')}<button class="p" data-a="addsup">إضافة المشرف</button></div>`;
   const propForm=`<h2>اقتراح مهمة</h2><div class="card"><div class="row"><input id="qt" placeholder="عنوان المهمة" style="flex:1"></div>
    <div class="row"><input id="qdesc" placeholder="وصف المهمة (اختياري)" style="flex:1"></div><div class="row"><span>مدة كل عضو:</span><input id="qd" type="number" min="1" value="1" style="width:80px"><select id="qu"><option value="60000">دقيقة</option><option value="3600000" selected>ساعة</option><option value="86400000">يوم</option></select></div><div class="mu">اختر الأعضاء الذين تريدهم معك بالترتيب (أنت الأول تلقائيًا):</div><div id="pick"></div><div class="mu">الأعضاء المختارون (اضغط للإزالة):</div><div id="chain"></div><div class="row" style="margin-top:8px"><button class="p" data-a="propose">إرسال الاقتراح</button></div></div><h2>اقتراحاتي</h2><div id="myprops"></div>`;
   const bkCard=`<div class="card"><div class="row"><button data-a="exp">تصدير البيانات (ملف احتياطي)</button></div><div class="mu">استيراد نسخة احتياطية (يستبدل البيانات المتطابقة):</div><input type="file" id="impf" accept=".json,application/json"><details style="margin-top:10px"><summary class="mu" style="cursor:pointer">قواعد Firestore المقترحة لضمان الحفظ وعدم الرفض</summary><pre class="rules">rules_version = '2';
@@ -1280,7 +1290,7 @@ service cloud.firestore {
       body = fh2('set_main','الإعدادات','settings') +
              (me.role==='admin' ? fsec('set_bk','نسخة احتياطية',bkCard,false,true) + fsec('set_sup','المشرفون',fsec('set_addsup','➕ إضافة مشرف',addS,false)+'<div id="sups"></div>',true,true) : '');
     }else{
-      body = (me.role==='admin' ? fh2('pp_app','الاعتراضات','appeals') : '') + ((can('mapprove')||can('nrname')) ? fh2('pp_join','طلبات الانضمام وتغيير الأسماء','joins') : '') +
+      body = (can('push') ? pushForm : '') + (me.role==='admin' ? fh2('pp_app','الاعتراضات','appeals') : '') + ((can('mapprove')||can('nrname')) ? fh2('pp_join','طلبات الانضمام وتغيير الأسماء','joins') : '') +
              (can('madd') ? '<h2>إضافة عضو</h2>' + addP : '') +
              (can('away') ? fh2('pp_away','طلبات الانسحاب المؤقت','aways') : '') +
              fh2('pp_mem','الأعضاء','members');
@@ -2435,9 +2445,10 @@ function lists(){
   const hb=$('#hb');if(hb){const n=homeCount();hb.textContent=n>9?'9+':(n||'')}
 }
 
+document.addEventListener('change',e=>{if(e.target&&e.target.id==='pushA'){const u=$('#pushU');if(u)u.style.display=e.target.value==='user'?'':'none'}});
 document.addEventListener('click',async e=>{
   const b=e.target.closest('[data-a]');if(!b||!db)return;const a=b.dataset.a,d=b.dataset;
-  const need={addu:'madd',delu:'mdel',mk:'tcreate',tstart:'tcreate',tmetasave:'tmeta',deltask:'tdelete',rate:'rate',force:'force',addsup:'own',delsup:'own',perm:'own',eok:'approve',eno:'approve',mv:'tedit',rmc:'tedit',addc:'tedit',swsup:'swap',swno:'swap',cfg:'own',saveLatePerCfg:'own',papp:'tprop',pno:'tprop',jok:'mapprove',jno:'mapprove',nrok:'nrname',nrno:'nrname',savenick:'nick',savetag:'nick',savesup:'own',copylink:'own',mpg:'mperm',mpu:'mperm',mpr:'mperm',aok:'away',ano:'away',awend:'away',pen:'punish',pencl:'punish',padj:'pts',saveSwapCost:'own',saveSkipCfg:'shop',addcrit:'rcrit',delcrit:'rcrit',tcadd:'rcrit',tcdel:'rcrit',tq:'tedit',ttimes:'tedit',tahsave:'tedit',saveAutoHandCfg:'own',saveVapidCfg:'own',exp:'own',shadd:'shop',shaddq:'shop',shsave:'shop',shvis:'shop',shdel:'shop',shcatadd:'shop',shcatdel:'shop',ook:'orders',ono:'orders',ratedel:d.p==='1'?null:'rate',dfadd:'rcrit',dfdel:'rcrit',tcdef:'rcrit',bgadd:'own',bocreate:'once',bocopy:'once',bgset:'own',bgoff:'own',bgauto:'own',bgautooff:'own',turg:'tedit',trev:'tedit',season:'own',promote:'own',demote:'own',pded:'pts',pausetask:'pause',cyc:'reset',lpsave:'tedit',lppsave:'tedit',lpoff:'tedit',shimgdel:'shop',rvok:'review',rvback:'review',apok:'own',apno:'own',shclr:'shop',audclear:'own'}[a];
+  const need={addu:'madd',delu:'mdel',mk:'tcreate',tstart:'tcreate',tmetasave:'tmeta',deltask:'tdelete',rate:'rate',force:'force',addsup:'own',delsup:'own',perm:'own',eok:'approve',eno:'approve',mv:'tedit',rmc:'tedit',addc:'tedit',swsup:'swap',swno:'swap',cfg:'own',saveLatePerCfg:'own',papp:'tprop',pno:'tprop',jok:'mapprove',jno:'mapprove',nrok:'nrname',nrno:'nrname',savenick:'nick',savetag:'nick',savesup:'own',copylink:'own',mpg:'mperm',mpu:'mperm',mpr:'mperm',aok:'away',ano:'away',awend:'away',pen:'punish',pencl:'punish',padj:'pts',saveSwapCost:'own',saveSkipCfg:'shop',addcrit:'rcrit',delcrit:'rcrit',tcadd:'rcrit',tcdel:'rcrit',tq:'tedit',ttimes:'tedit',tahsave:'tedit',saveAutoHandCfg:'own',saveVapidCfg:'own',sendPush:'push',exp:'own',shadd:'shop',shaddq:'shop',shsave:'shop',shvis:'shop',shdel:'shop',shcatadd:'shop',shcatdel:'shop',ook:'orders',ono:'orders',ratedel:d.p==='1'?null:'rate',dfadd:'rcrit',dfdel:'rcrit',tcdef:'rcrit',bgadd:'own',bocreate:'once',bocopy:'once',bgset:'own',bgoff:'own',bgauto:'own',bgautooff:'own',turg:'tedit',trev:'tedit',season:'own',promote:'own',demote:'own',pded:'pts',pausetask:'pause',cyc:'reset',lpsave:'tedit',lppsave:'tedit',lpoff:'tedit',shimgdel:'shop',rvok:'review',rvback:'review',apok:'own',apno:'own',shclr:'shop',audclear:'own'}[a];
   if(need&&!can(need))return toast('ليست لديك صلاحية لهذا الإجراء');
   const mn={propose:'propose',swreq:'swap',early:'early',awayreq:'away',prate:'prate',chpw:'chpw',reqNameChange:'chname',saveMyNick:'chnick',apsend:'appeal',apsendpen:'appeal',prsend:'penreq'}[a];
   if(mn&&!mcan(mn))return toast('هذه الميزة غير متاحة لك');
@@ -2933,7 +2944,7 @@ document.addEventListener('click',async e=>{
     else if(a==='promote'){
       const u=U(d.id);if(!u||u.role!=='member')return;
       if(!await askConfirm('هل أنت متأكد من ترقية '+nm(u.id)+' إلى مشرف؟ (صلاحياته الحساسة تبدأ متوقفة وتعدّلها من الإعدادات)'))return;
-      const R=['pw','mperm','punish','pts','shop','orders','nick','tdelete','mdel','rcrit','pause','reset'],perms={};
+      const R=['pw','mperm','punish','pts','shop','orders','nick','tdelete','mdel','rcrit','pause','reset','push'],perms={};
       Object.keys(PERMS).forEach(k=>perms[k]=!R.includes(k));
       await db.doc('users/'+u.id).update({role:'sup',perms});toast('تمت الترقية');
     }
@@ -3445,6 +3456,16 @@ document.addEventListener('click',async e=>{
       await db.doc('cfg/main').set({vapidKey:v},{merge:true});
       toast(v?'تم حفظ مفتاح VAPID':'تم مسح مفتاح VAPID');
       if(v && window.Notification && Notification.permission==='granted') await enableWebPush(true);
+    }
+    else if(a==='sendPush'){
+      const t=(($('#pushT')||{}).value||'').trim(),m=(($('#pushB')||{}).value||'').trim(),aud=($('#pushA')||{}).value||'all',uid=(aud==='user'?(($('#pushU')||{}).value||''):'');
+      if(!t||!m)return toast('اكتب عنوان الإشعار ومحتواه');
+      if(aud==='user'&&!uid)return toast('اختر الشخص');
+      if(!await askConfirm('إرسال هذا الإشعار الآن؟'))return;
+      await db.collection('pushQueue').add({kind:'custom',title:t,body:m,aud,uid,by:me.id,at:Date.now(),status:'pending'});
+      audit('push','أرسل إشعارًا: '+t);
+      $('#pushT').value='';$('#pushB').value='';
+      toast('تمت إضافة الإشعار للإرسال ✓');
     }
     else if(a==='x'){b.parentElement.remove()}
     else if(a==='delu'){const u=U(d.id);if(!u||u.role!=='member')return;if(!await askConfirm('هل أنت متأكد من حذف العضو «'+nm(d.id)+'» نهائيًا؟',{danger:true}))return;const an=rnm(d.id);await db.doc('users/'+d.id).delete();chain=chain.filter(x=>x!==d.id);audit('del','حذف العضو '+an)}
