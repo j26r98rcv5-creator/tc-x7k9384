@@ -1463,7 +1463,7 @@ function ev(e){
   })[e.type]||'';
 }
 
-function periodFrom(p){const d=new Date();d.setHours(0,0,0,0);if(p==='w')return d.setDate(d.getDate()-(d.getDay()-(+(cfg.weekStart??6))+7)%7);if(p==='m')return new Date(d.getFullYear(),d.getMonth(),1).getTime();if(p==='all')return honorFrom();return 0}
+function periodFrom(p){const d=new Date();d.setHours(0,0,0,0);if(p==='d')return d.getTime();if(p==='w')return d.setDate(d.getDate()-(d.getDay()-(+(cfg.weekStart??6))+7)%7);if(p==='m')return new Date(d.getFullYear(),d.getMonth(),1).getTime();if(p==='all')return honorFrom();return 0}
 function stats(p){return statsRange(periodFrom(p),Infinity)}
 function statsRange(from,to){
   const m={};
@@ -1610,7 +1610,7 @@ function pointsPanelHTML(){
     </div>`;
   }).join('') : members.map(u=>`<div class="card"><div class="top"><b>${esc(nm(u.id))}</b><span class="badge">${bal(u.id)} نقطة</span></div></div>`).join('');
 
-  const bInfo=(me.role==='sup'&&(U(me.id)||me).budget!=null)?`<div class="card cur"><b>رصيد التوزيع المتبقي لديك: ${(U(me.id)||me).budget} نقطة</b><div class="mu">كل إضافة نقاط لعضو تُخصم من هذا الرصيد${(()=>{const a=(U(me.id)||me).auto;return a&&a.amt>0?' · يُضاف لك تلقائيًا '+a.amt+(a.per==='m'?' كل شهر':' كل أسبوع'):''})()}، وتواصل مع المالك لزيادته.</div></div>`:'';
+  const bInfo=(me.role==='sup'&&(U(me.id)||me).budget!=null)?`<div class="card cur"><b>رصيد التوزيع المتبقي لديك: ${(U(me.id)||me).budget} نقطة</b><div class="mu">كل إضافة نقاط لعضو تُخصم من هذا الرصيد${(()=>{const a=(U(me.id)||me).auto;return a&&a.amt>0?' · يُضاف لك تلقائيًا '+a.amt+(' '+perL(a.per)):''})()}، وتواصل مع المالك لزيادته.</div></div>`:'';
   return bInfo + (costBox ? fsec('pts_cfg','⚙️ إعدادات النقاط والتبديل',costBox,false) : '') + fsec('pts_mem','👥 أرصدة الأعضاء'+(can('pts')?' وتعديلها':''),(adjBox || '<div class="mu">لا يوجد أعضاء</div>'),true);
 }
 
@@ -1944,7 +1944,7 @@ function staffHomeHTML(){
   const budU=users.filter(u=>u.role==='sup'&&(me.role==='admin'||u.id===me.id));
   const bals=mem.map(u=>[u,bal(u.id)]).sort((a,b)=>b[1]-a[1]),tot=bals.reduce((a,x)=>a+x[1],0);
   h+=`<div class="card sum"><div class="sec">💰 الأرصدة</div>`+
-     (budU.length?`<div class="sec" style="margin-top:2px">${me.role==='admin'?'المتبقي عند المشرفين (رصيد التوزيع)':'المتبقي عندك (رصيد التوزيع)'}</div>${budU.map(u=>`<div class="sr"><b>${esc(nm(u.id))}</b>${u.auto&&u.auto.amt>0?`<span class="mu">🔁 +${u.auto.amt}/${u.auto.per==='m'?'شهر':'أسبوع'}</span>`:''}<span class="badge" style="margin-inline-start:auto">${u.budget==null?'بلا حد':u.budget+' نقطة'}</span></div>`).join('')}`:'')+
+     (budU.length?`<div class="sec" style="margin-top:2px">${me.role==='admin'?'المتبقي عند المشرفين (رصيد التوزيع)':'المتبقي عندك (رصيد التوزيع)'}</div>${budU.map(u=>`<div class="sr"><b>${esc(nm(u.id))}</b>${u.auto&&u.auto.amt>0?`<span class="mu">🔁 +${u.auto.amt}/${u.auto.per==='m'?'شهر':u.auto.per==='d'?'يوم':'أسبوع'}</span>`:''}<span class="badge" style="margin-inline-start:auto">${u.budget==null?'بلا حد':u.budget+' نقطة'}</span></div>`).join('')}`:'')+
      `<div class="sec">عند الأعضاء <span class="cnt z">المجموع ${tot}</span></div>`+
      (bals.length?`<div>${bals.map(([u,v])=>`<span class="chip">${esc(nm(u.id))} <b class="${v<0?'rd':'ok'}">${v}</b></span>`).join('')}</div>`:'<div class="ok0 mu">لا يوجد أعضاء</div>')+
      srow('💰','إدارة الأرصدة','points')+`</div>`;
@@ -2052,8 +2052,10 @@ document.addEventListener('click',e=>{
 });
 
 
-const nextAuto=a=>{const d=new Date(a.last||periodFrom(a.per));if(a.per==='m')d.setMonth(d.getMonth()+1);else d.setDate(d.getDate()+7);return d.getTime()};
-const autoN=(a,cur)=>{const l=a.last||0;if(a.per==='m'){const A=new Date(l),B=new Date(cur);return (B.getFullYear()-A.getFullYear())*12+B.getMonth()-A.getMonth()}return Math.round((cur-l)/604800000)};
+const perL=p=>p==='m'?'كل شهر':p==='d'?'كل يوم':'كل أسبوع';
+const perA=p=>p==='m'?'شهري':p==='d'?'يومي':'أسبوعي';
+const nextAuto=a=>{const d=new Date(a.last||periodFrom(a.per));if(a.per==='m')d.setMonth(d.getMonth()+1);else if(a.per==='d')d.setDate(d.getDate()+1);else d.setDate(d.getDate()+7);return d.getTime()};
+const autoN=(a,cur)=>{const l=a.last||0;if(a.per==='m'){const A=new Date(l),B=new Date(cur);return (B.getFullYear()-A.getFullYear())*12+B.getMonth()-A.getMonth()}if(a.per==='d')return Math.round((cur-l)/86400000);return Math.round((cur-l)/604800000)};
 let _autoAt=0;
 async function autoTopup(){
   if(!me||!staff()||Date.now()-_autoAt<60000)return;
@@ -2070,7 +2072,7 @@ async function autoTopup(){
         const b=d.budget;let nb=b+au.amt*n;if(au.cap>0)nb=Math.min(nb,Math.max(b,au.cap));
         add=nb-b;tx.update(ref,{budget:nb,auto:{...au,last:cur}});
       });
-      if(add>0)audit('pts','تعبئة تلقائية لرصيد توزيع '+rnm(u.id)+': +'+add+' نقطة ('+(u.auto.per==='m'?'شهري':'أسبوعي')+')');
+      if(add>0)audit('pts','تعبئة تلقائية لرصيد توزيع '+rnm(u.id)+': +'+add+' نقطة ('+perA(u.auto.per)+')');
     }catch(e){console.warn('autoTopup',e)}
   }
 }
@@ -2096,7 +2098,7 @@ function lists(){
       return `<div class="card"><div class="top"><b>${esc(nm(u.id))}</b><span class="mu">التقييم: ${avg(u.id)} · الرصيد: ${bal(u.id)} · 🔥 ${(u.streak||{}).cur||0}</span></div>${lowRun(u)?'<div class="rd">⚠️ آخر 3 تقييمات سيئة (نجمتان أو أقل)</div>':''}${u.away&&u.away.status==='ok'?`<div class="${isUserAwayNow(u)?'wr':'mu'}">⏸ انسحاب مؤقت معتمد (${esc(awayRangeLabel(u.away))}${u.away.fee?' · '+u.away.fee+' نقطة':''})${isUserAwayNow(u)?' — فعّال الآن':''}</div>`:''}${nickEdit}${tagEdit}${pwRow(u)}${mpRow}${me.role==='admin'?`<div class="row"><button data-a="promote" data-id="${id}">⬆️ ترقية إلى مشرف</button></div>`:''}<div class="row"><button data-a="pcx" data-id="${id}">${ed['pc'+u.id]?'إغلاق بطاقة الأداء':'📇 بطاقة الأداء'}</button></div>${ed['pc'+u.id]?perfHTML(u.id):''}${can('mdel')?`<div class="row"><button class="d" data-a="delu" data-id="${id}">حذف العضو</button></div>`:''}</div>`;
     }).join('')||'<div class="mu">لا يوجد أعضاء</div>');
 
-    put('#sups',users.filter(u=>u.role==='sup'||(u.role==='admin'&&u.id===me.id)).map(u=>`<div class="card"><div class="top"><b>${esc(nm(u.id))}</b><span class="badge">${u.role==='admin'?'مالك':'مشرف'}</span></div><div class="row"><input data-sn="${esc(u.id)}" value="${esc(u.name)}" placeholder="الاسم" style="flex:1;min-width:110px"><input data-snk="${esc(u.id)}" value="${esc(u.nickname||'')}" placeholder="اللقب" style="flex:1;min-width:110px"><button class="p" data-a="savesup" data-id="${esc(u.id)}">حفظ الاسم واللقب</button></div>${u.role==='sup'?fsec('sp_'+u.id,'🔐 الصلاحيات والرصيد',Object.keys(PERMS).map(k=>`<label class="row"><input type="checkbox" data-a="perm" data-id="${esc(u.id)}" data-k="${k}"${effPerm(u,k)?' checked':''}> ${PERMS[k]}</label>`).join('')+`<div class="row"><span class="mu">رصيد التوزيع المتبقي: <b>${u.budget==null?'بلا حد':u.budget}</b></span><input type="number" min="0" data-bg="${esc(u.id)}" placeholder="الكمية" style="width:90px"><button class="p" data-a="bgadd" data-id="${esc(u.id)}">إضافة للرصيد</button><button data-a="bgset" data-id="${esc(u.id)}">تعيين</button>${u.budget!=null?`<button data-a="bgoff" data-id="${esc(u.id)}">إلغاء الحد</button>`:''}</div>${(()=>{const au=u.auto&&u.auto.amt>0?u.auto:null;return `<div class="row"><span class="mu">🔁 تعبئة تلقائية:</span><input type="number" min="1" data-ba="${esc(u.id)}" value="${au?au.amt:''}" placeholder="نقاط" style="width:75px"><select data-bp="${esc(u.id)}" style="width:105px"><option value="w"${au&&au.per==='m'?'':' selected'}>كل أسبوع</option><option value="m"${au&&au.per==='m'?' selected':''}>كل شهر</option></select><input type="number" min="0" data-bc="${esc(u.id)}" value="${au&&au.cap?au.cap:''}" placeholder="السقف" style="width:75px"><button class="p" data-a="bgauto" data-id="${esc(u.id)}">${au?'تحديث':'تفعيل'}</button>${au?`<button data-a="bgautooff" data-id="${esc(u.id)}">إيقاف</button>`:''}</div><div class="mu">${au?'مفعّلة: +'+au.amt+' '+(au.per==='m'?'كل شهر':'كل أسبوع')+(au.cap?' (لا يتجاوز الرصيد '+au.cap+')':'')+' · الإضافة التالية '+when(nextAuto(au)):'السقف اختياري (فارغ = بلا سقف). تحتاج رصيدًا محددًا للمشرف أولاً، وتقدر تضيف يدويًا بأي وقت بزر «إضافة للرصيد».'}</div>`})()}<div class="row"><span class="mu">أقصى نقاط في كل تعديل (0 = بلا حد):</span><input type="number" min="0" data-lim="${esc(u.id)}" value="${(u.perms||{}).ptsMax||0}" style="width:90px"></div>`,false):'<div class="mu">كل الصلاحيات</div>'}${pwRow(u)}${u.role==='sup'?`<div class="row"><button class="d" data-a="delsup" data-id="${esc(u.id)}">حذف المشرف</button><button data-a="demote" data-id="${esc(u.id)}">⬇️ تخفيض لعضو</button></div>`:''}</div>`).join(''));
+    put('#sups',users.filter(u=>u.role==='sup'||(u.role==='admin'&&u.id===me.id)).map(u=>`<div class="card"><div class="top"><b>${esc(nm(u.id))}</b><span class="badge">${u.role==='admin'?'مالك':'مشرف'}</span></div><div class="row"><input data-sn="${esc(u.id)}" value="${esc(u.name)}" placeholder="الاسم" style="flex:1;min-width:110px"><input data-snk="${esc(u.id)}" value="${esc(u.nickname||'')}" placeholder="اللقب" style="flex:1;min-width:110px"><button class="p" data-a="savesup" data-id="${esc(u.id)}">حفظ الاسم واللقب</button></div>${u.role==='sup'?fsec('sp_'+u.id,'🔐 الصلاحيات',Object.keys(PERMS).map(k=>`<label class="row"><input type="checkbox" data-a="perm" data-id="${esc(u.id)}" data-k="${k}"${effPerm(u,k)?' checked':''}> ${PERMS[k]}</label>`).join('')+`<div class="row"><span class="mu">أقصى نقاط في كل تعديل (0 = بلا حد):</span><input type="number" min="0" data-lim="${esc(u.id)}" value="${(u.perms||{}).ptsMax||0}" style="width:90px"></div>`,false)+fsec('sb_'+u.id,'💰 الرصيد والتعبئة التلقائية',`<div class="row"><span class="mu">رصيد التوزيع المتبقي: <b>${u.budget==null?'بلا حد':u.budget}</b></span><input type="number" min="0" data-bg="${esc(u.id)}" placeholder="الكمية" style="width:90px"><button class="p" data-a="bgadd" data-id="${esc(u.id)}">إضافة للرصيد</button><button data-a="bgset" data-id="${esc(u.id)}">تعيين</button>${u.budget!=null?`<button data-a="bgoff" data-id="${esc(u.id)}">إلغاء الحد</button>`:''}</div>${(()=>{const au=u.auto&&u.auto.amt>0?u.auto:null;return `<div class="row"><span class="mu">🔁 تعبئة تلقائية:</span><input type="number" min="1" data-ba="${esc(u.id)}" value="${au?au.amt:''}" placeholder="نقاط" style="width:75px"><select data-bp="${esc(u.id)}" style="width:105px"><option value="d"${au&&au.per==='d'?' selected':''}>كل يوم</option><option value="w"${au&&au.per!=='m'&&au.per!=='d'||!au?' selected':''}>كل أسبوع</option><option value="m"${au&&au.per==='m'?' selected':''}>كل شهر</option></select><input type="number" min="0" data-bc="${esc(u.id)}" value="${au&&au.cap?au.cap:''}" placeholder="السقف" style="width:75px"><button class="p" data-a="bgauto" data-id="${esc(u.id)}">${au?'تحديث':'تفعيل'}</button>${au?`<button data-a="bgautooff" data-id="${esc(u.id)}">إيقاف</button>`:''}</div><div class="mu">${au?'مفعّلة: +'+au.amt+' '+perL(au.per)+(au.cap?' (لا يتجاوز الرصيد '+au.cap+')':'')+' · الإضافة التالية '+when(nextAuto(au)):'السقف اختياري (فارغ = بلا سقف). تحتاج رصيدًا محددًا للمشرف أولاً، وتقدر تضيف يدويًا بأي وقت بزر «إضافة للرصيد».'}</div>`})()}`,false):'<div class="mu">كل الصلاحيات</div>'}${pwRow(u)}${u.role==='sup'?`<div class="row"><button class="d" data-a="delsup" data-id="${esc(u.id)}">حذف المشرف</button><button data-a="demote" data-id="${esc(u.id)}">⬇️ تخفيض لعضو</button></div>`:''}</div>`).join(''));
     put('#aways',
       (users.filter(u=>u.away&&u.away.status==='pending').map(u=>`<div class="card cur">
         <div class="top"><b>${esc(nm(u.id))}</b><span class="badge">رصيده: ${bal(u.id)} نقطة</span></div>
@@ -2877,11 +2879,11 @@ document.addEventListener('click',async e=>{
       const u=U(d.id);if(!u||u.role!=='sup')return;
       if(a==='bgautooff'){await db.doc('users/'+u.id).update({auto:null});audit('pts','أوقف التعبئة التلقائية لرصيد توزيع '+rnm(u.id));return toast('أُوقفت التعبئة التلقائية')}
       if(u.budget==null)return toast('عيّن رصيدًا للمشرف أولاً (زر تعيين) عشان تشتغل التعبئة التلقائية');
-      const g=k=>fi(k,d.id)||{},amt=Math.max(0,Math.round(+g('data-ba').value||0)),per=g('data-bp').value==='m'?'m':'w',cap=Math.max(0,Math.round(+g('data-bc').value||0));
+      const g=k=>fi(k,d.id)||{},amt=Math.max(0,Math.round(+g('data-ba').value||0)),per=({m:'m',d:'d'})[g('data-bp').value]||'w',cap=Math.max(0,Math.round(+g('data-bc').value||0));
       if(!(amt>0))return toast('اكتب عدد النقاط التلقائية');
       await db.doc('users/'+u.id).update({auto:{amt,per,cap,last:periodFrom(per)}});
-      audit('pts','فعّل تعبئة تلقائية لرصيد توزيع '+rnm(u.id)+': +'+amt+' '+(per==='m'?'كل شهر':'كل أسبوع')+(cap?' (سقف '+cap+')':''));
-      toast('فُعّلت التعبئة التلقائية: +'+amt+' '+(per==='m'?'كل شهر':'كل أسبوع'));
+      audit('pts','فعّل تعبئة تلقائية لرصيد توزيع '+rnm(u.id)+': +'+amt+' '+perL(per)+(cap?' (سقف '+cap+')':''));
+      toast('فُعّلت التعبئة التلقائية: +'+amt+' '+perL(per));
     }
     else if(a==='dfadd'){
       const v=(($('#dfnew')||{}).value||'').trim().slice(0,60);if(!v)return toast('اكتب اسم البند');
