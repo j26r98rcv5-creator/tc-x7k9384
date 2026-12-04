@@ -1081,7 +1081,7 @@ function layPanelHTML(keys,lab){
 function homeAssemble(S,role){
   const lab=HOME_LBL[role],lay=layGet(),fo=lay.fold||{};
   const keys=layApply(Object.keys(lab),lay.home,k=>k);
-  const top=layEdit?layPanelHTML(keys,lab):`<div class="layb"><button data-a="layedit">🔀 ترتيب الرئيسية والشريط</button></div>`;
+  const top=layEdit?layPanelHTML(keys,lab):`<div class="row" style="justify-content:space-between;margin-bottom:12px"><button data-a="layedit">🔀 ترتيب الرئيسية والشريط</button><button class="p" data-a="refreshApp">🔄 تحديث التطبيق</button></div>`;
   return top+keys.map(k=>S[k]?`<div class="hs${fo[k]===1?' cl':''}" data-hs="${k}">${S[k]}</div>`:'').join('');
 }
 document.addEventListener('click',e=>{
@@ -2372,6 +2372,12 @@ document.addEventListener('click',async e=>{
   if(mn&&!mcan(mn))return toast('هذه الميزة غير متاحة لك');
 
   try{
+    if(a==='refreshApp'){
+      const u=new URL(location.href);
+      u.searchParams.set('_refresh',String(Date.now()));
+      location.replace(u.toString());
+      return;
+    }
     if(a==='setup'||a==='addu'){
       const n=$(a==='setup'?'#n':'#un').value.trim();
       const nick=a==='addu'?($('#unick').value.trim()||n):n;
