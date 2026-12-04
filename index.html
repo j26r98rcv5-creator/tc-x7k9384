@@ -2928,8 +2928,14 @@ document.addEventListener('click',async e=>{
         handoffDay=+(g('data-thday').value);handoffTime=g('data-thtime').value;
         if(!Number.isInteger(handoffDay)||handoffDay<0||handoffDay>6||!nextWeekdayAt(handoffDay,handoffTime,t.startedAt||Date.now()))return toast('حدد يوم الأسبوع والساعة بشكل صحيح');
       }
-      await db.doc('tasks/'+t.id).update({minMs:mn,handoffAt:0,handoffDay:mode==='datetime'?handoffDay:null,handoffTime:mode==='datetime'?handoffTime:'',durMs:du});
-      audit('task','عدّل أوقات «'+t.title+'»: '+(mode==='datetime'?'السماح بالتسليم '+weekLabel(handoffDay,handoffTime):'أقل مدة قبل التسليم '+dur(mn))+'، مدة كل عضو '+dur(du));
+      // When switching an already-running task to weekday/time mode, restart the
+      // current holder's schedule anchor from the moment the setting is saved.
+      // This makes the first eligible weekday/time after saving the start of the
+      // current member's duration, instead of reusing the task's original start.
+      const timeUpdate={minMs:mn,handoffAt:0,handoffDay:mode==='datetime'?handoffDay:null,handoffTime:mode==='datetime'?handoffTime:'',durMs:du};
+      if(mode==='datetime' && t.status==='active') timeUpdate.startedAt=Date.now();
+      await db.doc('tasks/'+t.id).update(timeUpdate);
+      audit('task','عدّل أوقات «'+t.title+'»: '+(mode==='datetime'?'السماح بالتسليم '+weekLabel(handoffDay,handoffTime)+'، وتبدأ مدة العضو من الموعد القادم بعد حفظ الإعداد':'أقل مدة قبل التسليم '+dur(mn))+'، مدة كل عضو '+dur(du));
       toast('تم حفظ الأوقات');
     }
     else if(a==='saveAutoHandCfg'){
