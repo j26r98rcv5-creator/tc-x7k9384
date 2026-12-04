@@ -1487,7 +1487,7 @@ const put=(s,h,force)=>{const e=$(s);if(!e||(!force&&e.__h===h))return;const a=d
 const when=ts=>{try{return new Date(ts).toLocaleString('ar',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}catch(e){return ''}};
 const timer=t=>{const l=left(t),th=warnThr(t);return `<span class="${l<0?'rd':'wr'}">${t.pausedAt?'⏸ متوقف · ':''}${l<0?'متأخر '+dur(l):'متبقي '+dur(l)}${!t.pausedAt&&l>=0&&th>0&&l<=th?' ⚠️ قرب انتهاء الوقت':''}</span>`};
 
-const autoHandTxt = t => {const p=t&&t.pending,ah=getAutoHandMs(t);if(!p||!(ah>0)||t.pausedAt)return '';return `<span class="wr">⏱ تسليم تلقائي خلال <span data-cd="${p.at+ah}">${fmtCd(p.at+ah-Date.now())}</span></span>`};
+const autoHandTxt = t => {const p=t&&t.pending,ah=getAutoHandMs(t);if(!p||!(ah>0)||t.pausedAt)return '';return `<span class="wr" style="flex:0 0 100%;width:100%">⏱ تسليم تلقائي خلال <span data-cd="${p.at+ah}">${fmtCd(p.at+ah-Date.now())}</span></span>`};
 const getAutoHandMs = t => {
   if(t && typeof t.autoHandMs === 'number') return Math.max(0, t.autoHandMs);
   return Math.max(0, +(cfg.autoHandMs || 0));
