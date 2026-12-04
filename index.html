@@ -325,7 +325,7 @@ const sess=v=>{
 };
 
 function dur(ms){ms=Math.abs(ms);const m=Math.round(ms/60000);if(m>=1440)return Math.floor(m/1440)+' يوم '+(Math.floor(m%1440/60)?Math.floor(m%1440/60)+' س':'');if(m>=60)return Math.floor(m/60)+' س '+(m%60?m%60+' د':'');return m+' د'}
-const left=t=>t.startedAt+t.durMs-(t.pausedAt||Date.now());
+const left=t=>taskDurationBase(t)+t.durMs-(t.pausedAt||Date.now());
 const warnThr=t=>{const p=+(cfg.warnPct??20);return p>0?Math.min(t.durMs/2,Math.max(600000,t.durMs*p/100)):0};
 const stars=(r,t,i,can,crit,act)=>[1,2,3,4,5].map(v=>can?`<button class="star" data-a="${act||'rate'}" data-t="${t}" data-i="${i}" data-v="${v}" data-c="${esc(crit||'')}">${v<=r?'★':'☆'}</button>`:(v<=r?'★':'☆')).join('');
 
@@ -1377,7 +1377,7 @@ const swapIn=(c,a,b)=>{c=[...c];const i=c.indexOf(a),j=c.indexOf(b);if(i<0||j<0)
 async function advance(t,type,reason,now,opts){
   opts=opts||{};
   now=now||Date.now();
-  const r=route(t),cur=t.chain[t.idx],late=((t.rev&&t.rev.subAt)||t.pausedAt||now)>t.startedAt+t.durMs;
+  const r=route(t),cur=t.chain[t.idx],late=((t.rev&&t.rev.subAt)||t.pausedAt||now)>taskDurationBase(t)+t.durMs;
   const h=opts.noStats?[...(t.history||[])]:[...(t.history||[]),{uid:cur,to:r?r.uid:'',start:t.startedAt,end:now,late,...(t.hnote?{hnote:t.hnote}:{})}].slice(-250);
   let lgs=lg(t,type,cur,r?r.uid:'',reason);
   if(r&&r.skipped.length)lgs=[...lgs,{type:'skip',from:cur,to:'',reason:r.skipped.map(x=>nm(x)).join('، '),at:now}].slice(-50);
@@ -1405,7 +1405,7 @@ async function advance(t,type,reason,now,opts){
     if(amt>0)await db.collection('pts').add({uid:cur,amt,reason:'إنجاز مرحلة: '+t.title,kind:'stage',by:'',at:now});
     if(late){
       const subTs=(t.rev&&t.rev.subAt)||t.pausedAt||now;
-      const lateMs=Math.max(0, subTs-(t.startedAt+t.durMs));
+      const lateMs=Math.max(0, subTs-(taskDurationBase(t)+t.durMs));
       const ld=calcLateDeduct(t, lateMs);
       if(ld.pts>0)await db.collection('pts').add({uid:cur,amt:-ld.pts,reason:'خصم تأخير: '+t.title+(ld.detail?' ('+ld.detail+')':''),kind:'late',by:'',at:now});
     }
@@ -1536,6 +1536,8 @@ const weekOpts=(v=0)=>['الأحد','الإثنين','الثلاثاء','الأ�
 const nextWeekdayAt=(day,time,from=Date.now())=>{if(day===undefined||day===null||!/^([01]\d|2[0-3]):[0-5]\d$/.test(time||''))return 0;const [hh,mm]=time.split(':').map(Number),d=new Date(from);d.setHours(hh,mm,0,0);let add=(+day-d.getDay()+7)%7;if(add===0&&d.getTime()<=from)add=7;d.setDate(d.getDate()+add);return d.getTime()};
 const weekLabel=(day,time)=>['الأحد','الإثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'][+day]+' الساعة '+time;
 const taskHandoffAt=t=>t.handoffDay!==undefined&&t.handoffDay!==null?nextWeekdayAt(t.handoffDay,t.handoffTime,t.startedAt||Date.now()):(t.handoffAt||0);
+// In weekday/time mode, each member's duration clock starts at the scheduled handoff slot.
+const taskDurationBase=t=>(t.handoffDay!==undefined&&t.handoffDay!==null)?taskHandoffAt(t):(t.startedAt||Date.now());
 const timer=t=>{const l=left(t),th=warnThr(t);return `<span class="${l<0?'rd':'wr'}">${t.pausedAt?'⏸ متوقف · ':''}${l<0?'متأخر '+dur(l):'متبقي '+dur(l)}${!t.pausedAt&&l>=0&&th>0&&l<=th?' ⚠️ قرب انتهاء الوقت':''}</span>`};
 
 const autoHandTxt = t => {const p=t&&t.pending,ah=getAutoHandMs(t);if(!p||!(ah>0)||t.pausedAt)return '';return `<span class="wr" style="flex:0 0 100%;width:100%">⏱ تسليم تلقائي خلال <span data-cd="${p.at+ah}">${fmtCd(p.at+ah-Date.now())}</span></span>`};
@@ -2482,7 +2484,7 @@ document.addEventListener('click',async e=>{
       if(t.chain[t.idx]===me.id){
         const r=route({...t,cycleSkip:csk});
         const now=Date.now();
-        const h=[...(t.history||[]),{uid:me.id,to:r?r.uid:'',start:t.startedAt,end:now,late:now>t.startedAt+t.durMs,skippedBySelf:true}].slice(-250);
+        const h=[...(t.history||[]),{uid:me.id,to:r?r.uid:'',start:t.startedAt,end:now,late:now>taskDurationBase(t)+t.durMs,skippedBySelf:true}].slice(-250);
         const lgs=[...lg(t,'cskip',me.id,r?r.uid:'','حذف نفسه بالنقاط')];
         if(r&&r.skipped.length)lgs.push({type:'skip',from:me.id,to:'',reason:r.skipped.map(x=>nm(x)).join('، '),at:now});
         await db.doc('tasks/'+t.id).update({
@@ -3413,7 +3415,7 @@ document.addEventListener('click',async e=>{
       if(t.review&&!revOk){
         if(t.rev&&t.rev.status==='pending')return;
         const now=Date.now(),sub=(t.rev&&t.rev.subAt)||now;
-        await db.doc('tasks/'+t.id).update({rev:{status:'pending',subAt:sub,at:now,late:sub>t.startedAt+t.durMs},hnote:note,log:lg(t,'rvreq',me.id,'')});
+        await db.doc('tasks/'+t.id).update({rev:{status:'pending',subAt:sub,at:now,late:sub>taskDurationBase(t)+t.durMs},hnote:note,log:lg(t,'rvreq',me.id,'')});
         toast('أُرسل شغلك للمراجعة');
       }else{
         const nx=nextOf(t);
