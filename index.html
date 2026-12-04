@@ -899,11 +899,11 @@ function penLogHTML(){
   const fixOf=(a,uid)=>appeals.find(x=>x.kind==='penfix'&&x.reqId===a.id&&x.uid===uid);
   const imgOf=x=>x.img?pimgTag(x.img):'';
   const card=(head,t,inner)=>`<div class="card cur" style="margin:6px 0"><div class="top"><b>${head}</b><span class="mu">${when(t)}</span></div>${inner}</div>`;
-  const edBox=(id,t,text,amt)=>{
+  const edBox=(id,t,text,amt,reply)=>{
     if(!isSt)return '';
     if(!plOpen.has(id))return `<div class="row" style="margin-top:6px"><button data-a="plopen" data-id="${esc(id)}">✏️ تعديل</button></div>`;
-    const ed=prEd[id]||{},tx=ed.text!==undefined?ed.text:text,am=ed.amt!==undefined?ed.amt:amt;
-    return `<div class="card" style="margin:6px 0"><div class="mu">السبب:</div><input data-pre="text" data-id="${esc(id)}" value="${esc(String(tx))}" style="width:100%">${amt!==null?`<div class="row"><span>الخصم:</span><input type="number" min="1" data-pre="amt" data-id="${esc(id)}" value="${esc(String(am))}" style="width:90px"><span>نقطة</span></div>`:''}<div class="row" style="margin-top:6px"><button class="p" data-a="plsave" data-id="${esc(id)}" data-t="${t}">حفظ</button><button data-a="plopen" data-id="${esc(id)}">إلغاء</button></div></div>`;
+    const ed=prEd[id]||{},tx=ed.text!==undefined?ed.text:text,am=ed.amt!==undefined?ed.amt:amt,rp=ed.rep!==undefined?ed.rep:(reply||'');
+    return `<div class="card" style="margin:6px 0"><div class="mu">السبب:</div><input data-pre="text" data-id="${esc(id)}" value="${esc(String(tx))}" style="width:100%">${amt!==null?`<div class="row"><span>الخصم:</span><input type="number" min="1" data-pre="amt" data-id="${esc(id)}" value="${esc(String(am))}" style="width:90px"><span>نقطة</span></div>`:''}<div class="mu" style="margin-top:6px">رد الإدارة (يظهر للعضو):</div><input data-pre="rep" data-id="${esc(id)}" value="${esc(String(rp))}" style="width:100%"><div class="row" style="margin-top:6px"><button class="p" data-a="plsave" data-id="${esc(id)}" data-t="${t}">حفظ</button><button data-a="plopen" data-id="${esc(id)}">إلغاء</button></div></div>`;
   };
   const E=[];
   if(isSt){
@@ -922,18 +922,18 @@ function penLogHTML(){
     if(x.t==='time'){
       const e=x.e,what='+'+dur(e.extraMs)+' × '+(e.times||1)+' ('+esc(e.taskTitle||'أي مهمة')+')';
       const st=e.canceled?'<span class="mu">🚫 أُلغيت</span>':'<span class="rd">⛔ عقوبة مدة</span>';
-      return card(isSt?'⛔ '+esc(nm(e.uid)):'⚖️ عقوبة عليك',e.at,`<div>«${esc(e.text||'')}»</div><div class="mu">${what}${isSt&&e.by?' · فرضها: '+esc(nm(e.by)):''}</div>${st}${imgOf(e)}${edBox(e.id,'time',e.text||'',null)}`);
+      return card(isSt?'⛔ '+esc(nm(e.uid)):'⚖️ عقوبة عليك',e.at,`<div>«${esc(e.text||'')}»</div><div class="mu">${what}${isSt&&e.by?' · فرضها: '+esc(nm(e.by)):''}</div>${st}${e.reply?`<div class="wr">📝 رد الإدارة: ${esc(e.reply)}</div>`:''}${imgOf(e)}${edBox(e.id,'time',e.text||'',null,e.reply)}`);
     }
     if(x.t==='ded'){
       const p=x.p;
-      return card(isSt?'➖ '+esc(nm(p.uid)):'⚖️ خصم عليك',p.at,`<div>«${esc(p.reason||'')}»</div><div class="rd">✅ نُفّذ الخصم: ${Math.abs(p.amt)} نقطة${isSt&&p.by?' · بواسطة '+esc(nm(p.by)):''}</div>${imgOf(p)}${edBox(p.id,'ded',p.reason||'',Math.abs(p.amt))}`);
+      return card(isSt?'➖ '+esc(nm(p.uid)):'⚖️ خصم عليك',p.at,`<div>«${esc(p.reason||'')}»</div><div class="rd">✅ نُفّذ الخصم: ${Math.abs(p.amt)} نقطة${isSt&&p.by?' · بواسطة '+esc(nm(p.by)):''}</div>${p.reply?`<div class="wr">📝 رد الإدارة: ${esc(p.reply)}</div>`:''}${imgOf(p)}${edBox(p.id,'ded',p.reason||'',Math.abs(p.amt),p.reply)}`);
     }
     const a=x.a,tg=a.targets||[];
     if(isSt){
       const st={pending:'<span class="wr">⏳ بانتظار القرار</span>',need_img:'<span class="wr">📷 بانتظار صورة من الطالب</span>',ok:'<span class="ok">✅ نُفّذ الخصم</span>',no:'<span class="rd">❌ رُفض الطلب</span>'}[a.status];
       const per=a.status==='fix'?tg.map(u=>{const f=fixOf(a,u),k=f?f.status:'open';return `<div class="mu">${esc(nm(u))}: ${k==='deducted'?'✅ نُفّذ الخصم':k==='cleared'?'⚪ صُحّح بدون خصم':k==='verify'?'🛠 طلب التحقق':'🛠 فترة تصحيح جارية'}</div>`}).join(''):'';
       const canEd=a.status==='ok'||a.status==='fix';
-      return card('📣 '+esc(nm(a.uid))+' ← '+esc(prNames(a)),a.decided||a.at,`<div>«${esc(a.text||'')}»</div><div class="mu">الخصم: ${esc(String(a.amt))} نقطة لكل عضو${a.by?' · القرار: '+esc(nm(a.by)):''}</div>${st||''}${per}${a.reply?`<div class="mu">رد الإدارة: ${esc(a.reply)}</div>`:''}${imgOf(a)}${canEd?edBox(a.id,'req',a.text||'',a.amt):''}`);
+      return card('📣 '+esc(nm(a.uid))+' ← '+esc(prNames(a)),a.decided||a.at,`<div>«${esc(a.text||'')}»</div><div class="mu">الخصم: ${esc(String(a.amt))} نقطة لكل عضو${a.by?' · القرار: '+esc(nm(a.by)):''}</div>${st||''}${per}${a.reply?`<div class="mu">رد الإدارة: ${esc(a.reply)}</div>`:''}${imgOf(a)}${canEd?edBox(a.id,'req',a.text||'',a.amt,a.reply):''}`);
     }
     if(x.own){
       let st;
@@ -1052,7 +1052,7 @@ function noteBoxHTML(t){
   return `<textarea data-hn="${esc(t.id)}" rows="2" style="width:100%;margin-top:6px" placeholder="ملاحظة للي بعدك${m===2?' (إجبارية)':' (اختيارية)'} — لخّص ما أنجزته">${esc(hnState[t.id]||'')}</textarea>`;
 }
 function prevNoteHTML(t){const e=(t.history||[]).slice(-1)[0];return e&&e.hnote&&e.to===me.id?`<div class="mu">📝 ملاحظة من ${esc(nm(e.uid))}: ${esc(e.hnote)}</div>`:''}
-function dedHTML(uid){const l=pts.filter(p=>p.uid===uid&&p.amt<0&&['late','manual','swap','away','gift_fee'].includes(p.kind)).sort((a,b)=>b.at-a.at).slice(0,10);return `<div class="card"><h3>نقاط خُصمت منك</h3>${l.map(p=>`<div class="rd">${p.amt} — ${esc(p.reason||'')} <span class="mu">${when(p.at)}</span></div>${p.img?pimgTag(p.img):''}`).join('')||'<div class="ok">لا توجد خصومات</div>'}</div>`}
+function dedHTML(uid){const l=pts.filter(p=>p.uid===uid&&p.amt<0&&['late','manual','swap','away','gift_fee'].includes(p.kind)).sort((a,b)=>b.at-a.at).slice(0,10);return `<div class="card"><h3>نقاط خُصمت منك</h3>${l.map(p=>`<div class="rd">${p.amt} — ${esc(p.reason||'')} <span class="mu">${when(p.at)}</span></div>${p.reply?`<div class="wr">📝 رد الإدارة: ${esc(p.reply)}</div>`:''}${p.img?pimgTag(p.img):''}`).join('')||'<div class="ok">لا توجد خصومات</div>'}</div>`}
 const honorMode=()=>+(cfg.honorMode||0);
 const honorFrom=()=>honorMode()===1?periodFrom('m'):honorMode()===2?periodFrom('w'):+(cfg.seasonStart||0);
 const ahDone=new Set();
@@ -1682,9 +1682,9 @@ function punishPanelHTML(){
     const myPen = me.pen;
     const myTaskPens = Object.values(me.taskPens||{}).filter(x=>x&&x.left>0);
     return penFixHTML() + `<div class="card">` +
-      (activeTasks.length ? activeTasks.map(t=>`<div class="rd">⛔ عقوبة نشطة على «${esc(t.title)}»: لا يمكنك تسليمها قبل ${dur(t.penUntil-Date.now())}${t.penReason?' — '+esc(t.penReason):''}</div>${t.penImg?pimgTag(t.penImg):''}`).join('') : '') +
-      (myPen ? `<div class="rd">عقوبة مجدولة: +${dur(myPen.extraMs)} لـ ${myPen.left} مرة — ${esc(myPen.reason)} (${myPen.taskTitle||'أي مهمة'})</div>${myPen.img?pimgTag(myPen.img):''}` : '') +
-      myTaskPens.map(tp=>`<div class="rd">عقوبة مجدولة على «${esc(tp.taskTitle)}»: +${dur(tp.extraMs)} لـ ${tp.left} مرة — ${esc(tp.reason)}</div>${tp.img?pimgTag(tp.img):''}`).join('') +
+      (activeTasks.length ? activeTasks.map(t=>`<div class="rd">⛔ عقوبة نشطة على «${esc(t.title)}»: لا يمكنك تسليمها قبل ${dur(t.penUntil-Date.now())}${t.penReason?' — '+esc(t.penReason):''}</div>${t.penReply?`<div class="wr">📝 رد الإدارة: ${esc(t.penReply)}</div>`:''}${t.penImg?pimgTag(t.penImg):''}`).join('') : '') +
+      (myPen ? `<div class="rd">عقوبة مجدولة: +${dur(myPen.extraMs)} لـ ${myPen.left} مرة — ${esc(myPen.reason)} (${myPen.taskTitle||'أي مهمة'})</div>${myPen.reply?`<div class="wr">📝 رد الإدارة: ${esc(myPen.reply)}</div>`:''}${myPen.img?pimgTag(myPen.img):''}` : '') +
+      myTaskPens.map(tp=>`<div class="rd">عقوبة مجدولة على «${esc(tp.taskTitle)}»: +${dur(tp.extraMs)} لـ ${tp.left} مرة — ${esc(tp.reason)}</div>${tp.reply?`<div class="wr">📝 رد الإدارة: ${esc(tp.reply)}</div>`:''}${tp.img?pimgTag(tp.img):''}`).join('') +
       (!activeTasks.length && !myPen && !myTaskPens.length ? '<div class="ok">لا توجد عقوبات عليك حالياً</div>' : '') +
       `</div>` + dedHTML(me.id) + penAppealHTML() + penLogHTML() + penReqFormHTML();
   }
@@ -1705,6 +1705,7 @@ function punishPanelHTML(){
       ${hasAny?`<div class="row" style="margin-top:6px"><button data-a="pencl" data-id="${id}">إلغاء العقوبة</button></div>`:''}
       ${fsec('pen_'+u.id,'⚙️ إجراءات العقوبة والخصم',`
       ${(can('punish')||can('pts'))?`<div class="row" style="margin-top:8px"><span class="mu">📷 صورة اختيارية تظهر للعضو:</span><input type="file" accept="image/*" data-pimg="${id}">${pImg[u.id]?'<span class="ok">✓ تم اختيار صورة</span>':''}</div>`:''}
+      <div class="row"><span class="mu">📝 رد الإدارة (يظهر للعضو، اختياري):</span><input data-prp="${id}" placeholder="ملاحظة أو توضيح للعضو" style="flex:1;min-width:140px"></div>
       ${can('pts')?`<div class="row"><input type="number" min="1" data-da="${id}" placeholder="نقاط" style="width:80px"><input data-dq="${id}" placeholder="سبب الخصم" style="flex:1;min-width:110px"><button class="d" data-a="pded" data-id="${id}">خصم نقاط</button></div>`:''}
       ${can('punish')?`<div class="row" style="margin-top:8px">
         <select data-ptask="${id}">${actTaskOpts}</select>
@@ -2533,11 +2534,12 @@ document.addEventListener('click',async e=>{
       const tn=Math.max(1,Math.round(+(fi('data-pt',d.id)||{}).value||1));
       const r=((fi('data-pr',d.id)||{}).value||'').trim().slice(0,300);
       if(!(ex>0)||r.length<2)return toast('اكتب مدة العقوبة وسببها');
-      const pen={extraMs:ex,left:tn,taskId,taskTitle,reason:r,at:Date.now(),by:me.id,img:pImg[d.id]||''};
+      const rpl=((fi('data-prp',d.id)||{}).value||'').trim().slice(0,300);
+      const pen={extraMs:ex,left:tn,taskId,taskTitle,reason:r,reply:rpl,at:Date.now(),by:me.id,img:pImg[d.id]||''};
       const ht=tasks.find(x=>x.status==='active'&&x.chain[x.idx]===u.id&&(taskId==='ANY'||x.id===taskId));
       if(ht){
         const baseTime=Math.max(Date.now(), ht.penUntil||0);
-        await db.doc('tasks/'+ht.id).update({penUntil:baseTime+ex,penTargetTaskId:taskId,penReason:r,penImg:pImg[d.id]||''});
+        await db.doc('tasks/'+ht.id).update({penUntil:baseTime+ex,penTargetTaskId:taskId,penReason:r,penReply:rpl,penImg:pImg[d.id]||''});
         pen.left=tn-1;
       }
       if(taskId!=='ANY'){
@@ -2547,7 +2549,8 @@ document.addEventListener('click',async e=>{
       }else{
         await db.doc('users/'+u.id).update({pen:pen.left>0?pen:null});
       }
-      await db.collection('penlog').add({kind:'time',uid:u.id,extraMs:ex,times:tn,taskTitle,text:r,by:me.id,img:pImg[d.id]||'',at:pen.at});
+      await db.collection('penlog').add({kind:'time',uid:u.id,extraMs:ex,times:tn,taskTitle,text:r,reply:rpl,by:me.id,img:pImg[d.id]||'',at:pen.at});
+      {const i3=fi('data-prp',d.id);if(i3)i3.value=''}
       delete pImg[d.id];
       audit('pen','فرض عقوبة على '+rnm(u.id)+': +'+dur(ex)+' × '+tn+' ('+taskTitle+') — '+r);
       toast('تم فرض العقوبة — لن يتمكن العضو من تسليم المهمة حتى ينتهي وقت العقوبة');
@@ -2580,10 +2583,10 @@ document.addEventListener('click',async e=>{
       const v=Math.round(+(fi('data-da',d.id)||{}).value||0),r=((fi('data-dq',d.id)||{}).value||'').trim().slice(0,200),mx=me.role==='sup'?((me.perms||{}).ptsMax||0):0;
       if(!(v>0)||r.length<2)return toast('اكتب عدد النقاط وسبب الخصم');
       if(mx>0&&v>mx)return toast('الحد الأقصى المسموح لك '+mx+' نقطة');
-      const o={uid:u.id,amt:-v,reason:r,kind:'manual',by:me.id,at:Date.now()};if(pImg[d.id])o.img=pImg[d.id];
+      const o={uid:u.id,amt:-v,reason:r,kind:'manual',by:me.id,at:Date.now()};if(pImg[d.id])o.img=pImg[d.id];const rpl=((fi('data-prp',d.id)||{}).value||'').trim().slice(0,300);if(rpl)o.reply=rpl;
       await db.collection('pts').add(o);delete pImg[d.id];
       audit('pts','خصم '+v+' نقطة من '+rnm(u.id)+' — '+r);
-      const i1=fi('data-da',d.id),i2=fi('data-dq',d.id);if(i1)i1.value='';if(i2)i2.value='';
+      const i1=fi('data-da',d.id),i2=fi('data-dq',d.id),i3=fi('data-prp',d.id);if(i1)i1.value='';if(i2)i2.value='';if(i3)i3.value='';
       toast('تم خصم النقاط');
     }
     else if(a==='shcatf'){
@@ -3120,6 +3123,7 @@ document.addEventListener('click',async e=>{
     else if(a==='plsave'){
       if(!(can('punish')||can('pts')))return;
       const ed=prEd[d.id]||{},mx=me.role==='sup'?((me.perms||{}).ptsMax||0):0;
+      const repOf=o=>String(ed.rep!==undefined?ed.rep:(o&&o.reply)||'').trim().slice(0,300);
       const syncPts=async(uid,oT,oA,at,nT,nA)=>{
         const p=pts.find(x=>x.kind==='manual'&&x.uid===uid&&x.reason==='عقوبة: '+oT&&x.amt===-oA&&Math.abs((x.at||0)-(at||0))<180000);
         if(p)await db.doc('pts/'+p.id).update({reason:'عقوبة: '+nT,amt:-nA});
@@ -3128,13 +3132,14 @@ document.addEventListener('click',async e=>{
         const e=penlog.find(x=>x.id===d.id);if(!e)return;
         const tx=String(ed.text!==undefined?ed.text:e.text||'').trim().slice(0,300);
         if(tx.length<2)return toast('اكتب السبب');
-        await db.doc('penlog/'+e.id).update({text:tx,editedBy:me.id,editedAt:Date.now()});
+        const rp=repOf(e);
+        await db.doc('penlog/'+e.id).update({text:tx,reply:rp,editedBy:me.id,editedAt:Date.now()});
         const u=U(e.uid);
         if(u){
-          if(u.pen&&u.pen.at===e.at)await db.doc('users/'+u.id).update({pen:{...u.pen,reason:tx}});
+          if(u.pen&&u.pen.at===e.at)await db.doc('users/'+u.id).update({pen:{...u.pen,reason:tx,reply:rp}});
           const tp=u.taskPens||{},k=Object.keys(tp).find(x=>tp[x]&&tp[x].at===e.at);
-          if(k)await db.doc('users/'+u.id).update({taskPens:{...tp,[k]:{...tp[k],reason:tx}}});
-          for(const ht of tasks.filter(x=>x.status==='active'&&x.chain[x.idx]===u.id&&(x.penUntil||0)>Date.now()&&x.penReason===e.text))await db.doc('tasks/'+ht.id).update({penReason:tx});
+          if(k)await db.doc('users/'+u.id).update({taskPens:{...tp,[k]:{...tp[k],reason:tx,reply:rp}}});
+          for(const ht of tasks.filter(x=>x.status==='active'&&x.chain[x.idx]===u.id&&(x.penUntil||0)>Date.now()&&x.penReason===e.text))await db.doc('tasks/'+ht.id).update({penReason:tx,penReply:rp});
         }
         audit('pen','عدّل سبب عقوبة على '+rnm(e.uid)+': '+tx);
       }else if(d.t==='ded'){
@@ -3142,7 +3147,7 @@ document.addEventListener('click',async e=>{
         const tx=String(ed.text!==undefined?ed.text:p.reason||'').trim().slice(0,200),am=Math.round(+(ed.amt!==undefined?ed.amt:Math.abs(p.amt))||0);
         if(tx.length<2||!(am>0))return toast('اكتب الخصم والسبب');
         if(mx>0&&am>mx)return toast('الحد الأقصى المسموح لك '+mx+' نقطة');
-        await db.doc('pts/'+p.id).update({reason:tx,amt:-am});
+        await db.doc('pts/'+p.id).update({reason:tx,amt:-am,reply:repOf(p)});
         audit('pts','عدّل خصمًا على '+rnm(p.uid)+': '+Math.abs(p.amt)+' ← '+am+' نقطة — '+tx);
       }else if(d.t==='req'){
         const ap=appeals.find(x=>x.id===d.id&&x.kind==='penreq');if(!ap||(ap.status!=='ok'&&ap.status!=='fix'))return;
@@ -3156,7 +3161,7 @@ document.addEventListener('click',async e=>{
             await db.doc('appeals/'+f.id).update({text:tx,amt:am});
           }
         }
-        await db.doc('appeals/'+ap.id).update({text:tx,amt:am,editedBy:me.id,editedAt:Date.now()});
+        await db.doc('appeals/'+ap.id).update({text:tx,amt:am,reply:repOf(ap),editedBy:me.id,editedAt:Date.now()});
         audit('pts','عدّل عقوبة طلبها '+rnm(ap.uid)+': '+ap.amt+' ← '+am+' نقطة — '+tx);
       }
       plOpen.delete(d.id);delete prEd[d.id];toast('تم حفظ التعديل');
