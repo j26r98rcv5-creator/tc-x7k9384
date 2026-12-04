@@ -129,6 +129,14 @@ button.sr:active{background:color-mix(in srgb,var(--ac) 10%,transparent)}
 .layb button{min-height:0;font-size:12.5px;padding:5px 11px;color:var(--mu)}
 .mvb{min-height:34px;padding:2px 14px}
 .card .fsec>div.fh{margin:8px 0 4px;font-size:14px;padding:8px 12px}
+
+.cmod-bg{position:fixed;inset:0;background:rgba(0,0,0,.52);z-index:200;display:flex;align-items:center;justify-content:center;padding:16px;animation:fadeIn .15s ease}
+.cmod{background:var(--card);color:var(--tx);border:1px solid var(--bd);border-radius:16px;max-width:390px;width:100%;padding:18px 18px 14px;box-shadow:0 12px 32px rgba(0,0,0,.28);text-align:start}
+.cmod h3{margin:0 0 8px;font-size:17px;display:flex;align-items:center;gap:8px}
+.cmod p{margin:0 0 14px;color:var(--mu);font-size:15px;line-height:1.65;white-space:pre-line}
+.cmod .row{justify-content:flex-end;margin:0;gap:8px}
+.cmod button{min-width:96px;font-weight:600}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
 </style>
 </head>
 <body>
@@ -244,6 +252,31 @@ function makeDb(c){
 </script>
 <script>
 const $=s=>document.querySelector(s);
+
+function askConfirm(msg, opts={}){
+  return new Promise(res=>{
+    const prev=document.getElementById('cmodWrap');if(prev)prev.remove();
+    const wrap=document.createElement('div');wrap.id='cmodWrap';wrap.className='cmod-bg';
+    const isDanger=!!opts.danger;
+    wrap.innerHTML=`<div class="cmod" role="dialog" aria-modal="true">
+      <h3>${opts.icon||(isDanger?'⚠️':'❓')} ${esc(opts.title||'تأكيد الإجراء')}</h3>
+      <p>${esc(msg)}</p>
+      <div class="row">
+        <button id="cmodCancel">${esc(opts.cancelText||'إلغاء')}</button>
+        <button id="cmodOk" class="${isDanger?'d':'p'}" style="${isDanger?'background:var(--rd);color:#fff;border-color:var(--rd)':''}">${esc(opts.okText||'نعم')}</button>
+      </div>
+    </div>`;
+    document.body.appendChild(wrap);
+    const done=v=>{wrap.remove();document.removeEventListener('keydown',onKey);res(v)};
+    const onKey=e=>{if(e.key==='Escape')done(false);else if(e.key==='Enter'){e.preventDefault();done(true)}};
+    document.addEventListener('keydown',onKey);
+    wrap.onclick=e=>{if(e.target===wrap)done(false)};
+    wrap.querySelector('#cmodCancel').onclick=()=>done(false);
+    wrap.querySelector('#cmodOk').onclick=()=>done(true);
+    setTimeout(()=>{try{wrap.querySelector('#cmodOk').focus()}catch(e){}},10);
+  });
+}
+
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let db,users=[],tasks=[],me=null,chain=[],draftCrits=[{id:'main',name:'التقييم العام',scope:'all',users:[]}],ready={u:0,t:0},view='';
 let showRealNames = storeGet('showRealNames') !== '0';
@@ -701,7 +734,7 @@ function doExport(){
 async function doImport(txt){
   const j=JSON.parse(txt);if(!j||!j.users)throw new Error('bad');
   if(users.length&&!(me&&me.role==='admin'))return toast('الاستيراد متاح للمالك فقط');
-  if(users.length&&!confirm('سيتم استبدال البيانات المتطابقة. متابعة؟'))return;
+  if(users.length&&!await askConfirm('سيتم استبدال البيانات المتطابقة من النسخة الاحتياطية. هل أنت متأكد؟',{danger:true}))return;
   for(const [c,arr] of [['users',j.users],['tasks',j.tasks],['pts',j.pts],['shop',j.shop],['orders',j.orders],['once',j.once],['appeals',j.appeals],['penlog',j.penlog]])for(const o of(arr||[])){const {id,...r}=o;if(id)await db.doc(c+'/'+id).set(r)}
   if(j.cfg)await db.doc('cfg/main').set(j.cfg,{merge:true});
   toast('تم الاستيراد');
@@ -2347,7 +2380,7 @@ document.addEventListener('click',async e=>{
       if(u.status==='pending')return lmsg('طلبك بانتظار موافقة المشرف','wr');
       if(u.status==='rejected')return lmsg('تم رفض طلبك'+(u.reason?': '+u.reason:''));
       me=u;sess(u.id);view='';
-    }else if(a==='logout'){me=null;sess(null);view='';seenFor=null;tab='tasks';$('#alerts').innerHTML='';if(auditUnsub){try{auditUnsub()}catch(x){}auditUnsub=null}audits=[]}
+    }else if(a==='logout'){if(!await askConfirm('هل أنت متأكد من تسجيل الخروج؟'))return;me=null;sess(null);view='';seenFor=null;tab='tasks';$('#alerts').innerHTML='';if(auditUnsub){try{auditUnsub()}catch(x){}auditUnsub=null}audits=[]}
     else if(a==='tab'){tab=d.k;chain=[];view=''}
     else if(a==='lm'){lmode=d.k;view=''}
     else if(a==='togReal'){showRealNames=!showRealNames;storeSet('showRealNames',showRealNames?'1':'0');view=''}
@@ -2360,13 +2393,14 @@ document.addEventListener('click',async e=>{
       if(ex)await db.doc('users/'+ex.id).update(data);else await db.collection('users').add(data);
       lmode='in';view='';toast('تم إرسال طلبك، انتظر موافقة المشرف ثم سجّل الدخول');
     }
-    else if(a==='jok'){await db.doc('users/'+d.id).update({status:'ok',reason:''});audit('mem','قبل طلب انضمام '+rnm(d.id))}
+    else if(a==='jok'){if(!await askConfirm('هل أنت متأكد من قبول انضمام «'+nm(d.id,{forceReal:true})+'»؟'))return;await db.doc('users/'+d.id).update({status:'ok',reason:''});audit('mem','قبل طلب انضمام '+rnm(d.id))}
     else if(a==='jno'){
       const i=[...document.querySelectorAll('[data-r]')].find(x=>x.dataset.r===d.id),r=i?i.value.trim().slice(0,300):'';
       if(r.length<2)return toast('اكتب سبب الرفض');
+      if(!await askConfirm('هل أنت متأكد من رفض طلب انضمام «'+nm(d.id,{forceReal:true})+'»؟',{danger:true}))return;
       await db.doc('users/'+d.id).update({status:'rejected',reason:r});audit('mem','رفض طلب انضمام '+rnm(d.id)+' — '+r);
     }
-    else if(a==='nrok'){
+    else if(a==='nrok'){if(!await askConfirm('هل أنت متأكد من الموافقة على تغيير اسم العضو؟'))return;
       const u=U(d.id);if(!u||!u.nameReq)return;
       audit('mem','وافق على تغيير اسم '+u.name+' إلى '+u.nameReq.newName);
       await db.doc('users/'+u.id).update({name:u.nameReq.newName,nameReq:{...u.nameReq,status:'ok',by:me.id,at:Date.now()}});
@@ -2375,6 +2409,7 @@ document.addEventListener('click',async e=>{
     else if(a==='nrno'){
       const u=U(d.id);if(!u||!u.nameReq)return;
       const i=[...document.querySelectorAll('[data-r]')].find(x=>x.dataset.r===d.id),r=i?i.value.trim().slice(0,300):'';
+      if(!await askConfirm('هل أنت متأكد من رفض طلب تغيير الاسم؟',{danger:true}))return;
       await db.doc('users/'+u.id).update({nameReq:{...u.nameReq,status:'no',reason:r,by:me.id,at:Date.now()}});audit('mem','رفض تغيير اسم '+rnm(u.id));
     }
     else if(a==='savenick'){
@@ -2411,7 +2446,7 @@ document.addEventListener('click',async e=>{
       $('#newCritName').value='';
       toast('تمت إضافة بند التقييم');
     }
-    else if(a==='delcrit'){
+    else if(a==='delcrit'){if(!await askConfirm('هل أنت متأكد من حذف بند التقييم هذا؟',{danger:true}))return;
       const curList=getCriteria().filter(c=>c.id!==d.id);
       if(!curList.length)return toast('يجب بقاء بند واحد على الأقل');
       await db.doc('cfg/main').set({criteria:curList},{merge:true});
@@ -2435,7 +2470,7 @@ document.addEventListener('click',async e=>{
       const price=Math.max(0,+(cfg.selfSkipPrice??15));
       const pend=orders.filter(o=>o.uid===me.id&&o.status==='pending').reduce((x,o)=>x+o.price,0);
       if(bal(me.id)-pend<price)return toast('رصيدك غير كافٍ');
-      if(!confirm('خصم '+price+' نقطة لحذف نفسك من الدورة الحالية في «'+t.title+'»؟'))return;
+      if(!await askConfirm('هل أنت متأكد من خصم '+price+' نقطة لحذف نفسك من الدورة الحالية في «'+t.title+'»؟'))return;
       if(price>0)await db.collection('pts').add({uid:me.id,amt:-price,reason:'حذف النفس من الدورة الحالية: '+t.title,kind:'self_skip',by:me.id,at:Date.now()});
       const csk={...(t.cycleSkip||{}),[me.id]:true};
       if(t.chain[t.idx]===me.id){
@@ -2461,11 +2496,12 @@ document.addEventListener('click',async e=>{
       await db.collection('tasks').add({title,desc,chain:[me.id,...chain.filter(x=>x!==me.id)],idx:0,durMs,startedAt:0,status:'proposed',history:[],log:[],pending:null,loop:false,minMs:0,proposedBy:me.id,createdAt:Date.now()});
       $('#qt').value='';if($('#qdesc'))$('#qdesc').value='';chain=[];toast('تم إرسال اقتراحك للمشرفين');
     }
-    else if(a==='papp'){const t=tasks.find(x=>x.id===d.id);if(!t||t.status!=='proposed')return;await db.doc('tasks/'+t.id).update({status:'active',startedAt:Date.now()});audit('task','وافق على اقتراح المهمة «'+t.title+'»')}
+    else if(a==='papp'){const t=tasks.find(x=>x.id===d.id);if(!t||t.status!=='proposed')return;if(!await askConfirm('هل أنت متأكد من الموافقة على المهمة المقترحة «'+t.title+'» وبدئها؟'))return;await db.doc('tasks/'+t.id).update({status:'active',startedAt:Date.now()});audit('task','وافق على اقتراح المهمة «'+t.title+'»')}
     else if(a==='pno'){
       const t=tasks.find(x=>x.id===d.id);if(!t||t.status!=='proposed')return;
       const i=[...document.querySelectorAll('[data-r]')].find(x=>x.dataset.r===d.id),r=i?i.value.trim().slice(0,300):'';
       if(r.length<2)return toast('اكتب سبب الرفض');
+      if(!await askConfirm('هل أنت متأكد من رفض اقتراح المهمة «'+t.title+'»؟',{danger:true}))return;
       await db.doc('tasks/'+t.id).update({status:'rejected',reason:r});audit('task','رفض اقتراح المهمة «'+t.title+'» — '+r);
     }
     else if(a==='tq'){const t=tasks.find(x=>x.id===d.id);if(!t)return;await db.doc('tasks/'+t.id).update({noQ:!t.noQ});audit('task',(t.noQ?'أظهر':'أخفى')+' ترتيب الانتظار في «'+t.title+'»')}
@@ -2490,24 +2526,26 @@ document.addEventListener('click',async e=>{
       if(!fd||!td||!(fromMs>0))return toast('حدد تاريخ البداية والنهاية');
       if(toMs<fromMs)return toast('تاريخ النهاية يجب أن يكون بعد أو يساوي تاريخ البداية');
       if(r.length<2)return toast('اكتب سبب الانسحاب المؤقت');
+      if(!await askConfirm('هل أنت متأكد من إرسال طلب الانسحاب المؤقت ('+awayRangeLabel({fromDate:fd,toDate:td})+')؟'))return;
       await db.doc('users/'+me.id).update({away:{fromDate:fd,toDate:td,fromMs,toMs,status:'pending',reason:r,at:Date.now()}});
       toast('تم إرسال طلب الانسحاب المؤقت للمراجعة');
     }
     else if(a==='awcancel'){
-      if(!me.away||(me.away.status!=='pending'&&me.away.status!=='confirm'))return;
+      if(!me.away||(me.away.status!=='pending'&&me.away.status!=='confirm'))return;if(!await askConfirm('هل أنت متأكد من إلغاء طلب الانسحاب المؤقت؟',{danger:true}))return;
       await db.doc('users/'+me.id).update({away:null});
       toast('تم إلغاء طلب الانسحاب');
     }
     else if(a==='awconfirm'){
       if(!me.away||me.away.status!=='confirm')return;
       const fee=Math.max(0,Math.round(+me.away.fee||0));
+      if(!await askConfirm(fee>0?'هل أنت متأكد من الموافقة على الانسحاب المؤقت وخصم '+fee+' نقطة من رصيدك؟':'هل أنت متأكد من تأكيد الانسحاب المؤقت؟'))return;
       if(await applyAway(me,fee,me.away.by||'auto',me.away.reason||'')){
         toast(fee>0?'تمت الموافقة وخصم '+fee+' نقطة وتفعيل الانسحاب المؤقت':'تمت الموافقة وتفعيل الانسحاب المؤقت');
       }
     }
     else if(a==='awend'){
       const u=U(d.id);if(!u||!u.away)return;
-      if(!confirm('إنهاء الانسحاب المؤقت للعضو '+nm(u.id)+' الآن؟'))return;
+      if(!await askConfirm('هل أنت متأكد من إنهاء الانسحاب المؤقت للعضو '+nm(u.id)+' الآن؟',{danger:true}))return;
       await db.doc('users/'+u.id).update({away:null});
       for(const t of tasks.filter(x=>x.status==='active'&&x.chain[x.idx]===u.id&&x.awayHoldPrompt)){
         await db.doc('tasks/'+t.id).update({awayHoldPrompt:false});
@@ -2518,6 +2556,7 @@ document.addEventListener('click',async e=>{
     else if(a==='aok'){
       const u=U(d.id);if(!u||!u.away||u.away.status!=='pending')return;
       const fee=Math.max(0,Math.round(+(fi('data-afee',d.id)||{}).value||0));
+      if(!await askConfirm('هل أنت متأكد من تحديد رسوم الانسحاب المؤقت لـ '+nm(u.id)+' بـ '+fee+' نقطة؟'))return;
       await db.doc('users/'+u.id).update({away:{...u.away,fee,status:'confirm',by:me.id,quotedAt:Date.now()}});
       audit('mem','حدد نقاط انسحاب '+rnm(u.id)+' ('+awayRangeLabel(u.away)+') بـ '+fee+' نقطة وأرسله للعضو للموافقة');
       toast('تم تحديد النقاط ('+fee+' نقطة) وإرسال الطلب للعضو للموافقة');
@@ -2525,6 +2564,7 @@ document.addEventListener('click',async e=>{
     else if(a==='ano'){
       const u=U(d.id);if(!u||!u.away||u.away.status!=='pending')return;
       const r=((fi('data-r',d.id)||{}).value||'').trim().slice(0,300);if(r.length<2)return toast('اكتب سبب الرفض');
+      if(!await askConfirm('هل أنت متأكد من رفض طلب الانسحاب المؤقت لـ '+nm(u.id)+'؟',{danger:true}))return;
       await db.doc('users/'+u.id).update({away:{...u.away,status:'no',reason:r,by:me.id,decidedAt:Date.now()}});
       audit('mem','رفض انسحاب '+rnm(u.id)+' — '+r);
       toast('تم رفض طلب الانسحاب');
@@ -2536,7 +2576,7 @@ document.addEventListener('click',async e=>{
     }
     else if(a==='awwithdraw'){
       const t=tasks.find(x=>x.id===d.id);if(!t||t.status!=='active'||t.chain[t.idx]!==me.id)return;
-      if(!confirm('الانسحاب من «'+t.title+'»؟ لن تُحتسب لك هذه المرحلة وستنتقل مباشرة للي بعدك.'))return;
+      if(!await askConfirm('هل أنت متأكد من الانسحاب من «'+t.title+'»؟ لن تُحتسب لك هذه المرحلة وستنتقل مباشرة للي بعدك.',{danger:true}))return;
       await advance(t,'awwithdraw','انسحب بسبب الانسحاب المؤقت',Date.now(),{noStats:true});
       toast('تم انسحابك من المهمة وانتقلت للي بعدك دون أن تُحتسب عليك');
     }
@@ -2549,6 +2589,7 @@ document.addEventListener('click',async e=>{
       const tn=Math.max(1,Math.round(+(fi('data-pt',d.id)||{}).value||1));
       const r=((fi('data-pr',d.id)||{}).value||'').trim().slice(0,300);
       if(!(ex>0)||r.length<2)return toast('اكتب مدة العقوبة وسببها');
+      if(!await askConfirm('هل أنت متأكد من فرض عقوبة على '+nm(u.id)+' (+'+dur(ex)+' × '+tn+' على '+taskTitle+')؟',{danger:true}))return;
       const rpl=((fi('data-prp',d.id)||{}).value||'').trim().slice(0,300);
       const pen={extraMs:ex,left:tn,taskId,taskTitle,reason:r,reply:rpl,at:Date.now(),by:me.id,img:pImg[d.id]||''};
       const ht=tasks.find(x=>x.status==='active'&&x.chain[x.idx]===u.id&&(taskId==='ANY'||x.id===taskId));
@@ -2570,7 +2611,7 @@ document.addEventListener('click',async e=>{
       audit('pen','فرض عقوبة على '+rnm(u.id)+': +'+dur(ex)+' × '+tn+' ('+taskTitle+') — '+r);
       toast('تم فرض العقوبة — لن يتمكن العضو من تسليم المهمة حتى ينتهي وقت العقوبة');
     }
-    else if(a==='pencl'){
+    else if(a==='pencl'){const _pu=U(d.id);if(!_pu)return;if(!await askConfirm('هل أنت متأكد من إلغاء العقوبة عن '+nm(_pu.id)+'؟',{danger:true}))return;
       const u=U(d.id);if(!u)return;
       await db.doc('users/'+u.id).update({pen:null,taskPens:{}});
       for(const ht of tasks.filter(x=>x.status==='active'&&x.chain[x.idx]===u.id&&(x.penUntil||0)>Date.now())){
@@ -2585,6 +2626,7 @@ document.addEventListener('click',async e=>{
       const v=Math.round(+(fi('data-pa',d.id)||{}).value||0),r=((fi('data-pq',d.id)||{}).value||'').trim().slice(0,200),sg=+d.k,mx=me.role==='sup'?((me.perms||{}).ptsMax||0):0;
       if(!(v>0)||r.length<2)return toast('اكتب عدد النقاط والسبب');
       if(mx>0&&v>mx)return toast('الحد الأقصى المسموح لك '+mx+' نقطة');
+      if(!await askConfirm('هل أنت متأكد من '+(sg>0?'إضافة ':'خصم ')+v+' نقطة '+(sg>0?'إلى ':'من ')+nm(u.id)+'؟',{danger:sg<0}))return;
       const myB=me.role==='sup'?(U(me.id)||me).budget:null;
       if(sg>0&&myB!=null&&v>myB)return toast('رصيد التوزيع المتبقي لديك '+myB+' نقطة فقط');
       await db.collection('pts').add({uid:u.id,amt:sg*v,reason:r,kind:'manual',by:me.id,at:Date.now()});
@@ -2598,6 +2640,7 @@ document.addEventListener('click',async e=>{
       const v=Math.round(+(fi('data-da',d.id)||{}).value||0),r=((fi('data-dq',d.id)||{}).value||'').trim().slice(0,200),mx=me.role==='sup'?((me.perms||{}).ptsMax||0):0;
       if(!(v>0)||r.length<2)return toast('اكتب عدد النقاط وسبب الخصم');
       if(mx>0&&v>mx)return toast('الحد الأقصى المسموح لك '+mx+' نقطة');
+      if(!await askConfirm('هل أنت متأكد من خصم '+v+' نقطة من '+nm(u.id)+'؟',{danger:true}))return;
       const o={uid:u.id,amt:-v,reason:r,kind:'manual',by:me.id,at:Date.now()};if(pImg[d.id])o.img=pImg[d.id];const rpl=((fi('data-prp',d.id)||{}).value||'').trim().slice(0,300);if(rpl)o.reply=rpl;
       await db.collection('pts').add(o);delete pImg[d.id];
       audit('pts','خصم '+v+' نقطة من '+rnm(u.id)+' — '+r);
@@ -2620,7 +2663,7 @@ document.addEventListener('click',async e=>{
     else if(a==='shcatdel'){
       const c = d.c||'';
       if(!c) return;
-      if(!confirm('حذف التصنيف «'+c+'»؟ المنتجات المرتبطة به ستبقى بدون تصنيف.')) return;
+      if(!await askConfirm('هل أنت متأكد من حذف التصنيف «'+c+'»؟ المنتجات المرتبطة به ستبقى بدون تصنيف.',{danger:true})) return;
       const nextCats = getShopCats().filter(x=>x!==c);
       await db.doc('cfg/main').set({shopCats:nextCats},{merge:true});
       for(const p of shop.filter(x=>(x.cat||'').trim()===c)){
@@ -2662,25 +2705,27 @@ document.addEventListener('click',async e=>{
       await db.doc('shop/'+d.id).update(upd);toast('تم حفظ المنتج');audit('shop','عدّل المنتج «'+name+'»');
     }
     else if(a==='shvis'){const p=shop.find(x=>x.id===d.id);if(!p)return;await db.doc('shop/'+p.id).update({visible:p.visible===false});audit('shop',(p.visible===false?'أظهر':'أخفى')+' المنتج «'+p.name+'»')}
-    else if(a==='shdel'){if(!confirm('حذف هذا المنتج؟'))return;const sp=shop.find(x=>x.id===d.id);await db.doc('shop/'+d.id).delete();audit('del','حذف المنتج «'+(sp?sp.name:'؟')+'»')}
+    else if(a==='shdel'){const sp0=shop.find(x=>x.id===d.id);if(!await askConfirm('هل أنت متأكد من حذف المنتج «'+(sp0?sp0.name:'')+'»؟',{danger:true}))return;const sp=shop.find(x=>x.id===d.id);await db.doc('shop/'+d.id).delete();audit('del','حذف المنتج «'+(sp?sp.name:'؟')+'»')}
     else if(a==='buy'){
       const p=shop.find(x=>x.id===d.id);if(!p||p.visible===false||me.role!=='member')return;
       const os=offerState(p);if(os.expired)return toast('انتهى هذا العرض');if(os.out)return toast('نفدت الكمية');
       const pend=orders.filter(o=>o.uid===me.id&&o.status==='pending').reduce((x,o)=>x+o.price,0);
       if(bal(me.id)-pend<p.price)return toast('رصيدك غير كافٍ');
-      if(!confirm('طلب شراء «'+p.name+'» بـ '+p.price+' نقطة؟'))return;
+      if(!await askConfirm('هل أنت متأكد من طلب شراء «'+p.name+'» مقابل '+p.price+' نقطة؟'))return;
       await db.collection('orders').add({uid:me.id,pid:p.id,name:p.name,price:p.price,status:'pending',reason:'',at:Date.now()});toast('تم إرسال طلب الشراء للمشرف');
     }
     else if(a==='ook'){
       const o=orders.find(x=>x.id===d.id);if(!o||o.status!=='pending')return;
       if(bal(o.uid)<o.price)return toast('رصيد العضو لم يعد كافيًا');
       const sp=shop.find(x=>x.id===o.pid);if(sp&&+sp.stock>0&&orders.filter(x=>x.pid===sp.id&&x.status==='ok').length>=sp.stock)return toast('نفدت كمية هذا المنتج، ارفض الطلب');
+      if(!await askConfirm('هل أنت متأكد من الموافقة على شراء '+nm(o.uid)+' لـ «'+o.name+'» وخصم '+o.price+' نقطة؟'))return;
       await db.doc('pts/ord_'+o.id).set({uid:o.uid,amt:-o.price,reason:'شراء: '+o.name,kind:'purchase',by:me.id,at:Date.now()});
       await db.doc('orders/'+o.id).update({status:'ok',by:me.id,decided:Date.now()});audit('shop','وافق على شراء '+rnm(o.uid)+' لـ «'+o.name+'» ('+o.price+' نقطة)');
     }
     else if(a==='ono'){
       const o=orders.find(x=>x.id===d.id);if(!o||o.status!=='pending')return;
       const r=((fi('data-r',d.id)||{}).value||'').trim().slice(0,300);if(r.length<2)return toast('اكتب سبب الرفض');
+      if(!await askConfirm('هل أنت متأكد من رفض طلب شراء '+nm(o.uid)+' لـ «'+o.name+'»؟',{danger:true}))return;
       await db.doc('orders/'+o.id).update({status:'no',reason:r,by:me.id,decided:Date.now()});audit('shop','رفض شراء '+rnm(o.uid)+' لـ «'+o.name+'» — '+r);
     }
     else if(a==='turg'||a==='trev'){
@@ -2696,9 +2741,11 @@ document.addEventListener('click',async e=>{
       if(a==='rvback'){
         const r=((fi('data-rv',d.id)||{}).value||'').trim().slice(0,300);
         if(r.length<2)return toast('اكتب ما المطلوب تعديله');
+        if(!await askConfirm('هل أنت متأكد من إعادة «'+t.title+'» إلى '+nm(h)+' للتعديل؟',{danger:true}))return;
         await db.doc('tasks/'+t.id).update({rev:{...t.rev,status:'back',reason:r,by:me.id,at:Date.now()},log:lg(t,'rvback',me.id,h,r)});
         audit('rev','أعاد «'+t.title+'» إلى '+rnm(h)+' للتعديل: '+r);
       }else{
+        if(!await askConfirm('هل أنت متأكد من اعتماد تسليم '+nm(h)+' في «'+t.title+'»؟'))return;
         const nx=nextOf(t),rev={...t.rev,status:'ok',by:me.id,okAt:Date.now()};
         if(!nx||nx===h)await advance({...t,rev},'done');
         else await db.doc('tasks/'+t.id).update({rev,pending:{to:nx,at:Date.now()},log:lg(t,'rvok',me.id,h,'')});
@@ -2715,7 +2762,7 @@ document.addEventListener('click',async e=>{
       if(day>0&&giftUsed(me.id)+v>day)return toast('تجاوزت حدك اليومي ('+day+' نقطة)');
       const pend=orders.filter(o=>o.uid===me.id&&o.status==='pending').reduce((x,o)=>x+o.price,0);
       const fee=giftFeeOf(v);if(bal(me.id)-pend<v+fee)return toast('رصيدك المتاح غير كافٍ (مع الرسوم '+fee+')');
-      if(!confirm('إرسال '+v+' نقطة إلى '+nm(u.id)+'\nالرسوم: '+fee+' نقطة\nإجمالي اللي يُخصم منك: '+(v+fee)+' نقطة\n\nتأكيد التحويل؟'))return;
+      if(!await askConfirm('هل أنت متأكد من إرسال '+v+' نقطة إلى '+nm(u.id)+'؟\nالرسوم: '+fee+' نقطة\nالإجمالي المخصوم منك: '+(v+fee)+' نقطة'))return;
       const now=Date.now();
       await db.collection('pts').add({uid:me.id,amt:-v,reason:'هدية إلى '+nm(u.id)+(note?': '+note:''),kind:'gift_out',by:me.id,to:u.id,at:now});
       await db.collection('pts').add({uid:u.id,amt:v,reason:'هدية من '+nm(me.id)+(note?': '+note:''),kind:'gift_in',by:me.id,from:me.id,at:now});
@@ -2732,10 +2779,12 @@ document.addEventListener('click',async e=>{
         if(appeals.some(x=>x.uid===me.id&&x.key===key))return toast('سبق أن اعترضت على هذا التقييم');
         const t=tasks.find(x=>x.id===d.t),e=t&&t.history[+d.i];if(!e||e.uid!==me.id)return;
         const rv=entryRating(e,t);
+        if(!await askConfirm('هل أنت متأكد من إرسال هذا الاعتراض للمالك؟'))return;
         await db.collection('appeals').add({uid:me.id,kind,key,taskId:t.id,idx:+d.i,taskTitle:t.title,text:txt,snap:'تقييم المشرف الحالي: '+(rv?rv.toFixed(1)+' ★':'—')+(e.note?' · ملاحظته: '+e.note:''),status:'pending',at:Date.now()});
       }else{
         if(appeals.some(x=>x.uid===me.id&&x.kind==='pen'&&x.status==='pending'))return toast('لديك اعتراض معلّق');
         const sum=penSummary(me);if(!sum)return toast('لا توجد عقوبة عليك');
+        if(!await askConfirm('هل أنت متأكد من إرسال اعتراضك على العقوبة للمالك؟'))return;
         await db.collection('appeals').add({uid:me.id,kind,key,text:txt,snap:'العقوبة: '+sum,status:'pending',at:Date.now()});
       }
       if(inp)inp.value='';
@@ -2745,6 +2794,7 @@ document.addEventListener('click',async e=>{
       const ap=appeals.find(x=>x.id===d.id);if(!ap||ap.status!=='pending')return;
       const r=((fi('data-apr',d.id)||{}).value||'').trim().slice(0,300);
       if(a==='apno'&&r.length<2)return toast('اكتب سبب الرفض');
+      if(!await askConfirm(a==='apok'?'هل أنت متأكد من قبول اعتراض '+nm(ap.uid)+'؟':'هل أنت متأكد من رفض اعتراض '+nm(ap.uid)+'؟',{danger:a==='apno'}))return;
       if(a==='apok'&&d.k==='cancel'&&ap.kind==='pen'){
         const u=U(ap.uid);
         if(u){
@@ -2763,19 +2813,20 @@ document.addEventListener('click',async e=>{
     else if(a==='audcat'){audCat=d.k;audMax=60}
     else if(a==='audmore'){audMax+=60}
     else if(a==='audclear'){
-      if(!confirm('مسح سجل التغييرات الإدارية بالكامل؟ لا يمكن التراجع.'))return;
+      if(!await askConfirm('هل أنت متأكد من مسح سجل التغييرات الإدارية بالكامل؟ لا يمكن التراجع عن هذا الإجراء.',{danger:true}))return;
       for(const x of audits.slice())await db.doc('audit/'+x.id).delete();
       toast('تم مسح السجل');
     }
     else if(a==='pausetask'){
       const t=tasks.find(x=>x.id===d.id);if(!t||t.status!=='active')return;
       const now=Date.now();
+      if(!await askConfirm(t.pausedAt?'هل أنت متأكد من استئناف عدّاد «'+t.title+'»؟':'هل أنت متأكد من إيقاف عدّاد «'+t.title+'» مؤقتًا؟'))return;
       if(t.pausedAt){const dd=now-t.pausedAt,u={pausedAt:0,startedAt:t.startedAt+dd,log:lg(t,'resume',me.id,'')};if((t.penUntil||0)>t.pausedAt)u.penUntil=t.penUntil+dd;await db.doc('tasks/'+t.id).update(u);audit('task','استأنف عدّاد «'+t.title+'»')}
       else{await db.doc('tasks/'+t.id).update({pausedAt:now,log:lg(t,'pause',me.id,'')});audit('task','أوقف عدّاد «'+t.title+'» مؤقتًا')}
     }
     else if(a==='cyc'){
       const t=tasks.find(x=>x.id===d.id);if(!t)return;
-      if(!confirm('بدء دورة جديدة لـ «'+t.title+'» من أول السلسلة؟'))return;
+      if(!await askConfirm('هل أنت متأكد من بدء دورة جديدة لـ «'+t.title+'» من أول السلسلة؟',{danger:true}))return;
       const sk={...(t.skip||{})},ch=t.base?[...t.base]:[...t.chain];let i=0;
       while(i<ch.length&&(sk[ch[i]]||0)>0){sk[ch[i]]--;i++}
       if(i>=ch.length)i=0;
@@ -2787,18 +2838,18 @@ document.addEventListener('click',async e=>{
     else if(a==='shimgdel'){await db.doc('shop/'+d.id).update({img:''});toast('تم حذف الصورة')}
     else if(a==='promote'){
       const u=U(d.id);if(!u||u.role!=='member')return;
-      if(!confirm('ترقية '+u.name+' إلى مشرف؟ (صلاحياته الحساسة تبدأ متوقفة وتعدّلها من الإعدادات)'))return;
+      if(!await askConfirm('هل أنت متأكد من ترقية '+nm(u.id)+' إلى مشرف؟ (صلاحياته الحساسة تبدأ متوقفة وتعدّلها من الإعدادات)'))return;
       const R=['pw','mperm','punish','pts','shop','orders','nick','tdelete','mdel','rcrit','pause','reset'],perms={};
       Object.keys(PERMS).forEach(k=>perms[k]=!R.includes(k));
       await db.doc('users/'+u.id).update({role:'sup',perms});toast('تمت الترقية');
     }
     else if(a==='demote'){
       const u=U(d.id);if(!u||u.role!=='sup')return;
-      if(!confirm('تخفيض '+u.name+' إلى عضو؟'))return;
+      if(!await askConfirm('هل أنت متأكد من تخفيض '+nm(u.id)+' إلى عضو؟',{danger:true}))return;
       await db.doc('users/'+u.id).update({role:'member',perms:null});toast('تم التخفيض');
     }
     else if(a==='season'){
-      if(!confirm('إنهاء الموسم الحالي وحفظ أبطال المراكز الثلاثة وبدء ترتيب جديد من الصفر؟ (رصيد المتجر لا يتأثر)'))return;
+      if(!await askConfirm('هل أنت متأكد من إنهاء الموسم الحالي وحفظ أبطال المراكز الثلاثة وبدء ترتيب جديد من الصفر؟ (رصيد المتجر لا يتأثر)',{danger:true}))return;
       const from=+(cfg.seasonStart||0),top=statsRange(from,Infinity).filter(x=>x.n>0).slice(0,3).map(x=>({uid:x.u.id,name:x.u.name,pts:x.pts,n:x.n}));
       await db.collection('honor').add({at:Date.now(),from,top});
       await db.doc('cfg/main').set({seasonStart:Date.now()},{merge:true});toast('بدأ موسم جديد');
@@ -2845,7 +2896,7 @@ document.addEventListener('click',async e=>{
       const h=t.history.map(x=>({...x})),e=h[+d.i];if(!e)return;
       const cid=d.c||'main',peer=d.p==='1';
       if(peer && me.role!=='admin' && !(me.role==='sup' && can('rate')) && !(me.role==='member' && (e.to===me.id || mcan('prate'))))return toast('ليس لديك صلاحية حذف هذا التقييم');
-      if(!confirm('حذف هذا التقييم؟'))return;
+      if(!await askConfirm('هل أنت متأكد من حذف هذا التقييم؟',{danger:true}))return;
       const k=peer?'pratings':'ratings',kt=peer?'prAt':'rAt',kr=peer?'prate':'rating';
       e[k]={...(e[k]||{})};delete e[k][cid];
       if(e[kt]){e[kt]={...e[kt]};delete e[kt][cid]}
@@ -2889,16 +2940,17 @@ document.addEventListener('click',async e=>{
       toast('تم حفظ إعداد التسليم التلقائي للمهمة');
     }
     else if(a==='mv'){const t=tasks.find(x=>x.id===d.id);if(!t)return;const i=+d.i,j=i+ +d.d;if(j<0||j>=t.chain.length)return;const nc=[...t.chain];[nc[i],nc[j]]=[nc[j],nc[i]];await setChain(t,nc,'تغيير الترتيب')}
-    else if(a==='rmc'){const t=tasks.find(x=>x.id===d.id);if(!t)return;if(t.chain.length<2)return toast('لا يمكن إزالة آخر عضو');await setChain(t,t.chain.filter((_,k)=>k!==+d.i),'إزالة '+nm(t.chain[+d.i]))}
+    else if(a==='rmc'){const t=tasks.find(x=>x.id===d.id);if(!t)return;if(t.chain.length<2)return toast('لا يمكن إزالة آخر عضو');if(!await askConfirm('هل أنت متأكد من إزالة '+nm(t.chain[+d.i])+' من سلسلة «'+t.title+'»؟',{danger:true}))return;await setChain(t,t.chain.filter((_,k)=>k!==+d.i),'إزالة '+nm(t.chain[+d.i]))}
     else if(a==='addc'){const t=tasks.find(x=>x.id===d.id),s=[...document.querySelectorAll('[data-c]')].find(x=>x.dataset.c===d.id);if(!t||!s||!s.value||t.chain.includes(s.value))return;await setChain(t,[...t.chain,s.value],'إضافة '+nm(s.value))}
     else if(a==='early'){
       const t=tasks.find(x=>x.id===d.id);if(!t||t.chain[t.idx]!==me.id||canHand(t))return;
       const i=[...document.querySelectorAll('[data-er]')].find(x=>x.dataset.er===d.id),r=i?i.value.trim().slice(0,300):'';
       if(r.length<2)return toast('اكتب سبب طلب التسليم المبكر');
+      if(!await askConfirm('هل أنت متأكد من إرسال طلب التسليم المبكر؟'))return;
       await db.doc('tasks/'+t.id).update({early:{at:Date.now(),status:'pending',reason:r},log:lg(t,'ereq',me.id,'',r)});
     }
     else if(a==='eok'||a==='eno'){
-      const t=tasks.find(x=>x.id===d.id);if(!t||!t.early||t.early.status!=='pending')return;
+      const t=tasks.find(x=>x.id===d.id);if(!t||!t.early||t.early.status!=='pending')return;if(!await askConfirm(a==='eok'?'هل أنت متأكد من الموافقة على التسليم المبكر؟':'هل أنت متأكد من رفض التسليم المبكر؟',{danger:a==='eno'}))return;
       await db.doc('tasks/'+t.id).update({early:{...t.early,status:a==='eok'?'ok':'no',by:me.id},log:lg(t,a,t.chain[t.idx],me.id)});
       audit('task',(a==='eok'?'وافق على':'رفض')+' التسليم المبكر لـ '+rnm(t.chain[t.idx])+' في «'+t.title+'»');
     }
@@ -2908,29 +2960,33 @@ document.addEventListener('click',async e=>{
       const cost=Math.max(0,+(cfg.swapCost||0));
       if(cost>0 && bal(me.id)<cost)return toast('رصيد نقاطك غير كافٍ ('+cost+' نقطة)');
       const perm=k.value==='perm';
+      if(!await askConfirm('هل أنت متأكد من طلب تبديل الدور مع '+nm(s.value)+' ('+(perm?'بشكل دائم':'لمرة واحدة')+(cost?' · '+cost+' نقطة':'')+')؟'))return;
       await db.doc('tasks/'+t.id).update({swap:{from:me.id,to:s.value,perm,at:Date.now()},log:lg(t,'swreq',me.id,s.value,(perm?'دائم':'مرة واحدة')+(cost?' · '+cost+' نقطة':' · مجاني'))});
     }
-    else if(a==='swcancel'){const t=tasks.find(x=>x.id===d.id);if(!t||!t.swap||t.swap.from!==me.id)return;await db.doc('tasks/'+t.id).update({swap:null,log:lg(t,'swcancel',me.id,t.swap.to)})}
+    else if(a==='swcancel'){const t=tasks.find(x=>x.id===d.id);if(!t||!t.swap||t.swap.from!==me.id)return;if(!await askConfirm('هل أنت متأكد من إلغاء طلب التبديل؟',{danger:true}))return;await db.doc('tasks/'+t.id).update({swap:null,log:lg(t,'swcancel',me.id,t.swap.to)})}
     else if(a==='swacc'){
       const t=tasks.find(x=>x.id===d.id),s=t&&t.swap;if(!s||s.to!==me.id||s.status==='sup')return;
       if(!t.chain.includes(s.from)||!t.chain.includes(s.to)){await db.doc('tasks/'+t.id).update({swap:null});return toast('لم يعد التبديل ممكنًا')}
+      if(!await askConfirm('هل أنت متأكد من قبول التبديل مع '+nm(s.from)+'؟'))return;
       if(cfg.swapApproval!==false)await db.doc('tasks/'+t.id).update({swap:{...s,status:'sup'},log:lg(t,'swok',s.from,me.id)});
       else await applySwap(t,true);
     }
     else if(a==='swsup'){
-      const t=tasks.find(x=>x.id===d.id),s=t&&t.swap;if(!s||s.status!=='sup')return;
+      const t=tasks.find(x=>x.id===d.id),s=t&&t.swap;if(!s||s.status!=='sup')return;if(!await askConfirm('هل أنت متأكد من الموافقة على التبديل بين '+nm(s.from)+' و'+nm(s.to)+'؟'))return;
       if(!t.chain.includes(s.from)||!t.chain.includes(s.to)){await db.doc('tasks/'+t.id).update({swap:null});return toast('لم يعد التبديل ممكنًا')}
       await applySwap(t,false);audit('task','وافق على تبديل أدوار '+rnm(s.from)+' و'+rnm(s.to)+' في «'+t.title+'»');
     }
     else if(a==='swno'){
       const t=tasks.find(x=>x.id===d.id),s=t&&t.swap;if(!s||s.status!=='sup')return;
       const i=[...document.querySelectorAll('[data-r]')].find(x=>x.dataset.r===t.id),r=i?i.value.trim().slice(0,300):'';
+      if(!await askConfirm('هل أنت متأكد من رفض طلب التبديل؟',{danger:true}))return;
       await db.doc('tasks/'+t.id).update({swap:null,log:lg(t,'swno',s.from,s.to,r)});audit('task','رفض تبديل أدوار '+rnm(s.from)+' و'+rnm(s.to)+' في «'+t.title+'»'+(r?' — '+r:''));
     }
     else if(a==='swrej'){
       const t=tasks.find(x=>x.id===d.id),s=t&&t.swap;if(!s||s.to!==me.id)return;
       const i=[...document.querySelectorAll('[data-r]')].find(x=>x.dataset.r===t.id),r=i?i.value.trim():'';
       if(r.length<2)return toast('اكتب سبب الرفض');
+      if(!await askConfirm('هل أنت متأكد من رفض التبديل مع '+nm(s.from)+'؟',{danger:true}))return;
       await db.doc('tasks/'+t.id).update({swap:null,log:lg(t,'swrej',s.from,me.id,r.slice(0,300))});
     }
     else if(a==='setpw'){
@@ -2971,13 +3027,13 @@ document.addEventListener('click',async e=>{
       const v=(($('#dfnew')||{}).value||'').trim().slice(0,60);if(!v)return toast('اكتب اسم البند');
       await db.doc('cfg/main').set({defCrits:[...defaultCrits(),{id:'c_'+Date.now(),name:v,scope:'all',users:[]}]},{merge:true});$('#dfnew').value='';
     }
-    else if(a==='dfdel'){
+    else if(a==='dfdel'){if(!await askConfirm('هل أنت متأكد من حذف هذا البند الافتراضي؟',{danger:true}))return;
       const dc=defaultCrits();if(dc.length<2)return toast('يجب بقاء بند واحد على الأقل');
       dc.splice(+d.i,1);await db.doc('cfg/main').set({defCrits:dc},{merge:true});
     }
     else if(a==='tcdef'){
       const t=tasks.find(x=>x.id===d.id);if(!t)return;
-      if(!confirm('استبدال بنود هذه المهمة بالبنود الافتراضية؟ التقييمات المسجلة سابقًا قد لا تظهر إذا تغيّرت أسماء البنود.'))return;
+      if(!await askConfirm('هل أنت متأكد من استبدال بنود هذه المهمة بالبنود الافتراضية؟ التقييمات المسجلة سابقًا قد لا تظهر إذا تغيّرت أسماء البنود.',{danger:true}))return;
       await db.doc('tasks/'+t.id).update({criteria:defaultCrits()});toast('تم تطبيق البنود الافتراضية');
     }
     else if(a==='bocreate'){
@@ -3047,6 +3103,7 @@ document.addEventListener('click',async e=>{
       if(text.length<2)return toast('اكتب سبب الطلب');
       if(imgMode==='req'&&!prF.img)return toast('إرفاق صورة إجباري في طلب العقوبة');
       if(appeals.filter(x=>x.uid===me.id&&x.kind==='penreq'&&(x.status==='pending'||x.status==='need_img')).length>=3)return toast('عندك 3 طلبات معلّقة، انتظر القرار فيها');
+      if(!await askConfirm('هل أنت متأكد من إرسال طلب العقوبة بخصم '+amt+' نقطة؟'))return;
       const docObj={uid:me.id,kind:'penreq',targets:tg,amt:Math.min(amt,10000),text,status:'pending',at:Date.now()};
       if(imgMode!=='off'&&prF.img)docObj.img=prF.img;
       await db.collection('appeals').add(docObj);
@@ -3079,6 +3136,7 @@ document.addEventListener('click',async e=>{
       const text=String(ed.text!==undefined?ed.text:ap.text||'').trim().slice(0,300),rep=String(ed.rep||'').trim().slice(0,300);
       if(a==='prno'){
         if(rep.length<2)return toast('اكتب سبب الرفض');
+        if(!await askConfirm('هل أنت متأكد من رفض طلب العقوبة؟',{danger:true}))return;
         await db.doc('appeals/'+ap.id).update({status:'no',reply:rep,by:me.id,decided:Date.now()});
         audit('pts','رفض طلب عقوبة من '+rnm(ap.uid)+' — '+rep);delete prEd[ap.id];toast('تم رفض الطلب');
       }else{
@@ -3086,6 +3144,7 @@ document.addEventListener('click',async e=>{
         if(!tg.length)return toast('اختر عضوًا واحدًا على الأقل');
         if(!(amt>0)||text.length<2)return toast('اكتب الخصم والسبب');
         if(mx>0&&amt>mx)return toast('الحد الأقصى المسموح لك '+mx+' نقطة');
+        if(!await askConfirm('هل أنت متأكد من اعتماد طلب العقوبة وخصم '+amt+' نقطة من كل عضو محدد؟',{danger:true}))return;
         await db.doc('appeals/'+ap.id).update({status:'ok',targets:tg,amt,text,reply:rep,by:me.id,decided:Date.now()});
         for(const uid of tg)await db.collection('pts').add({uid,amt:-amt,reason:'عقوبة: '+text,kind:'manual',by:me.id,at:Date.now()});
         audit('pts','اعتمد طلب عقوبة من '+rnm(ap.uid)+': خصم '+amt+' نقطة من '+tg.map(x=>rnm(x)).join('، ')+' — '+text);
@@ -3103,6 +3162,7 @@ document.addEventListener('click',async e=>{
       if(!(ms>0))return toast('حدد مدة التصحيح');
       if(rep.length<2)return toast('اكتب في خانة الرد ما المطلوب تصحيحه');
       if(mx>0&&amt>mx)return toast('الحد الأقصى المسموح لك '+mx+' نقطة');
+      if(!await askConfirm('هل أنت متأكد من إعطاء فترة تصحيح ('+dur(ms)+') بخصم محتمل '+amt+' نقطة؟'))return;
       const now=Date.now();
       await db.doc('appeals/'+ap.id).update({status:'fix',targets:tg,amt,text,reply:rep,by:me.id,decided:now,fixUntil:now+ms});
       for(const uid of tg)await db.collection('appeals').add({kind:'penfix',uid,reqId:ap.id,amt,text,note:rep,by:me.id,status:'open',fixUntil:now+ms,at:now});
@@ -3120,11 +3180,13 @@ document.addEventListener('click',async e=>{
       const ap=appeals.find(x=>x.id===d.id&&x.kind==='penfix');if(!ap||(ap.status!=='open'&&ap.status!=='verify'))return;
       const rep=String((prEd[ap.id]||{}).rep||'').trim().slice(0,300);
       if(a==='pfok'){
+        if(!await askConfirm('هل أنت متأكد من قبول تصحيح '+nm(ap.uid)+' وإلغاء الخصم؟'))return;
         await db.doc('appeals/'+ap.id).update({status:'cleared',reply:rep,by:me.id,decided:Date.now()});
         audit('pts','قبل تصحيح '+rnm(ap.uid)+' بدون خصم — '+ap.text);toast('تم قبول التصحيح بدون خصم');
       }else{
         const mx=me.role==='sup'?((me.perms||{}).ptsMax||0):0;
         if(mx>0&&ap.amt>mx)return toast('الحد الأقصى المسموح لك '+mx+' نقطة');
+        if(!await askConfirm('هل أنت متأكد من عدم قبول التصحيح وخصم '+ap.amt+' نقطة من '+nm(ap.uid)+'؟',{danger:true}))return;
         await db.doc('appeals/'+ap.id).update({status:'deducted',reply:rep,by:me.id,decided:Date.now()});
         await db.collection('pts').add({uid:ap.uid,amt:-ap.amt,reason:'عقوبة: '+ap.text,kind:'manual',by:me.id,at:Date.now()});
         audit('pts','خصم '+ap.amt+' نقطة من '+rnm(ap.uid)+' بعد فترة التصحيح — '+ap.text);toast('تم الخصم');
@@ -3212,15 +3274,15 @@ document.addEventListener('click',async e=>{
       toast('تم نسخ المهمة للنموذج: عدّل اللي تبي واضغط «نشر المهمة»');
     }
     else if(a==='boacc'){
-      if(me.role!=='member')return;
+      if(me.role!=='member')return;const _bo=bounties.find(x=>x.id===d.id);if(_bo&&!await askConfirm('هل أنت متأكد من قبول المهمة العامة «'+_bo.title+'»؟'))return;
       const r=await db.tx('once/'+d.id,x=>{if(!x||x.status!=='open'||((+x.endsAt>0)&&Date.now()>=x.endsAt)||!canSeeBounty(x,me))return null;const tk=x.takers||[];if(tk.length>=x.slots||tk.some(y=>y.uid===me.id))return null;return{takers:[...tk,{uid:me.id,at:Date.now(),state:'taken'}]}});
       toast(r?'تم قبول المهمة وصارت عندك':'المهمة لم تعد متاحة أو انتهى وقتها');
     }
     else if(a==='boleave'||a==='bodone'){
       const b=bounties.find(x=>x.id===d.id);if(!b)return;
       const tk=(b.takers||[]).map(x=>({...x}));const i=tk.findIndex(x=>x.uid===me.id&&x.state==='taken');if(i<0)return;
-      if(a==='boleave'){if(!confirm('الانسحاب من هذه المهمة؟'))return;tk.splice(i,1)}
-      else{tk[i].state='review';tk[i].doneAt=Date.now();delete tk[i].rej}
+      if(a==='boleave'){if(!await askConfirm('هل أنت متأكد من الانسحاب من هذه المهمة؟',{danger:true}))return;tk.splice(i,1)}
+      else{if(!await askConfirm('هل أنت متأكد من إرسال إنجازك في «'+b.title+'» للاعتماد؟'))return;tk[i].state='review';tk[i].doneAt=Date.now();delete tk[i].rej}
       await db.doc('once/'+b.id).update({takers:tk});toast(a==='boleave'?'تم الانسحاب':'أُرسل إنجازك للاعتماد');
     }
     else if(a==='book'||a==='bono'||a==='bokick'){
@@ -3229,15 +3291,17 @@ document.addEventListener('click',async e=>{
       const upd={};
       if(a==='book'){
         if(tk[i].state!=='review')return;
+        if(!await askConfirm('هل أنت متأكد من اعتماد إنجاز '+nm(d.u)+' في «'+b.title+'»'+(b.pts?' ومنحه '+b.pts+' نقطة':'')+'؟'))return;
         if(b.pts>0)await db.doc('pts/once_'+b.id+'_'+d.u).set({uid:d.u,amt:b.pts,reason:'مهمة عامة: '+b.title,kind:'once',by:me.id,at:Date.now()});
         tk[i].state='paid';
         if(tk.length>=b.slots&&tk.every(x=>x.state==='paid'))upd.status='done';
       }else if(a==='bono'){
         const inp=fi('data-r',d.id+'_'+d.u),r=((inp&&inp.value)||'').trim().slice(0,300);
         if(r.length<2)return toast('اكتب سبب الرفض');
+        if(!await askConfirm('هل أنت متأكد من رفض إنجاز '+nm(d.u)+' في «'+b.title+'»؟',{danger:true}))return;
         tk[i].state='taken';tk[i].rej={reason:r,at:Date.now()};
       }else{
-        if(!confirm('إزالة هذا العضو من المهمة وفتح مكانه؟'))return;
+        if(!await askConfirm('هل أنت متأكد من إزالة '+nm(d.u)+' من المهمة وفتح مكانه؟',{danger:true}))return;
         tk.splice(i,1);
       }
       upd.takers=tk;await db.doc('once/'+b.id).update(upd);
@@ -3245,7 +3309,7 @@ document.addEventListener('click',async e=>{
     }
     else if(a==='bocancel'||a==='bodel'){
       const b=bounties.find(x=>x.id===d.id);if(!b||!(me.role==='admin'||(staff()&&b.by===me.id)))return;
-      if(!confirm(a==='bodel'?'حذف هذه المهمة؟':'إلغاء المهمة؟'))return;
+      if(!await askConfirm(a==='bodel'?'هل أنت متأكد من حذف المهمة العامة «'+b.title+'»؟':'هل أنت متأكد من إلغاء المهمة العامة «'+b.title+'»؟',{danger:true}))return;
       if(b.status==='open'){
         const paid=(b.takers||[]).filter(x=>x.state==='paid').length,cu=U(b.by),back=b.pts*Math.max(0,b.slots-paid);
         if(cu&&cu.role==='sup'&&cu.budget!=null&&back>0)await db.doc('users/'+cu.id).update({budget:cu.budget+back});
@@ -3264,11 +3328,11 @@ document.addEventListener('click',async e=>{
       if(me.role==='member')return;
       await db.doc('users/'+me.id).update({nickname:(($('#mynk')||{}).value||'').trim().slice(0,80)});toast('تم حفظ لقبك');
     }
-    else if(a==='delsup'){const u=U(d.id);if(!u||u.role!=='sup')return;await db.doc('users/'+d.id).delete()}
+    else if(a==='delsup'){const u=U(d.id);if(!u||u.role!=='sup')return;if(!await askConfirm('هل أنت متأكد من حذف المشرف «'+nm(d.id)+'»؟',{danger:true}))return;await db.doc('users/'+d.id).delete()}
     else if(a==='perm'){const u=U(d.id);if(!u||u.role!=='sup')return;await db.doc('users/'+d.id).update({perms:{...(u.perms||{}),[d.k]:b.checked}})}
     else if(a==='notif'){try{await Notification.requestPermission()}catch(x){}view=''}
     else if(a==='x'){b.parentElement.remove()}
-    else if(a==='delu'){const u=U(d.id);if(!u||u.role!=='member')return;const an=rnm(d.id);await db.doc('users/'+d.id).delete();chain=chain.filter(x=>x!==d.id);audit('del','حذف العضو '+an)}
+    else if(a==='delu'){const u=U(d.id);if(!u||u.role!=='member')return;if(!await askConfirm('هل أنت متأكد من حذف العضو «'+nm(d.id)+'» نهائيًا؟',{danger:true}))return;const an=rnm(d.id);await db.doc('users/'+d.id).delete();chain=chain.filter(x=>x!==d.id);audit('del','حذف العضو '+an)}
     else if(a==='pick'){if(!chain.includes(d.id))chain.push(d.id)}
     else if(a==='unpick'){chain.splice(+d.i,1)}
     else if(a==='dcadd'){
@@ -3289,7 +3353,7 @@ document.addEventListener('click',async e=>{
       await db.doc('tasks/'+t.id).update({criteria:cur});
       if(inp)inp.value='';
       toast('تمت إضافة البند للمهمة');
-    }else if(a==='tcdel'){
+    }else if(a==='tcdel'){if(!await askConfirm('هل أنت متأكد من حذف بند التقييم هذا من المهمة؟',{danger:true}))return;
       const t=tasks.find(x=>x.id===d.id);if(!t)return;
       const cur=getTaskCriteria(t).filter((_,idx)=>idx!==+d.ci);
       if(!cur.length)return toast('يجب بقاء بند واحد على الأقل');
@@ -3323,12 +3387,13 @@ document.addEventListener('click',async e=>{
       audit('task','عدّل اسم/وصف المهمة من «'+t.title+'» إلى «'+nt+'»');
       toast('تم حفظ اسم ووصف المهمة');
     }
-    else if(a==='deltask'){const dt=tasks.find(x=>x.id===d.id);await db.doc('tasks/'+d.id).delete();audit('del','حذف المهمة «'+(dt?dt.title:'؟')+'»')}
+    else if(a==='deltask'){const dt=tasks.find(x=>x.id===d.id);if(!dt)return;if(!await askConfirm('هل أنت متأكد من حذف المهمة «'+dt.title+'» نهائيًا؟',{danger:true}))return;await db.doc('tasks/'+d.id).delete();audit('del','حذف المهمة «'+(dt?dt.title:'؟')+'»')}
     else if(a==='hand'){
       const t=tasks.find(x=>x.id===d.id);if(!t||t.chain[t.idx]!==me.id||t.pending||t.swap)return;if(!canHand(t))return toast('لا يمكن التسليم قبل انتهاء الحد الأدنى أو العقوبة');
       const revOk=t.rev&&t.rev.status==='ok';let note=t.hnote||'';
       if(!revOk){note=(hnState[t.id]||'').trim().slice(0,500);if(+(cfg.noteMode??1)===2&&!note)return toast('اكتب ملاحظة للي بعدك أولًا')}
       hnState[t.id]='';
+      if(!await askConfirm(t.review&&!revOk?'هل أنت متأكد من إرسال شغلك في «'+t.title+'» للمراجعة؟':'هل أنت متأكد من تسليم مهمة «'+t.title+'»؟'))return;
       if(t.review&&!revOk){
         if(t.rev&&t.rev.status==='pending')return;
         const now=Date.now(),sub=(t.rev&&t.rev.subAt)||now;
@@ -3340,17 +3405,18 @@ document.addEventListener('click',async e=>{
         else await db.doc('tasks/'+t.id).update({pending:{to:nx,at:Date.now()},hnote:note,log:lg(t,'req',me.id,nx)});
       }
     }else if(a==='cancel'){
-      const t=tasks.find(x=>x.id===d.id);if(!t||!t.pending)return;
+      const t=tasks.find(x=>x.id===d.id);if(!t||!t.pending)return;if(!await askConfirm('هل أنت متأكد من إلغاء طلب التسليم؟',{danger:true}))return;
       await db.doc('tasks/'+t.id).update({pending:null,log:lg(t,'cancel',t.chain[t.idx],t.pending.to)});
     }else if(a==='acc'){
-      const t=tasks.find(x=>x.id===d.id);if(!t||!t.pending||t.pending.to!==me.id)return;
+      const t=tasks.find(x=>x.id===d.id);if(!t||!t.pending||t.pending.to!==me.id)return;if(!await askConfirm('هل أنت متأكد من قبول استلام مهمة «'+t.title+'»؟'))return;
       const now=Date.now();loadSeen();mark('r'+t.id+':'+now);await advance(t,'acc','',now);
     }else if(a==='rej'){
       const t=tasks.find(x=>x.id===d.id);if(!t||!t.pending||t.pending.to!==me.id)return;
       const inp=[...document.querySelectorAll('[data-r]')].find(i=>i.dataset.r===t.id),r=inp?inp.value.trim():'';
       if(r.length<2)return toast('اكتب سبب الرفض');
+      if(!await askConfirm('هل أنت متأكد من رفض استلام مهمة «'+t.title+'»؟',{danger:true}))return;
       await db.doc('tasks/'+t.id).update({pending:null,log:lg(t,'rej',t.chain[t.idx],me.id,r.slice(0,300))});
-    }else if(a==='force'){
+    }else if(a==='force'){const _ft=tasks.find(x=>x.id===d.id);if(!_ft||_ft.status!=='active')return;const _fnx=nextOf(_ft);if(!await askConfirm('هل أنت متأكد من التسليم الإجباري لمهمة «'+_ft.title+'» من '+nm(_ft.chain[_ft.idx])+(_fnx?' إلى '+nm(_fnx):' وإنهائها')+'؟',{danger:true}))return;
       if(!can('force'))return;
       const t=tasks.find(x=>x.id===d.id);if(!t||t.status!=='active')return;
       audit('task','سلّم «'+t.title+'» إجباريًا من '+rnm(t.chain[t.idx])+' إلى التالي');
