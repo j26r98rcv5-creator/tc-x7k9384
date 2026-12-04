@@ -144,6 +144,7 @@ button.sr:active{background:color-mix(in srgb,var(--ac) 10%,transparent)}
 <div id="toast"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js"></script>
 <script>
 const storeGet = k => {
   try { const v = localStorage.getItem(k); if (v !== null && v !== '') return v; } catch(e){}
@@ -420,6 +421,63 @@ const doneTs=t=>t.doneAt||((t.history||[]).slice(-1)[0]||{}).end||t.createdAt||D
 const loadSeen=()=>{if(!me||seenFor===me.id)return;seenFor=me.id;try{seen=new Set(JSON.parse(storeGet('seen_'+me.id)||'[]'))}catch(e){seen=new Set()}};
 const mark=k=>{if(!me)return;seen.add(k);try{storeSet('seen_'+me.id,JSON.stringify([...seen].slice(-200)))}catch(e){}};
 function beep(){try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();const o=actx.createOscillator(),g=actx.createGain();o.connect(g);g.connect(actx.destination);o.frequency.value=880;g.gain.value=.15;o.start();o.stop(actx.currentTime+.25)}catch(e){}}
+let fcmForegroundBound = false;
+async function enableWebPush(silent){
+  try{
+    if(!me || !db){ if(!silent) toast('سجّل الدخول أولًا'); return false; }
+    if(!('Notification' in window) || !('serviceWorker' in navigator)){
+      if(!silent) toast('المتصفح لا يدعم إشعارات الدفع');
+      return false;
+    }
+    const perm = silent ? Notification.permission : await Notification.requestPermission();
+    if(perm !== 'granted'){
+      if(!silent) toast('لم يتم السماح بالإشعارات من المتصفح');
+      return false;
+    }
+    const fc = getCfg();
+    if(!fc) return false;
+    const reg = await navigator.serviceWorker.register('./firebase-messaging-sw.js');
+    const swReady = await navigator.serviceWorker.ready;
+    if(swReady.active){
+      swReady.active.postMessage({ type: 'INIT_FCM', config: fc });
+    }
+    const app = firebase.apps.length ? firebase.app() : firebase.initializeApp(fc);
+    if(!firebase.messaging) return false;
+    const messaging = firebase.messaging(app);
+    if(!fcmForegroundBound){
+      fcmForegroundBound = true;
+      messaging.onMessage((payload) => {
+        const n = payload.notification || {};
+        ping((n.title ? n.title + ': ' : '') + (n.body || 'إشعار جديد'));
+      });
+    }
+    const vapidKey = (cfg && cfg.vapidKey ? String(cfg.vapidKey).trim() : '');
+    if(!vapidKey){
+      if(!silent) toast('تم تفعيل إشعارات المتصفح، أضف مفتاح VAPID في الإعدادات لتفعيل FCM في الخلفية');
+      return false;
+    }
+    const token = await messaging.getToken({ vapidKey, serviceWorkerRegistration: reg });
+    if(!token){
+      if(!silent) toast('تعذّر استخراج رمز الإشعار (FCM Token)');
+      return false;
+    }
+    const tokenId = btoa(token).replace(/[^a-zA-Z0-9]/g, '').slice(-40);
+    await db.doc('fcmTokens/' + tokenId).set({
+      uid: me.id,
+      token,
+      role: me.role || 'member',
+      ua: navigator.userAgent.slice(0, 160),
+      updatedAt: Date.now()
+    }, { merge: true });
+    if(!silent) toast('تم تفعيل إشعارات الدفع لهذا الجهاز ✓');
+    return true;
+  }catch(err){
+    console.warn('FCM init:', err);
+    if(!silent) toast('تعذّر تفعيل FCM: ' + (err && err.message ? err.message : 'تحقق من HTTPS ومفتاح VAPID'));
+    return false;
+  }
+}
+
 function ping(msg,bad){
   const d=document.createElement('div');d.className='al'+(bad?' bad':'');
   d.innerHTML='<span></span><button data-a="x">✕</button>';d.firstChild.textContent=msg;$('#alerts').prepend(d);
@@ -1141,7 +1199,7 @@ function shell(v){
     ? `<button data-a="togReal">${showRealNames?'🙈 إخفاء الأسماء الحقيقية':'👁️ إظهار الأسماء الحقيقية'}</button>`
     : '';
   const nickLabel = me.role==='member' ? ` · اللقب: ${esc(me.nickname||me.name)}` : '';
-  const head=`<header class="hd"><div><h1>سلسلة المهام</h1><span class="mu">${esc(me.name)}${nickLabel} · ${role}</span></div><div class="row">${nameToggleBtn}${window.Notification&&Notification.permission==='default'?'<button data-a="notif">🔔 الإشعارات</button>':''}${me.role==='admin'?'<button data-a="copylink">🔗 رابط الأعضاء</button>':''}${mcan('chpw')?'<button data-a="pwt">🔑</button>':''}<button data-a="logout">خروج</button></div></header>`;
+  const head=`<header class="hd"><div><h1>سلسلة المهام</h1><span class="mu">${esc(me.name)}${nickLabel} · ${role}</span></div><div class="row">${nameToggleBtn}${window.Notification&&Notification.permission!=='granted'?'<button data-a="notif">🔔 تفعيل الإشعارات</button>':''}${me.role==='admin'?'<button data-a="copylink">🔗 رابط الأعضاء</button>':''}${mcan('chpw')?'<button data-a="pwt">🔑</button>':''}<button data-a="logout">خروج</button></div></header>`;
 
   const newTask=`<h2>مهمة جديدة</h2><div class="card">
    <div class="row"><input id="tt" placeholder="عنوان المهمة" style="flex:1"></div>
@@ -1870,6 +1928,10 @@ function adminCfgHTML(){
     row('مدة بقاء المهام المنتهية في «الماضية» بالأيام (0 = لا تُحذف تلقائيًا):','pastDays',cfg.pastDays??30)+
     row('النقاط الافتراضية المقترحة لقبول الانسحاب المؤقت (قابلة للتعديل عند قبول كل طلب، 0 = مجاني):','awayPrice',cfg.awayPrice||0)+
     `<hr style="border:0;border-top:1px dashed var(--bd);margin:10px 0">`+
+    `<div class="mu"><b>🔔 إعداد إشعارات الدفع (FCM Web Push):</b></div>`+
+    `<div class="row"><input id="cfgVapidKey" value="${esc(cfg.vapidKey||'')}" placeholder="الصق مفتاح VAPID العام من Firebase Console" style="flex:1;direction:ltr"><button class="p" data-a="saveVapidCfg">حفظ المفتاح</button></div>`+
+    `<div class="mu">من Firebase Console ← Project Settings ← Cloud Messaging ← Web Push certificates.</div>`+
+    `<hr style="border:0;border-top:1px dashed var(--bd);margin:10px 0">`+
     `<div class="mu"><b>⏩ التسليم التلقائي عند عدم قبول التالي (الافتراضي لجميع المهام):</b></div>`+
     `<div class="row"><span style="flex:1">إذا طلب العضو التسليم ولم يقبل التالي خلال (0 = معطّل افتراضيًا):</span><input type="number" min="0" step="any" id="cfgAutoHandV" value="${ahV}" style="width:80px"><select id="cfgAutoHandU">${unitOpts(ahU)}</select><button class="p" data-a="saveAutoHandCfg">حفظ</button></div>`+
     `<div class="mu">عند انتهاء هذه المدة دون قبول، تُسلَّم المهمة تلقائيًا للعضو التالي وتُحتسب له. ويمكنك تخصيص مدة مختلفة أو تعطيلها لكل مهمة على حدة.</div></div>`;
@@ -2375,7 +2437,7 @@ function lists(){
 
 document.addEventListener('click',async e=>{
   const b=e.target.closest('[data-a]');if(!b||!db)return;const a=b.dataset.a,d=b.dataset;
-  const need={addu:'madd',delu:'mdel',mk:'tcreate',tstart:'tcreate',tmetasave:'tmeta',deltask:'tdelete',rate:'rate',force:'force',addsup:'own',delsup:'own',perm:'own',eok:'approve',eno:'approve',mv:'tedit',rmc:'tedit',addc:'tedit',swsup:'swap',swno:'swap',cfg:'own',saveLatePerCfg:'own',papp:'tprop',pno:'tprop',jok:'mapprove',jno:'mapprove',nrok:'nrname',nrno:'nrname',savenick:'nick',savetag:'nick',savesup:'own',copylink:'own',mpg:'mperm',mpu:'mperm',mpr:'mperm',aok:'away',ano:'away',awend:'away',pen:'punish',pencl:'punish',padj:'pts',saveSwapCost:'own',saveSkipCfg:'shop',addcrit:'rcrit',delcrit:'rcrit',tcadd:'rcrit',tcdel:'rcrit',tq:'tedit',ttimes:'tedit',tahsave:'tedit',saveAutoHandCfg:'own',exp:'own',shadd:'shop',shaddq:'shop',shsave:'shop',shvis:'shop',shdel:'shop',shcatadd:'shop',shcatdel:'shop',ook:'orders',ono:'orders',ratedel:d.p==='1'?null:'rate',dfadd:'rcrit',dfdel:'rcrit',tcdef:'rcrit',bgadd:'own',bocreate:'once',bocopy:'once',bgset:'own',bgoff:'own',bgauto:'own',bgautooff:'own',turg:'tedit',trev:'tedit',season:'own',promote:'own',demote:'own',pded:'pts',pausetask:'pause',cyc:'reset',lpsave:'tedit',lppsave:'tedit',lpoff:'tedit',shimgdel:'shop',rvok:'review',rvback:'review',apok:'own',apno:'own',shclr:'shop',audclear:'own'}[a];
+  const need={addu:'madd',delu:'mdel',mk:'tcreate',tstart:'tcreate',tmetasave:'tmeta',deltask:'tdelete',rate:'rate',force:'force',addsup:'own',delsup:'own',perm:'own',eok:'approve',eno:'approve',mv:'tedit',rmc:'tedit',addc:'tedit',swsup:'swap',swno:'swap',cfg:'own',saveLatePerCfg:'own',papp:'tprop',pno:'tprop',jok:'mapprove',jno:'mapprove',nrok:'nrname',nrno:'nrname',savenick:'nick',savetag:'nick',savesup:'own',copylink:'own',mpg:'mperm',mpu:'mperm',mpr:'mperm',aok:'away',ano:'away',awend:'away',pen:'punish',pencl:'punish',padj:'pts',saveSwapCost:'own',saveSkipCfg:'shop',addcrit:'rcrit',delcrit:'rcrit',tcadd:'rcrit',tcdel:'rcrit',tq:'tedit',ttimes:'tedit',tahsave:'tedit',saveAutoHandCfg:'own',saveVapidCfg:'own',exp:'own',shadd:'shop',shaddq:'shop',shsave:'shop',shvis:'shop',shdel:'shop',shcatadd:'shop',shcatdel:'shop',ook:'orders',ono:'orders',ratedel:d.p==='1'?null:'rate',dfadd:'rcrit',dfdel:'rcrit',tcdef:'rcrit',bgadd:'own',bocreate:'once',bocopy:'once',bgset:'own',bgoff:'own',bgauto:'own',bgautooff:'own',turg:'tedit',trev:'tedit',season:'own',promote:'own',demote:'own',pded:'pts',pausetask:'pause',cyc:'reset',lpsave:'tedit',lppsave:'tedit',lpoff:'tedit',shimgdel:'shop',rvok:'review',rvback:'review',apok:'own',apno:'own',shclr:'shop',audclear:'own'}[a];
   if(need&&!can(need))return toast('ليست لديك صلاحية لهذا الإجراء');
   const mn={propose:'propose',swreq:'swap',early:'early',awayreq:'away',prate:'prate',chpw:'chpw',reqNameChange:'chname',saveMyNick:'chnick',apsend:'appeal',apsendpen:'appeal',prsend:'penreq'}[a];
   if(mn&&!mcan(mn))return toast('هذه الميزة غير متاحة لك');
@@ -3377,7 +3439,13 @@ document.addEventListener('click',async e=>{
     }
     else if(a==='delsup'){const u=U(d.id);if(!u||u.role!=='sup')return;if(!await askConfirm('هل أنت متأكد من حذف المشرف «'+nm(d.id)+'»؟',{danger:true}))return;await db.doc('users/'+d.id).delete()}
     else if(a==='perm'){const u=U(d.id);if(!u||u.role!=='sup')return;await db.doc('users/'+d.id).update({perms:{...(u.perms||{}),[d.k]:b.checked}})}
-    else if(a==='notif'){try{await Notification.requestPermission()}catch(x){}view=''}
+    else if(a==='notif'){await enableWebPush(false);view=''}
+    else if(a==='saveVapidCfg'){
+      const v=(($('#cfgVapidKey')||{}).value||'').trim();
+      await db.doc('cfg/main').set({vapidKey:v},{merge:true});
+      toast(v?'تم حفظ مفتاح VAPID':'تم مسح مفتاح VAPID');
+      if(v && window.Notification && Notification.permission==='granted') await enableWebPush(true);
+    }
     else if(a==='x'){b.parentElement.remove()}
     else if(a==='delu'){const u=U(d.id);if(!u||u.role!=='member')return;if(!await askConfirm('هل أنت متأكد من حذف العضو «'+nm(d.id)+'» نهائيًا؟',{danger:true}))return;const an=rnm(d.id);await db.doc('users/'+d.id).delete();chain=chain.filter(x=>x!==d.id);audit('del','حذف العضو '+an)}
     else if(a==='pick'){if(!chain.includes(d.id))chain.push(d.id)}
@@ -3608,7 +3676,7 @@ service cloud.firestore {
     db.collection('orders').onSnapshot(s=>{orders=s.docs.map(d=>({id:d.id,...d.data()}));render()},er);
     db.collection('shop').onSnapshot(s=>{shop=s.docs.map(d=>({id:d.id,...d.data()}));render()},er);
     db.collection('pts').onSnapshot(s=>{pts=s.docs.map(d=>({id:d.id,...d.data()}));ptsReady=1;render()},er);
-    db.doc('cfg/main').onSnapshot(s=>{cfg=s.exists?(s.data()||{}):{};render()},()=>{});
+    db.doc('cfg/main').onSnapshot(s=>{cfg=s.exists?(s.data()||{}):{};if(me&&cfg.vapidKey&&window.Notification&&Notification.permission==='granted')enableWebPush(true);render()},()=>{});
     setInterval(()=>{if(me){lists();check()}},5000);
   }catch(e){$('#app').textContent='تعذّر تشغيل الصفحة.'}
 })();
