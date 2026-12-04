@@ -459,7 +459,7 @@ function check(){
   if(!me)return;
   loadSeen();
   const onc=(k,m,bad)=>{if(!seen.has(k)){mark(k);ping(m,bad)}};
-  tasks.filter(t=>t.status==='scheduled'&&t.startAt&&t.startAt<=Date.now()&&!actv.has(t.id)).forEach(t=>{actv.add(t.id);db.doc('tasks/'+t.id).update({status:'active',startedAt:Date.now(),log:lg(t,'start','','','')}).catch(handleDbErr)});
+  tasks.filter(t=>t.status==='scheduled'&&t.startAt&&t.startAt<=Date.now()&&!actv.has(t.id)).forEach(t=>{actv.add(t.id);db.doc('tasks/'+t.id).update({status:'active',startedAt:Date.now(),...nextSlot(t,Date.now()),log:lg(t,'start','','','')}).catch(handleDbErr)});
   tasks.filter(t=>t.status==='active'&&t.pending&&t.pending.at&&!t.pausedAt).forEach(t=>{
     const ah=getAutoHandMs(t);
     if(ah>0 && Date.now()>=t.pending.at+ah){
@@ -1371,7 +1371,7 @@ function route(t){
 
 const nextOf=t=>{const r=route(t);return r?r.uid:null};
 const lg=(t,type,from,to,reason)=>[...(t.log||[]),{type,from,to:to||'',reason:reason||'',at:Date.now()}].slice(-50);
-const canHand=t=>{const n=Date.now(),ha=taskHandoffAt(t);return !t.pausedAt&&(!(t.handoffDay!==undefined&&t.handoffDay!==null||t.handoffAt>0)?(n>=t.startedAt+(t.minMs||0)||!!(t.early&&t.early.status==='ok')):n>=ha)&&!isPenActiveOnTask(t,t.chain[t.idx])};
+const canHand=t=>!t.pausedAt&&(handWait(t)<=0||!!(t.early&&t.early.status==='ok'))&&!isPenActiveOnTask(t,t.chain[t.idx]);
 const swapIn=(c,a,b)=>{c=[...c];const i=c.indexOf(a),j=c.indexOf(b);if(i<0||j<0)return c;[c[i],c[j]]=[c[j],c[i]];return c};
 
 async function advance(t,type,reason,now,opts){
@@ -1451,6 +1451,7 @@ async function applySwap(t,markMe){
         nsw,
         swap: null,
         startedAt: now,
+        ...nextSlot(t,now),
         early: null,
         pending: null,
         log: lg(t,'swacc',s0.from,s0.to,nm(other)+' استلم الدور الحالي بدل '+nm(holder)+'، وفي الدورة التالية يأخذ '+nm(holder)+' دوره ودور '+nm(other))
@@ -1466,6 +1467,7 @@ async function applySwap(t,markMe){
         nsw: [...(t.nsw||[]), {a:s0.from, b:s0.to, perm:true}],
         swap: null,
         startedAt: now,
+        ...nextSlot(t,now),
         early: null,
         pending: null,
         log: lg(t,'swacc',s0.from,s0.to,'استلام فوري وتبديل دائم')
@@ -1525,7 +1527,7 @@ async function applyAway(u,feePts,by,reason,fromDate,toDate){
 async function setChain(t,nc,msg){
   const holder=t.chain[t.idx];let idx=nc.indexOf(holder);
   const u={chain:nc,base:null,nsw:[],pending:null,swap:null,log:lg(t,'edit',me.id,'',msg)};
-  if(idx<0){if(t.idx<nc.length)idx=t.idx;else if(t.loop)idx=0;else{idx=nc.length-1;u.status='done';u.doneAt=Date.now()}u.startedAt=Date.now();u.early=null;u.rev=null;u.pausedAt=0}
+  if(idx<0){if(t.idx<nc.length)idx=t.idx;else if(t.loop)idx=0;else{idx=nc.length-1;u.status='done';u.doneAt=Date.now()}u.startedAt=Date.now();Object.assign(u,nextSlot(t,u.startedAt));u.early=null;u.rev=null;u.pausedAt=0}
   u.idx=idx;await db.doc('tasks/'+t.id).update(u);audit('task','عدّل سلسلة «'+t.title+'»: '+(msg||''));
 }
 
@@ -1538,8 +1540,15 @@ const nextWeekdayAt=(day,time,from=Date.now())=>{if(day===undefined||day===null|
 const weekLabel=(day,time)=>['الأحد','الإثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'][+day]+' الساعة '+time;
 const taskHandoffAt=t=>t.handoffAt>0?t.handoffAt:(t.handoffDay!==undefined&&t.handoffDay!==null?nextWeekdayAt(t.handoffDay,t.handoffTime,t.startedAt||Date.now()):0);
 // In weekday/time mode, each member's duration clock starts at the concrete upcoming weekly handoff slot.
-const taskDurationBase=t=>(t.handoffDay!==undefined&&t.handoffDay!==null)?taskHandoffAt(t):(t.startedAt||Date.now());
-const timer=t=>{const l=left(t),th=warnThr(t);return `<span class="${l<0?'rd':'wr'}">${t.pausedAt?'⏸ متوقف · ':''}${l<0?'متأخر '+dur(l):'متبقي '+dur(l)}${!t.pausedAt&&l>=0&&th>0&&l<=th?' ⚠️ قرب انتهاء الوقت':''}</span>`};
+const isWk=t=>t.handoffDay!==undefined&&t.handoffDay!==null;
+const taskDurationBase=t=>isWk(t)?taskHandoffAt(t):(t.startedAt||Date.now());
+// ms until handover becomes allowed (<=0 means allowed): weekday/time slot, or the minimum duration
+const handWait=t=>(isWk(t)||t.handoffAt>0)?taskHandoffAt(t)-Date.now():(t.startedAt+(t.minMs||0)-Date.now());
+// anchor for the next holder in weekday mode: the next weekly slot after `now`
+const nextSlot=(t,now)=>isWk(t)?{handoffAt:nextWeekdayAt(t.handoffDay,t.handoffTime,now)}:{};
+// estimated wait for the member `ahead` places away (ahead includes the current holder)
+const etaMs=(t,ahead)=>isWk(t)?Math.max(0,handWait(t))+(ahead-1)*7*864e5:Math.max(0,left(t))+(ahead-1)*t.durMs;
+const timer=t=>{const l=left(t),th=warnThr(t),w=isWk(t)&&!t.pausedAt?handWait(t):0;if(w>0)return `<span class="wr">⏳ يبدأ احتساب مدته بعد ${dur(w)} (${when(taskHandoffAt(t))}) · ثم ${dur(t.durMs)}</span>`;return `<span class="${l<0?'rd':'wr'}">${t.pausedAt?'⏸ متوقف · ':''}${l<0?'متأخر '+dur(l):'متبقي '+dur(l)}${!t.pausedAt&&l>=0&&th>0&&l<=th?' ⚠️ قرب انتهاء الوقت':''}</span>`};
 
 const autoHandTxt = t => {const p=t&&t.pending,ah=getAutoHandMs(t);if(!p||!(ah>0)||t.pausedAt)return '';return `<span class="wr" style="flex:0 0 100%;width:100%">⏱ تسليم تلقائي خلال <span data-cd="${p.at+ah}">${fmtCd(p.at+ah-Date.now())}</span></span>`};
 const getAutoHandMs = t => {
@@ -1634,7 +1643,7 @@ const tv=ms=>{ms=ms||0;const u=ms>0&&ms%864e5===0?864e5:ms>0&&ms%36e5===0?36e5:m
 const unitOpts=u=>[[6e4,'دقيقة'],[36e5,'ساعة'],[864e5,'يوم']].map(([v,l])=>`<option value="${v}"${v===u?' selected':''}>${l}</option>`).join('');
 function taskCard(t){
   const h=t.history||[],act=t.status==='active',sch=t.status==='scheduled',nx=nextOf(t),p=t.pending,sw=t.swap,er=t.early,id=esc(t.id);
-  const wait=act&&((t.handoffDay!==undefined&&t.handoffDay!==null||t.handoffAt)?Date.now()<taskHandoffAt(t):(t.minMs&&Date.now()<t.startedAt+t.minMs));
+  const wait=act&&handWait(t)>0;
   const ahEff=getAutoHandMs(t);
   const ahTxt=(p&&ahEff>0&&!t.pausedAt)?` · تسليم تلقائي خلال <span data-cd="${p.at+ahEff}">${fmtCd(p.at+ahEff-Date.now())}</span>`:'';
   const sts=t.pausedAt?'<span class="wr">⏸ متوقفة مؤقتًا</span>':t.rev&&t.rev.status==='pending'?'<span class="wr">📝 سلّم الشغل وبانتظار المراجعة</span>':t.rev&&t.rev.status==='back'?'<span class="wr">↩️ أُعيد للتعديل</span>':p?'<span class="wr">طلب تسليم إلى '+esc(nm(p.to))+' بانتظار الرد'+ahTxt+'</span>':sw?'<span class="wr">طلب تبديل بين '+esc(nm(sw.from))+' و'+esc(nm(sw.to))+(sw.status==='sup'?' بانتظار موافقة المشرف':' بانتظار الرد')+'</span>':er&&er.status==='pending'?'<span class="wr">طلب تسليم مبكر بانتظار الموافقة</span>':wait?'<span class="mu">لا يسلّم قبل '+((t.handoffDay!==undefined&&t.handoffDay!==null?weekLabel(t.handoffDay,t.handoffTime):t.handoffAt?when(t.handoffAt):dur(t.startedAt+t.minMs-Date.now())))+'</span>':'<span class="mu">لم يطلب التسليم بعد</span>';
@@ -2004,7 +2013,7 @@ function pendRateHTML(PR){
 }
 const handSt=t=>{
   if(t.pausedAt)return '';
-  const n=Date.now(),w=t.startedAt+(t.minMs||0)-n,early=!!(t.early&&t.early.status==='ok');
+  const n=Date.now(),w=handWait(t),early=!!(t.early&&t.early.status==='ok');
   if(isPenActiveOnTask(t,t.chain[t.idx]))return '<span class="rd">⛔ عقوبة — ما يقدر يسلّم'+(t.penUntil>n?' ('+dur(t.penUntil-n)+')':'')+'</span>';
   if(w>0&&!early)return '<span class="wr">🔒 ما يقدر يسلّم قبل '+dur(w)+'</span>';
   return '<span class="ok">✅ يقدر يسلّم الآن'+(w>0&&early?' (بموافقة التسليم المبكر)':'')+'</span>';
@@ -2131,7 +2140,7 @@ function memberHomeHTML(){
   S.mine=h;h='';
   const nx=[];
   tasks.filter(t=>t.status==='scheduled'&&t.chain.includes(me.id)).forEach(t=>nx.push(`<div class="sr"><b>⏰ ${esc(t.title)}</b><span class="mu">تبدأ ${when(t.startAt)}</span></div>`));
-  act.filter(t=>posInfo(t)).forEach(t=>{const p=posInfo(t),show=!t.noQ&&!hq(),w=Math.max(0,left(t))+(p.ahead-1)*t.durMs;nx.push(`<div class="sr${t.urgent?' urg':''}"><b>${t.urgent?'🔥 ':''}${esc(t.title)}</b>${show?`<span class="mu">قبلك ${p.ahead} · تصلك بعد نحو ${dur(w)}</span>`:'<span class="mu">قادمة إليك</span>'}</div>`)});
+  act.filter(t=>posInfo(t)).forEach(t=>{const p=posInfo(t),show=!t.noQ&&!hq(),w=etaMs(t,p.ahead);nx.push(`<div class="sr${t.urgent?' urg':''}"><b>${t.urgent?'🔥 ':''}${esc(t.title)}</b>${show?`<span class="mu">قبلك ${p.ahead} · تصلك بعد نحو ${dur(w)}</span>`:'<span class="mu">قادمة إليك</span>'}</div>`)});
   if(nx.length)h+=`<div class="card sum"><div class="sec">قادمة إليّ <span class="cnt z">${nx.length}</span></div>${nx.join('')}</div>`;
   S.next=h;h='';
   const avList=bounties.filter(b=>b.status==='open'&&!((+b.endsAt>0)&&Date.now()>=b.endsAt)&&canSeeBounty(b,me)&&(b.takers||[]).length<(+b.slots||1)&&!(b.takers||[]).some(x=>x.uid===me.id)).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
@@ -2199,7 +2208,7 @@ async function autoTopup(){
 function lists(){
   if(staff()){
     put('#homeBox',staffHomeHTML());
-    put('#appr',(can('review')?reviewCardsHTML():'')+(can('approve')?tasks.filter(t=>t.status==='active'&&t.early&&t.early.status==='pending').map(t=>`<div class="card cur"><b>${esc(t.title)}</b><div>${esc(nm(t.chain[t.idx]))} يطلب التسليم قبل الوقت (متبقي ${dur(t.startedAt+(t.minMs||0)-Date.now())})</div><div class="mu">السبب: ${esc(t.early.reason)}</div><div class="row" style="margin-top:8px"><button class="p" data-a="eok" data-id="${esc(t.id)}">موافقة</button><button class="d" data-a="eno" data-id="${esc(t.id)}">رفض</button></div></div>`).join(''):'')+(can('swap')?tasks.filter(t=>t.status==='active'&&t.swap&&t.swap.status==='sup').map(t=>`<div class="card cur"><b>${esc(t.title)}</b><div>تبديل دور ${esc(nm(t.swap.from))} مع ${esc(nm(t.swap.to))} (${t.swap.perm?'بشكل دائم':'لمرة واحدة'}) — وافق ${esc(nm(t.swap.to))}</div><div class="row" style="margin-top:8px"><button class="p" data-a="swsup" data-id="${esc(t.id)}">موافقة على التبديل</button></div><div class="row"><input data-r="${esc(t.id)}" placeholder="سبب الرفض (اختياري)" style="flex:1"><button class="d" data-a="swno" data-id="${esc(t.id)}">رفض</button></div></div>`).join(''):'')||'<div class="mu">لا توجد طلبات</div>');
+    put('#appr',(can('review')?reviewCardsHTML():'')+(can('approve')?tasks.filter(t=>t.status==='active'&&t.early&&t.early.status==='pending').map(t=>`<div class="card cur"><b>${esc(t.title)}</b><div>${esc(nm(t.chain[t.idx]))} يطلب التسليم قبل الوقت (متبقي ${dur(handWait(t))})</div><div class="mu">السبب: ${esc(t.early.reason)}</div><div class="row" style="margin-top:8px"><button class="p" data-a="eok" data-id="${esc(t.id)}">موافقة</button><button class="d" data-a="eno" data-id="${esc(t.id)}">رفض</button></div></div>`).join(''):'')+(can('swap')?tasks.filter(t=>t.status==='active'&&t.swap&&t.swap.status==='sup').map(t=>`<div class="card cur"><b>${esc(t.title)}</b><div>تبديل دور ${esc(nm(t.swap.from))} مع ${esc(nm(t.swap.to))} (${t.swap.perm?'بشكل دائم':'لمرة واحدة'}) — وافق ${esc(nm(t.swap.to))}</div><div class="row" style="margin-top:8px"><button class="p" data-a="swsup" data-id="${esc(t.id)}">موافقة على التبديل</button></div><div class="row"><input data-r="${esc(t.id)}" placeholder="سبب الرفض (اختياري)" style="flex:1"><button class="d" data-a="swno" data-id="${esc(t.id)}">رفض</button></div></div>`).join(''):'')||'<div class="mu">لا توجد طلبات</div>');
     put('#tasks',tasks.filter(t=>t.status==='active'||t.status==='scheduled').slice().sort((a,b)=>(!!b.urgent)-(!!a.urgent)).map(taskCard).join('')||'<div class="mu">لا توجد مهام</div>');
     put('#props',tasks.filter(t=>t.status==='proposed').map(t=>`<div class="card cur"><b>${esc(t.title)}</b>${t.desc?`<div class="mu">${esc(t.desc)}</div>`:''}<div class="mu">اقترحه ${esc(nm(t.proposedBy))} · مدة كل عضو ${dur(t.durMs)}</div><div>${t.chain.map(c=>`<span class="chip">${esc(nm(c))}</span>`).join('')}</div><div class="row" style="margin-top:8px"><button class="p" data-a="papp" data-id="${esc(t.id)}">موافقة وبدء المهمة</button></div><div class="row"><input data-r="${esc(t.id)}" placeholder="سبب الرفض" style="flex:1"><button class="d" data-a="pno" data-id="${esc(t.id)}">رفض</button></div></div>`).join('')||'<div class="mu">لا توجد اقتراحات</div>');
 
@@ -2263,7 +2272,7 @@ function lists(){
       else if(t.pausedAt)b='<div class="wr">⏸ المهمة متوقفة مؤقتًا</div>';
       else if(t.swap)b='<div class="mu">يوجد طلب تبديل معلّق، يتوقف التسليم حتى يُحسم</div>';
       else if(canHand(t))b=`${t.rev&&t.rev.status==='back'?'<div class="rd">↩️ أعادها المشرف للتعديل: '+esc(t.rev.reason||'')+'</div>':''}${er&&er.status==='ok'?'<div class="ok">تمت الموافقة على التسليم المبكر ✓</div>':''}${noteBoxHTML(t)}<div class="row" style="margin-top:8px"><button class="p" data-a="hand" data-id="${esc(t.id)}">${t.review&&!(t.rev&&t.rev.status==='ok')?'تسليم للمراجعة':lab}</button></div>`;
-      else{const penOnThis=isPenActiveOnTask(t,me.id),pl=penOnThis?(t.penUntil-Date.now()):0,ml=t.startedAt+(t.minMs||0)-Date.now();
+      else{const penOnThis=isPenActiveOnTask(t,me.id),pl=penOnThis?(t.penUntil-Date.now()):0,ml=handWait(t);
         b=(pl>0?`<div class="rd">عقوبة: لا يمكنك التسليم قبل ${dur(pl)}</div>`:'')+(ml>0&&!(er&&er.status==='ok')?`<div class="wr">لا يمكن التسليم قبل ${dur(ml)} (الحد الأدنى)</div>`:'')+(pl<=0&&ml>0&&mcan('early')?(er&&er.status==='pending'?'<div class="wr">طلب التسليم المبكر بانتظار موافقة المشرف</div>':`${er&&er.status==='no'?'<div class="rd">رُفض طلب التسليم المبكر</div>':''}${fsec('er_'+t.id,'⚡ طلب تسليم مبكر',`<div class="row"><input data-er="${esc(t.id)}" placeholder="سبب التسليم المبكر" style="flex:1"><button data-a="early" data-id="${esc(t.id)}">إرسال الطلب</button></div>`,false)}`):'')}
       const awPrompt = (t.awayHoldPrompt || isUserAwayNow(me)) && !t.pending && !(t.rev&&t.rev.status==='pending')
         ? `<div class="card" style="margin:8px 0;border-color:var(--wr);background:color-mix(in srgb,var(--wr) 10%,var(--bg))">
@@ -2278,7 +2287,7 @@ function lists(){
       return `<div class="card cur${t.urgent?' urg':''}"><b>${t.urgent?'🔥 ':''}${esc(t.title)}${t.loop?' 🔁':''}</b>${t.urgent?' <span class="badge ubadge">عاجلة</span>':''}${t.desc?`<div class="mu">${esc(t.desc)}</div>`:''}<div>${timer(t)}</div>${prevNoteHTML(t)}${awPrompt}${L&&L.type==='rej'&&L.from===me.id&&!t.pending?`<div class="rd">رفض ${esc(nm(L.to))} الاستلام — السبب: ${esc(L.reason)}</div>`:''}${L&&L.type==='swrej'&&L.from===me.id?`<div class="rd">رفض ${esc(nm(L.to))} التبديل — السبب: ${esc(L.reason)}</div>`:''}${b}${swapBlock(t)}</div>`;
     }).join('')||'<div class="mu">لا توجد مهام عندك الآن</div>');
 
-    put('#next',tasks.filter(t=>t.status==='scheduled'&&t.chain.includes(me.id)).map(t=>`<div class="card">⏰ ${esc(t.title)}<div class="mu">تبدأ ${when(t.startAt)} · أول عضو: ${esc(nm(t.chain[0]))}</div></div>`).join('')+act.filter(t=>posInfo(t)).map(t=>{const p=posInfo(t),show=!t.noQ&&!hq(),w=Math.max(0,left(t))+(p.ahead-1)*t.durMs;return `<div class="card${t.urgent?' urg':''}">${t.urgent?'🔥 ':''}${esc(t.title)}${t.loop?' 🔁':''}${t.desc?`<div class="mu">${esc(t.desc)}</div>`:''}<div class="mu">عند ${esc(nm(t.chain[t.idx]))} الآن</div>${show?`<div class="wr">باقي ${p.ahead} ${p.ahead===1?'عضو':'أعضاء'} قبل دورك</div><div class="mu">قبلك: ${p.names.map(x=>esc(x)).join(' ← ')}</div><div class="mu">يصلك تقديرًا خلال ${dur(w)} أو أقل</div>`:''}${swapBlock(t)}</div>`}).join('')||'<div class="mu">—</div>');
+    put('#next',tasks.filter(t=>t.status==='scheduled'&&t.chain.includes(me.id)).map(t=>`<div class="card">⏰ ${esc(t.title)}<div class="mu">تبدأ ${when(t.startAt)} · أول عضو: ${esc(nm(t.chain[0]))}</div></div>`).join('')+act.filter(t=>posInfo(t)).map(t=>{const p=posInfo(t),show=!t.noQ&&!hq(),w=etaMs(t,p.ahead);return `<div class="card${t.urgent?' urg':''}">${t.urgent?'🔥 ':''}${esc(t.title)}${t.loop?' 🔁':''}${t.desc?`<div class="mu">${esc(t.desc)}</div>`:''}<div class="mu">عند ${esc(nm(t.chain[t.idx]))} الآن</div>${show?`<div class="wr">باقي ${p.ahead} ${p.ahead===1?'عضو':'أعضاء'} قبل دورك</div><div class="mu">قبلك: ${p.names.map(x=>esc(x)).join(' ← ')}</div><div class="mu">يصلك تقديرًا خلال ${dur(w)} أو أقل</div>`:''}${swapBlock(t)}</div>`}).join('')||'<div class="mu">—</div>');
 
     const nr=me.nameReq;
     put('#profileBox',`<div class="card">
@@ -2495,7 +2504,7 @@ document.addEventListener('click',async e=>{
         const lgs=[...lg(t,'cskip',me.id,r?r.uid:'','حذف نفسه بالنقاط')];
         if(r&&r.skipped.length)lgs.push({type:'skip',from:me.id,to:'',reason:r.skipped.map(x=>nm(x)).join('، '),at:now});
         await db.doc('tasks/'+t.id).update({
-          history:h,cycleSkip:csk,startedAt:now,
+          history:h,cycleSkip:csk,startedAt:now,...(r?nextSlot(t,now):{}),
           status:r?'active':'done',doneAt:r?0:now,pending:null,swap:null,early:null,rev:null,penUntil:0,penTargetTaskId:'',log:lgs,
           ...(r?{idx:r.idx,chain:r.chain,base:r.base,skip:r.sk,nsw:r.nsw}:{})
         });
@@ -2836,7 +2845,7 @@ document.addEventListener('click',async e=>{
       const t=tasks.find(x=>x.id===d.id);if(!t||t.status!=='active')return;
       const now=Date.now();
       if(!await askConfirm(t.pausedAt?'هل أنت متأكد من استئناف عدّاد «'+t.title+'»؟':'هل أنت متأكد من إيقاف عدّاد «'+t.title+'» مؤقتًا؟'))return;
-      if(t.pausedAt){const dd=now-t.pausedAt,u={pausedAt:0,startedAt:t.startedAt+dd,log:lg(t,'resume',me.id,'')};if((t.penUntil||0)>t.pausedAt)u.penUntil=t.penUntil+dd;await db.doc('tasks/'+t.id).update(u);audit('task','استأنف عدّاد «'+t.title+'»')}
+      if(t.pausedAt){const dd=now-t.pausedAt,u={pausedAt:0,startedAt:t.startedAt+dd,log:lg(t,'resume',me.id,''),...(isWk(t)?{handoffAt:taskHandoffAt(t)+dd}:{})};if((t.penUntil||0)>t.pausedAt)u.penUntil=t.penUntil+dd;await db.doc('tasks/'+t.id).update(u);audit('task','استأنف عدّاد «'+t.title+'»')}
       else{await db.doc('tasks/'+t.id).update({pausedAt:now,log:lg(t,'pause',me.id,'')});audit('task','أوقف عدّاد «'+t.title+'» مؤقتًا')}
     }
     else if(a==='cyc'){
@@ -2845,7 +2854,7 @@ document.addEventListener('click',async e=>{
       const sk={...(t.skip||{})},ch=t.base?[...t.base]:[...t.chain];let i=0;
       while(i<ch.length&&(sk[ch[i]]||0)>0){sk[ch[i]]--;i++}
       if(i>=ch.length)i=0;
-      await db.doc('tasks/'+t.id).update({chain:ch,base:null,nsw:[],cycleSkip:{},skip:sk,idx:i,startedAt:Date.now(),status:'active',doneAt:0,startAt:0,pending:null,swap:null,early:null,rev:null,pausedAt:0,penUntil:0,penTargetTaskId:'',log:lg(t,'cyc',me.id,ch[i])});
+      await db.doc('tasks/'+t.id).update({chain:ch,base:null,nsw:[],cycleSkip:{},skip:sk,idx:i,startedAt:Date.now(),...nextSlot(t,Date.now()),status:'active',doneAt:0,startAt:0,pending:null,swap:null,early:null,rev:null,pausedAt:0,penUntil:0,penTargetTaskId:'',log:lg(t,'cyc',me.id,ch[i])});
       audit('task','بدأ دورة جديدة لـ «'+t.title+'»');
     }
     else if(a==='lpsave'){const i=fi('data-lp',d.id),v=i&&i.value!==''?Math.max(0,Math.round(+i.value)):null;await db.doc('tasks/'+d.id).update({latePts:v});audit('task','عدّل خصم التأخير لمهمة: '+(v===null?'الافتراضي':v+' نقطة'));toast('تم الحفظ')}
@@ -2939,9 +2948,10 @@ document.addEventListener('click',async e=>{
       // current holder's schedule anchor from the moment the setting is saved.
       // This makes the first eligible weekday/time after saving the start of the
       // current member's duration, instead of reusing the task's original start.
-      const nextHandoffAt=mode==='datetime'?nextWeekdayAt(handoffDay,handoffTime,Date.now()):0;
+      const sameSlot=mode==='datetime'&&isWk(t)&&+t.handoffDay===handoffDay&&t.handoffTime===handoffTime&&t.handoffAt>0;
+       const nextHandoffAt=mode==='datetime'?(sameSlot?t.handoffAt:nextWeekdayAt(handoffDay,handoffTime,Date.now())):0;
       const timeUpdate={minMs:mn,handoffAt:nextHandoffAt,handoffDay:mode==='datetime'?handoffDay:null,handoffTime:mode==='datetime'?handoffTime:'',durMs:du};
-      if(mode==='datetime' && t.status==='active') timeUpdate.startedAt=Date.now();
+      if(mode==='datetime' && t.status==='active' && !sameSlot) timeUpdate.startedAt=Date.now();
       await db.doc('tasks/'+t.id).update(timeUpdate);
       audit('task','عدّل أوقات «'+t.title+'»: '+(mode==='datetime'?'السماح بالتسليم '+weekLabel(handoffDay,handoffTime)+'، وتبدأ مدة العضو من الموعد القادم بعد حفظ الإعداد':'أقل مدة قبل التسليم '+dur(mn))+'، مدة كل عضو '+dur(du));
       toast('تم حفظ الأوقات');
@@ -3409,7 +3419,7 @@ document.addEventListener('click',async e=>{
       await db.collection('tasks').add({title,desc,chain:[...chain],idx:0,durMs,startedAt:Date.now(),status:'active',startAt:0,history:[],log:[],pending:null,loop:$('#tl').checked,urgent:$('#turg').checked,review:$('#trev').checked,minMs,handoffAt:minMode==='datetime'?nextWeekdayAt(handoffDay,handoffTime,Date.now()):0,...(minMode==='datetime'?{handoffDay,handoffTime}:{}),autoHandMs,criteria:cleanCrits,createdAt:Date.now()});
       audit('task','أنشأ مهمة «'+title+'»'+($('#turg').checked?' (عاجلة)':'')+($('#trev').checked?' (بمراجعة)':''));
       if($('#thTime'))$('#thTime').value='09:00';if($('#tdesc'))$('#tdesc').value='';$('#tt').value='';chain=[];draftDirty=false;draftCrits=defaultCrits();toast('تم إنشاء المهمة');
-    }else if(a==='tstart'){await db.doc('tasks/'+d.id).update({status:'active',startedAt:Date.now(),startAt:0});audit('task','بدأ مهمة مجدولة الآن')}
+    }else if(a==='tstart'){const t=tasks.find(x=>x.id===d.id);if(!t)return;await db.doc('tasks/'+d.id).update({status:'active',startedAt:Date.now(),...nextSlot(t,Date.now()),startAt:0});audit('task','بدأ مهمة مجدولة الآن')}
     else if(a==='tmetasave'){
       const t=tasks.find(x=>x.id===d.id);if(!t)return;
       const ti=fi('data-ttitle',d.id),di=fi('data-tdesc',d.id);
