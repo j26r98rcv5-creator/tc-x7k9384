@@ -1147,8 +1147,9 @@ function shell(v){
    <div class="row"><input id="tt" placeholder="عنوان المهمة" style="flex:1"></div>
    <div class="row"><input id="tdesc" placeholder="وصف المهمة (اختياري)" style="flex:1"></div>
    <div class="row"><span>مدة كل عضو:</span><input id="td" type="number" min="1" value="1" style="width:80px"><select id="tu"><option value="60000">دقيقة</option><option value="3600000" selected>ساعة</option><option value="86400000">يوم</option></select></div>
-   <div class="row"><span>أقل مدة قبل التسليم:</span><input id="tm" type="number" min="0" value="0" style="width:80px"><select id="tmu"><option value="60000">دقيقة</option><option value="3600000" selected>ساعة</option><option value="86400000">يوم</option></select><span class="mu">(0 = بدون)</span></div>
-   <div class="row"><span>وقت بدء المهمة:</span><input type="datetime-local" id="tsa"><span class="mu">(اتركه فارغًا للبدء الآن)</span></div>
+   <div class="row"><span>طريقة تحديد بداية/الحد الأدنى:</span><select id="tminMode"><option value="duration" selected>حد أدنى بالمدة</option><option value="datetime">تحديد اليوم والساعة</option></select></div>
+   <div class="row" id="tminDurationRow"><span>أقل مدة قبل التسليم:</span><input id="tm" type="number" min="0" value="0" style="width:80px"><select id="tmu"><option value="60000">دقيقة</option><option value="3600000" selected>ساعة</option><option value="86400000">يوم</option></select><span class="mu">(0 = بدون حد أدنى)</span></div>
+   <div class="row" id="tminDateRow" style="display:none"><span>موعد بدء المهمة:</span><input type="datetime-local" id="tsa"><span class="mu">تبدأ المهمة في الموعد المحدد</span></div>
    <div class="row"><span>التسليم التلقائي إذا لم يقبل التالي:</span><select id="tahMode"><option value="def" selected>حسب الإعداد الافتراضي</option><option value="off">معطّل لهذه المهمة</option><option value="custom">مدة مخصصة</option></select><input type="number" min="1" step="any" id="tahV" value="1" style="width:75px"><select id="tahU"><option value="60000">دقيقة</option><option value="3600000" selected>ساعة</option><option value="86400000">يوم</option></select></div>
    <label class="row"><input type="checkbox" id="tl"> تكرار السلسلة بلا نهاية (بعد آخر عضو تعود إلى الأول)</label>
    <label class="row"><input type="checkbox" id="turg"> 🔥 مهمة عاجلة (تظهر بلون أحمر وتتقدم في القائمة)</label>
@@ -3360,7 +3361,9 @@ document.addEventListener('click',async e=>{
       await db.doc('tasks/'+t.id).update({criteria:cur});
       toast('تم حذف البند');
     }else if(a==='mk'){
-      const title=$('#tt').value.trim(),durMs=Math.round(+$('#td').value*+$('#tu').value),minMs=Math.round((+$('#tm').value||0)*+$('#tmu').value);
+      const title=$('#tt').value.trim(),durMs=Math.round(+$('#td').value*+$('#tu').value);
+      const minMode=(($('#tminMode')||{}).value)||'duration';
+      const minMs=minMode==='duration'?Math.round((+$('#tm').value||0)*+$('#tmu').value):0;
       if(minMs>durMs)return toast('الحد الأدنى لا يتجاوز مدة المهمة');
       if(!title||!chain.length||!(durMs>0))return toast('أدخل العنوان والمدة وسلسلة تضم عضوًا واحدًا على الأقل');
       const cleanCrits=draftCrits.map((c,idx)=>({
@@ -3369,7 +3372,8 @@ document.addEventListener('click',async e=>{
         scope:c.scope||'all',
         users:c.scope==='custom'?(c.users||[]):[]
       }));
-      const sv=($('#tsa')||{}).value||'',startAt=sv?new Date(sv).getTime():0,sched=startAt>Date.now()+20000;
+      const sv=minMode==='datetime'?((($('#tsa')||{}).value)||''):'',startAt=sv?new Date(sv).getTime():0,sched=startAt>Date.now()+20000;
+      if(minMode==='datetime'&&(!sv||!Number.isFinite(startAt)||startAt<=Date.now()))return toast('حدد يومًا ووقتًا قادمين لبدء المهمة');
       const desc=(($('#tdesc')||{}).value||'').trim().slice(0,500);
       const ahMode=(($('#tahMode')||{}).value)||'def';
       const ahCustom=Math.round((+($('#tahV')||{}).value||0)*+(($('#tahU')||{}).value||3600000));
@@ -3446,6 +3450,15 @@ document.addEventListener('change',async e=>{
   const i=e.target.dataset&&e.target.dataset.n;if(!i||!db||!can('rate'))return;
   const t=tasks.find(x=>x.id===i),h=t.history.map(x=>({...x}));h[+e.target.dataset.i].note=e.target.value.slice(0,300);
   try{await db.doc('tasks/'+i).update({history:h})}catch(err){handleDbErr(err)}
+});
+
+document.addEventListener('change',e=>{
+  if(e.target&&e.target.id==='tminMode'){
+    const byDuration=e.target.value==='duration';
+    const dr=document.getElementById('tminDurationRow'),dt=document.getElementById('tminDateRow');
+    if(dr)dr.style.display=byDuration?'flex':'none';
+    if(dt)dt.style.display=byDuration?'none':'flex';
+  }
 });
 
 document.addEventListener('change',async e=>{
