@@ -1487,6 +1487,7 @@ const put=(s,h,force)=>{const e=$(s);if(!e||(!force&&e.__h===h))return;const a=d
 const when=ts=>{try{return new Date(ts).toLocaleString('ar',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}catch(e){return ''}};
 const timer=t=>{const l=left(t),th=warnThr(t);return `<span class="${l<0?'rd':'wr'}">${t.pausedAt?'⏸ متوقف · ':''}${l<0?'متأخر '+dur(l):'متبقي '+dur(l)}${!t.pausedAt&&l>=0&&th>0&&l<=th?' ⚠️ قرب انتهاء الوقت':''}</span>`};
 
+const autoHandTxt = t => {const p=t&&t.pending,ah=getAutoHandMs(t);if(!p||!(ah>0)||t.pausedAt)return '';return `<span class="wr">⏱ تسليم تلقائي خلال <span data-cd="${p.at+ah}">${fmtCd(p.at+ah-Date.now())}</span></span>`};
 const getAutoHandMs = t => {
   if(t && typeof t.autoHandMs === 'number') return Math.max(0, t.autoHandMs);
   return Math.max(0, +(cfg.autoHandMs || 0));
@@ -1986,7 +1987,7 @@ function staffHomeHTML(){
   const rows=act.slice().sort((a,b)=>((!!b.urgent)*2+(!b.pausedAt&&left(b)<0))-((!!a.urgent)*2+(!a.pausedAt&&left(a)<0))).map(t=>{
     let s='';
     if(t.rev&&t.rev.status==='pending')s='<span class="wr">🔎 بانتظار المراجعة</span>';
-    else if(t.pending)s='<span class="wr">⏳ تسليم لـ '+esc(nm(t.pending.to))+'</span>';
+    else if(t.pending)s='<span class="wr">⏳ تسليم لـ '+esc(nm(t.pending.to))+'</span>'+autoHandTxt(t);
     if((t.penUntil||0)>Date.now())s+=' <span class="rd">⛔ عقوبة</span>';
     return `<button class="sr${t.urgent?' urg':''}" data-go="tasks"><b>${t.urgent?'🔥 ':''}${esc(t.title)}</b><span>عند ${W(nm(t.chain[t.idx]))}</span>${timer(t)}${s}${handIdle(t)?'':handSt(t)}</button>`;
   }).join('')||'<div class="ok0 mu">لا توجد مهام شغّالة الآن</div>';
@@ -2069,7 +2070,7 @@ function memberHomeHTML(){
       const nx=nextOf(t),er=t.early,lab=nx&&nx!==me.id?'تسليم إلى '+esc(nm(nx)):(nx?'بدء دورة جديدة':'إنهاء المهمة');
       return `<div class="sr${t.urgent?' urg':''}"><b>${t.urgent?'🔥 ':''}${esc(t.title)}</b>${timer(t)}<span class="ok">✅ تقدر تسلّمها الحين</span>${t.rev&&t.rev.status==='back'?'<div class="rd" style="width:100%">↩️ أعادها المشرف للتعديل: '+esc(t.rev.reason||'')+'</div>':''}${er&&er.status==='ok'?'<div class="ok" style="width:100%">تمت الموافقة على التسليم المبكر ✓</div>':''}${noteBoxHTML(t)}<button class="p" style="width:100%;margin-top:4px" data-a="hand" data-id="${esc(t.id)}">${t.review&&!(t.rev&&t.rev.status==='ok')?'تسليم للمراجعة':lab}</button></div>`;
     }
-    return `<button class="sr${t.urgent?' urg':''}" data-go="tasks#mine"><b>${t.urgent?'🔥 ':''}${esc(t.title)}</b>${timer(t)}${t.pending?'<span class="wr">⏳ بانتظار قبول '+esc(nm(t.pending.to))+'</span>':''}${t.rev&&t.rev.status==='pending'?'<span class="wr">🔎 بانتظار المراجعة</span>':''}</button>`}).join('')||'<div class="ok0 mu">لا توجد مهمة عندك الآن</div>';
+    return `<button class="sr${t.urgent?' urg':''}" data-go="tasks#mine"><b>${t.urgent?'🔥 ':''}${esc(t.title)}</b>${timer(t)}${t.pending?'<span class="wr">⏳ بانتظار قبول '+esc(nm(t.pending.to))+'</span>'+autoHandTxt(t):''}${t.rev&&t.rev.status==='pending'?'<span class="wr">🔎 بانتظار المراجعة</span>':''}</button>`}).join('')||'<div class="ok0 mu">لا توجد مهمة عندك الآن</div>';
   h+=`<div class="card sum"><div class="sec">مهامي الآن <span class="cnt z">${mine.length}</span></div>${rows}</div>`;
   S.mine=h;h='';
   const nx=[];
