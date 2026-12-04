@@ -750,15 +750,27 @@ function penSummary(u){
   return p.join(' | ');
 }
 /* ---- إهداء النقاط ---- */
+const giftFeeOf=v=>{const p=+cfg.giftFee||0;if(!(p>0))return 0;const raw=v*p/100,m=+(cfg.giftFeeMode||0),f=m===1?Math.floor(raw):m===2?Math.ceil(raw):Math.round(raw);return Math.max(f,Math.max(0,Math.round(+cfg.giftFeeMin||0)))};
+const giftFeeTxt=()=>{const m=+(cfg.giftFeeMode||0),mn=Math.max(0,Math.round(+cfg.giftFeeMin||0));return (m===1?'تُقرَّب للأسفل':m===2?'تُقرَّب للأعلى':'تُقرَّب لأقرب عدد صحيح')+(mn>0?' وبحد أدنى '+mn:'')};
 const giftMax=()=>Math.max(1,Math.round(+(cfg.giftMax??10)));
 const giftUsed=uid=>pts.filter(p=>p.kind==='gift_out'&&p.uid===uid&&p.at>Date.now()-864e5).reduce((a,p)=>a-p.amt,0);
+function gfPrev(){
+  const el=document.getElementById('gfPrev'),inp=document.getElementById('gfAmt');if(!el||!inp||!me)return;
+  const v=Math.round(+inp.value||0);if(!(v>0)){if(el.innerHTML)el.innerHTML='';return}
+  const fee=giftFeeOf(v),tot=v+fee,pend=orders.filter(o=>o.uid===me.id&&o.status==='pending').reduce((x,o)=>x+o.price,0),ok=bal(me.id)-pend>=tot;
+  const h=`يصل للزميل: <b>${v}</b> نقطة · الرسوم: <b>${fee}</b> نقطة<br><b>إجمالي اللي يُخصم منك: ${tot} نقطة</b> · رصيدك بعد التحويل: ${bal(me.id)-tot}${ok?'':'<br><span class="rd">⚠️ رصيدك المتاح غير كافٍ لهذا التحويل</span>'}`;
+  if(el.__g!==h){el.__g=h;el.innerHTML=h}
+}
+document.addEventListener('input',e=>{if(e.target&&e.target.id==='gfAmt')gfPrev()});
+setInterval(gfPrev,1500);
 function giftHTML(){
   if(!me||me.role!=='member'||cfg.giftEnabled===false)return '';
   const mx=giftMax(),day=+(cfg.giftDay||0),used=giftUsed(me.id);
   const others=users.filter(u=>u.role==='member'&&isAct(u)&&u.id!==me.id);
   if(!others.length)return '';
-  return `<div class="card"><h3>🎁 إهداء نقاط لزميل</h3><div class="mu">${+cfg.giftFee>0?'رسوم التحويل '+cfg.giftFee+'% (تُقرَّب لأقرب عدد صحيح) · ':''}الحد الأقصى للتحويلة الواحدة ${mx} نقطة${day>0?' · الحد اليومي '+day+' نقطة (أهديت اليوم '+used+')':''}</div>
+  return `<div class="card"><h3>🎁 إهداء نقاط لزميل</h3><div class="mu">${+cfg.giftFee>0?'رسوم التحويل '+cfg.giftFee+'% ('+giftFeeTxt()+') · ':''}الحد الأقصى للتحويلة الواحدة ${mx} نقطة${day>0?' · الحد اليومي '+day+' نقطة (أهديت اليوم '+used+')':''}</div>
   <div class="row" style="margin-top:8px"><select id="gfTo" style="flex:1">${others.map(u=>`<option value="${esc(u.id)}">${esc(nm(u.id))}</option>`).join('')}</select><input id="gfAmt" type="number" min="1" max="${mx}" placeholder="النقاط" style="width:90px"></div>
+  <div id="gfPrev" class="mu" style="margin-top:6px"></div>
   <div class="row"><input id="gfNote" placeholder="رسالة شكر (اختياري)" style="flex:1"><button class="p" data-a="gift">إرسال</button></div></div>`;
 }
 /* ---- سلسلة الالتزام ---- */
@@ -1654,7 +1666,9 @@ function pointsPanelHTML(){
     ${[[1,5,5],[2,10,15],[3,0,0]].map(([i,n,p])=>`<div class="row"><span>عند</span><input type="number" min="0" data-cfgn="streakN${i}" value="${cfg['streakN'+i]??n}" style="width:70px"><span>تسليمات متتالية ← نقاط</span><input type="number" min="0" data-cfgn="streakP${i}" value="${cfg['streakP'+i]??p}" style="width:70px"></div>`).join('')}
     <div class="row"><span style="flex:1">أول يوم في الأسبوع (للإحصائيات)</span><select data-cfgn="weekStart">${['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'].map((n,i)=>`<option value="${i}"${(+(cfg.weekStart??6))===i?' selected':''}>${n}</option>`).join('')}</select></div>
     <div class="row"><span style="flex:1">ملاحظة التسليم للي بعدك</span><select data-cfgn="noteMode">${[['0','بدون'],['1','اختيارية'],['2','إجبارية']].map(([v,l])=>`<option value="${v}"${String(cfg.noteMode??1)===v?' selected':''}>${l}</option>`).join('')}</select></div>
-    <div class="row"><span style="flex:1">رسوم تحويل النقاط بين الأعضاء % (0 = بدون، تُقرَّب لأقرب عدد صحيح)</span><input type="number" min="0" data-cfgn="giftFee" value="${cfg.giftFee||0}" style="width:90px"></div>
+    <div class="row"><span style="flex:1">رسوم تحويل النقاط بين الأعضاء % (0 = بدون)</span><input type="number" min="0" data-cfgn="giftFee" value="${cfg.giftFee||0}" style="width:90px"></div>
+    <div class="row"><span style="flex:1">تقريب الرسوم</span><select data-cfgn="giftFeeMode">${[['0','لأقرب عدد صحيح'],['1','للأسفل (قد تصير 0)'],['2','للأعلى (لا تقل عن 1)']].map(([v,l])=>`<option value="${v}"${String(cfg.giftFeeMode||0)===v?' selected':''}>${l}</option>`).join('')}</select></div>
+    <div class="row"><span style="flex:1">حد أدنى للرسوم بالنقاط (0 = بدون، يُطبّق إذا الرسوم مفعّلة)</span><input type="number" min="0" data-cfgn="giftFeeMin" value="${cfg.giftFeeMin||0}" style="width:90px"></div>
     <div class="row"><span style="flex:1">لوحة الشرف</span><select data-cfgn="honorMode">${[['0','موسمية (تنهيها يدويًا)'],['1','شهرية (تلقائي)'],['2','أسبوعية (تلقائي)']].map(([v,l])=>`<option value="${v}"${String(cfg.honorMode||0)===v?' selected':''}>${l}</option>`).join('')}</select></div>
     ${+(cfg.honorMode||0)===0?`<div class="row"><button class="d" data-a="season">🏁 إنهاء الموسم وبدء موسم جديد</button></div>`:'<div class="mu">تُحفظ المراكز الثلاثة تلقائيًا عند نهاية كل فترة (عند فتح الموقع من المالك).</div>'}
     <div class="mu" style="margin-top:8px"><b>⏱ التأخير والتنبيه</b></div>
@@ -2700,8 +2714,8 @@ document.addEventListener('click',async e=>{
       if(v>mx)return toast('الحد الأقصى للتحويلة '+mx+' نقطة');
       if(day>0&&giftUsed(me.id)+v>day)return toast('تجاوزت حدك اليومي ('+day+' نقطة)');
       const pend=orders.filter(o=>o.uid===me.id&&o.status==='pending').reduce((x,o)=>x+o.price,0);
-      const fee=Math.round(v*(+cfg.giftFee||0)/100);if(bal(me.id)-pend<v+fee)return toast('رصيدك المتاح غير كافٍ (مع الرسوم '+fee+')');
-      if(!confirm('إرسال '+v+' نقطة إلى '+nm(u.id)+(fee?' (رسوم '+fee+' نقطة تُخصم منك)':'')+'؟'))return;
+      const fee=giftFeeOf(v);if(bal(me.id)-pend<v+fee)return toast('رصيدك المتاح غير كافٍ (مع الرسوم '+fee+')');
+      if(!confirm('إرسال '+v+' نقطة إلى '+nm(u.id)+'\nالرسوم: '+fee+' نقطة\nإجمالي اللي يُخصم منك: '+(v+fee)+' نقطة\n\nتأكيد التحويل؟'))return;
       const now=Date.now();
       await db.collection('pts').add({uid:me.id,amt:-v,reason:'هدية إلى '+nm(u.id)+(note?': '+note:''),kind:'gift_out',by:me.id,to:u.id,at:now});
       await db.collection('pts').add({uid:u.id,amt:v,reason:'هدية من '+nm(me.id)+(note?': '+note:''),kind:'gift_in',by:me.id,from:me.id,at:now});
