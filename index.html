@@ -2382,9 +2382,17 @@ document.addEventListener('click',async e=>{
 
   try{
     if(a==='refreshApp'){
-      const u=new URL(location.href);
-      u.searchParams.set('_refresh',String(Date.now()));
-      location.replace(u.toString());
+      toast('جارٍ التحديث…');
+      try{
+        if('serviceWorker' in navigator){const rs=await navigator.serviceWorker.getRegistrations();await Promise.all(rs.map(r=>r.unregister()))}
+        if(window.caches){const ks=await caches.keys();await Promise.all(ks.map(k=>caches.delete(k)))}
+      }catch(e){}
+      // نحدّث نسخة الصفحة الأساسية في كاش المتصفح (هي اللي يفتحها الاختصار)، مو بس رابط فيه رقم عشوائي
+      const u=new URL(location.href);u.searchParams.delete('_refresh');u.hash='';
+      try{await fetch(u.toString(),{cache:'reload'})}catch(e){}
+      const c=new URL(location.href);c.searchParams.delete('_refresh');
+      try{history.replaceState(null,'',c.toString())}catch(e){}
+      location.reload();
       return;
     }
     if(a==='setup'||a==='addu'){
