@@ -1548,7 +1548,7 @@ const handWait=t=>(isWk(t)||t.handoffAt>0)?taskHandoffAt(t)-Date.now():(t.starte
 const nextSlot=(t,now)=>isWk(t)?{handoffAt:nextWeekdayAt(t.handoffDay,t.handoffTime,now)}:{};
 // estimated wait for the member `ahead` places away (ahead includes the current holder)
 const etaMs=(t,ahead)=>isWk(t)?Math.max(0,handWait(t))+(ahead-1)*7*864e5:Math.max(0,left(t))+(ahead-1)*t.durMs;
-const timer=t=>{const l=left(t),th=warnThr(t),w=isWk(t)&&!t.pausedAt?handWait(t):0;if(w>0)return `<span class="wr">⏳ يبدأ احتساب مدته بعد ${dur(w)} (${when(taskHandoffAt(t))}) · ثم ${dur(t.durMs)}</span>`;return `<span class="${l<0?'rd':'wr'}">${t.pausedAt?'⏸ متوقف · ':''}${l<0?'متأخر '+dur(l):'متبقي '+dur(l)}${!t.pausedAt&&l>=0&&th>0&&l<=th?' ⚠️ قرب انتهاء الوقت':''}</span>`};
+const timer=t=>{const l=left(t),th=warnThr(t),w=isWk(t)&&!t.pausedAt?handWait(t):0;if(w>0)return `<span class="wr">⏳ يبدأ بعد ${dur(w)}</span>`;return `<span class="${l<0?'rd':'wr'}">${t.pausedAt?'⏸ متوقف · ':''}${l<0?'متأخر '+dur(l):'متبقي '+dur(l)}${!t.pausedAt&&l>=0&&th>0&&l<=th?' ⚠️ قرب انتهاء الوقت':''}</span>`};
 
 const autoHandTxt = t => {const p=t&&t.pending,ah=getAutoHandMs(t);if(!p||!(ah>0)||t.pausedAt)return '';return `<span class="wr" style="flex:0 0 100%;width:100%">⏱ تسليم تلقائي خلال <span data-cd="${p.at+ah}">${fmtCd(p.at+ah-Date.now())}</span></span>`};
 const getAutoHandMs = t => {
