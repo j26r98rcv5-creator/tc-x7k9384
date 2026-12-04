@@ -381,7 +381,7 @@ function avg(uid){
   return r.length?(r.reduce((a,b)=>a+b,0)/r.length).toFixed(1)+' / 5 ('+r.length+')':'—';
 }
 
-let pImg={},honors=[],hnState={},shImg='',bounties=[],appeals=[],audits=[],auditUnsub=null,pcPer='m',audCat='all',audSup='all',audMax=60,shCat='all';
+let pImg={},honors=[],hnState={},shImg='',bounties=[],appeals=[],penlog=[],plOpen=new Set(),audits=[],auditUnsub=null,pcPer='m',audCat='all',audSup='all',audMax=60,shCat='all';
 let seen=new Set(),seenFor=null,actx;const actv=new Set();
 const doneTs=t=>t.doneAt||((t.history||[]).slice(-1)[0]||{}).end||t.createdAt||Date.now();
 const loadSeen=()=>{if(!me||seenFor===me.id)return;seenFor=me.id;try{seen=new Set(JSON.parse(storeGet('seen_'+me.id)||'[]'))}catch(e){seen=new Set()}};
@@ -695,14 +695,14 @@ function myOrdersHTML(){
 }
 
 function doExport(){
-  const blob=new Blob([JSON.stringify({v:3,at:Date.now(),users,tasks,pts,shop,orders,once:bounties,appeals,cfg})],{type:'application/json'}),a=document.createElement('a');
+  const blob=new Blob([JSON.stringify({v:3,at:Date.now(),users,tasks,pts,shop,orders,once:bounties,appeals,penlog,cfg})],{type:'application/json'}),a=document.createElement('a');
   a.href=URL.createObjectURL(blob);a.download='tasks-backup-'+new Date().toISOString().slice(0,10)+'.json';document.body.appendChild(a);a.click();a.remove();
 }
 async function doImport(txt){
   const j=JSON.parse(txt);if(!j||!j.users)throw new Error('bad');
   if(users.length&&!(me&&me.role==='admin'))return toast('الاستيراد متاح للمالك فقط');
   if(users.length&&!confirm('سيتم استبدال البيانات المتطابقة. متابعة؟'))return;
-  for(const [c,arr] of [['users',j.users],['tasks',j.tasks],['pts',j.pts],['shop',j.shop],['orders',j.orders],['once',j.once],['appeals',j.appeals]])for(const o of(arr||[])){const {id,...r}=o;if(id)await db.doc(c+'/'+id).set(r)}
+  for(const [c,arr] of [['users',j.users],['tasks',j.tasks],['pts',j.pts],['shop',j.shop],['orders',j.orders],['once',j.once],['appeals',j.appeals],['penlog',j.penlog]])for(const o of(arr||[])){const {id,...r}=o;if(id)await db.doc(c+'/'+id).set(r)}
   if(j.cfg)await db.doc('cfg/main').set(j.cfg,{merge:true});
   toast('تم الاستيراد');
 }
@@ -894,45 +894,64 @@ function penReqFormHTML(){
 }
 
 function penLogHTML(){
+  const isSt=staff()&&(can('punish')||can('pts'));
   const R=appeals.filter(a=>a.kind==='penreq');
   const fixOf=(a,uid)=>appeals.find(x=>x.kind==='penfix'&&x.reqId===a.id&&x.uid===uid);
-  const imgOf=a=>a.img?pimgTag(a.img):'';
+  const imgOf=x=>x.img?pimgTag(x.img):'';
   const card=(head,t,inner)=>`<div class="card cur" style="margin:6px 0"><div class="top"><b>${head}</b><span class="mu">${when(t)}</span></div>${inner}</div>`;
-  let items=[],n=0,more=0;
-  if(staff()&&(can('punish')||can('pts'))){
-    const l=R.slice().sort((a,b)=>(b.decided||b.at)-(a.decided||a.at));
-    n=l.length;more=Math.max(0,n-40);
-    items=l.slice(0,40).map(a=>{
-      const tg=a.targets||[];
+  const edBox=(id,t,text,amt)=>{
+    if(!isSt)return '';
+    if(!plOpen.has(id))return `<div class="row" style="margin-top:6px"><button data-a="plopen" data-id="${esc(id)}">✏️ تعديل</button></div>`;
+    const ed=prEd[id]||{},tx=ed.text!==undefined?ed.text:text,am=ed.amt!==undefined?ed.amt:amt;
+    return `<div class="card" style="margin:6px 0"><div class="mu">السبب:</div><input data-pre="text" data-id="${esc(id)}" value="${esc(String(tx))}" style="width:100%">${amt!==null?`<div class="row"><span>الخصم:</span><input type="number" min="1" data-pre="amt" data-id="${esc(id)}" value="${esc(String(am))}" style="width:90px"><span>نقطة</span></div>`:''}<div class="row" style="margin-top:6px"><button class="p" data-a="plsave" data-id="${esc(id)}" data-t="${t}">حفظ</button><button data-a="plopen" data-id="${esc(id)}">إلغاء</button></div></div>`;
+  };
+  const E=[];
+  if(isSt){
+    R.forEach(a=>E.push({t:'req',a,time:a.decided||a.at}));
+    penlog.filter(x=>x.kind==='time').forEach(e=>E.push({t:'time',e,time:e.at}));
+    pts.filter(p=>p.kind==='manual'&&p.amt<0&&!String(p.reason||'').startsWith('عقوبة: ')).forEach(p=>E.push({t:'ded',p,time:p.at}));
+  }else{
+    R.filter(a=>a.uid===me.id).forEach(a=>E.push({t:'req',a,time:a.at,own:1}));
+    R.filter(a=>(a.targets||[]).includes(me.id)&&(a.status==='ok'||a.status==='fix')).forEach(a=>E.push({t:'req',a,time:a.decided||a.at,tgt:1}));
+    penlog.filter(x=>x.kind==='time'&&x.uid===me.id).forEach(e=>E.push({t:'time',e,time:e.at,tgt:1}));
+    pts.filter(p=>p.kind==='manual'&&p.uid===me.id&&p.amt<0&&!String(p.reason||'').startsWith('عقوبة: ')).forEach(p=>E.push({t:'ded',p,time:p.at,tgt:1}));
+  }
+  E.sort((x,y)=>y.time-x.time);
+  const n=E.length,more=Math.max(0,n-40);
+  const items=E.slice(0,40).map(x=>{
+    if(x.t==='time'){
+      const e=x.e,what='+'+dur(e.extraMs)+' × '+(e.times||1)+' ('+esc(e.taskTitle||'أي مهمة')+')';
+      const st=e.canceled?'<span class="mu">🚫 أُلغيت</span>':'<span class="rd">⛔ عقوبة مدة</span>';
+      return card(isSt?'⛔ '+esc(nm(e.uid)):'⚖️ عقوبة عليك',e.at,`<div>«${esc(e.text||'')}»</div><div class="mu">${what}${isSt&&e.by?' · فرضها: '+esc(nm(e.by)):''}</div>${st}${imgOf(e)}${edBox(e.id,'time',e.text||'',null)}`);
+    }
+    if(x.t==='ded'){
+      const p=x.p;
+      return card(isSt?'➖ '+esc(nm(p.uid)):'⚖️ خصم عليك',p.at,`<div>«${esc(p.reason||'')}»</div><div class="rd">✅ نُفّذ الخصم: ${Math.abs(p.amt)} نقطة${isSt&&p.by?' · بواسطة '+esc(nm(p.by)):''}</div>${imgOf(p)}${edBox(p.id,'ded',p.reason||'',Math.abs(p.amt))}`);
+    }
+    const a=x.a,tg=a.targets||[];
+    if(isSt){
       const st={pending:'<span class="wr">⏳ بانتظار القرار</span>',need_img:'<span class="wr">📷 بانتظار صورة من الطالب</span>',ok:'<span class="ok">✅ نُفّذ الخصم</span>',no:'<span class="rd">❌ رُفض الطلب</span>'}[a.status];
       const per=a.status==='fix'?tg.map(u=>{const f=fixOf(a,u),k=f?f.status:'open';return `<div class="mu">${esc(nm(u))}: ${k==='deducted'?'✅ نُفّذ الخصم':k==='cleared'?'⚪ صُحّح بدون خصم':k==='verify'?'🛠 طلب التحقق':'🛠 فترة تصحيح جارية'}</div>`}).join(''):'';
-      return card('📣 '+esc(nm(a.uid))+' ← '+esc(prNames(a)),a.decided||a.at,`<div>«${esc(a.text||'')}»</div><div class="mu">الخصم: ${esc(String(a.amt))} نقطة لكل عضو${a.by?' · القرار: '+esc(nm(a.by)):''}</div>${st||''}${per}${a.reply?`<div class="mu">رد الإدارة: ${esc(a.reply)}</div>`:''}${imgOf(a)}`);
-    });
-  }else{
-    const mineReq=R.filter(a=>a.uid===me.id).map(a=>({a,t:'req'}));
-    const mineTgt=R.filter(a=>(a.targets||[]).includes(me.id)&&(a.status==='ok'||a.status==='fix')).map(a=>({a,t:'tgt'}));
-    const l=mineReq.concat(mineTgt).sort((x,y)=>(y.a.decided||y.a.at)-(x.a.decided||x.a.at));
-    n=l.length;more=Math.max(0,n-30);
-    items=l.slice(0,30).map(({a,t})=>{
-      if(t==='req'){
-        const tg=a.targets||[];
-        let st;
-        if(a.status==='pending')st='<span class="wr">⏳ بانتظار القرار</span>';
-        else if(a.status==='need_img')st='<span class="wr">📷 مطلوب إرفاق صورة</span>';
-        else if(a.status==='ok')st='<span class="ok">✅ نُفّذت العقوبة</span>';
-        else if(a.status==='no')st='<span class="rd">❌ رُفض الطلب — لم تُنفَّذ</span>';
-        else st=tg.map(u=>{const f=fixOf(a,u),k=f?f.status:'open';return `<div>${esc(nm(u))}: ${k==='deducted'?'<span class="ok">✅ نُفّذت</span>':k==='cleared'?'<span class="mu">⚪ لم تُنفَّذ (صُحّح)</span>':'<span class="wr">🛠 قيد التصحيح</span>'}</div>`}).join('');
-        return card('📣 طلبك: '+esc(prNames(a)),a.at,`<div>«${esc(a.text||'')}»</div>${st}${a.reply&&a.status!=='pending'?`<div class="mu">رد الإدارة: ${esc(a.reply)}</div>`:''}${imgOf(a)}`);
-      }
-      const f=fixOf(a,me.id);let st;
-      if(a.status==='ok'||(f&&f.status==='deducted'))st=`<span class="rd">✅ نُفّذ الخصم: ${esc(String(a.amt))} نقطة</span>`;
-      else if(f&&f.status==='cleared')st='<span class="ok">⚪ صُحّحت بدون خصم</span>';
-      else if(f&&f.status==='verify')st=`<span class="wr">🛠 طلب التحقق قيد المراجعة · الخصم المحتمل ${esc(String(a.amt))} نقطة</span>`;
-      else st=`<span class="wr">🛠 فترة تصحيح${f&&f.fixUntil?' — تنتهي '+when(f.fixUntil):''} · الخصم المحتمل ${esc(String(a.amt))} نقطة</span>`;
-      return card('⚖️ عقوبة عليك',a.decided||a.at,`<div>«${esc(a.text||'')}»</div>${st}${a.reply?`<div class="mu">رد الإدارة: ${esc(a.reply)}</div>`:''}${imgOf(a)}`);
-    });
-  }
-  const body=(items.join('')||'<div class="mu">لا توجد عقوبات في السجل</div>')+(more?`<div class="mu">يظهر آخر ${n-more} فقط من ${n}</div>`:'');
+      const canEd=a.status==='ok'||a.status==='fix';
+      return card('📣 '+esc(nm(a.uid))+' ← '+esc(prNames(a)),a.decided||a.at,`<div>«${esc(a.text||'')}»</div><div class="mu">الخصم: ${esc(String(a.amt))} نقطة لكل عضو${a.by?' · القرار: '+esc(nm(a.by)):''}</div>${st||''}${per}${a.reply?`<div class="mu">رد الإدارة: ${esc(a.reply)}</div>`:''}${imgOf(a)}${canEd?edBox(a.id,'req',a.text||'',a.amt):''}`);
+    }
+    if(x.own){
+      let st;
+      if(a.status==='pending')st='<span class="wr">⏳ بانتظار القرار</span>';
+      else if(a.status==='need_img')st='<span class="wr">📷 مطلوب إرفاق صورة</span>';
+      else if(a.status==='ok')st='<span class="ok">✅ نُفّذت العقوبة</span>';
+      else if(a.status==='no')st='<span class="rd">❌ رُفض الطلب — لم تُنفَّذ</span>';
+      else st=tg.map(u=>{const f=fixOf(a,u),k=f?f.status:'open';return `<div>${esc(nm(u))}: ${k==='deducted'?'<span class="ok">✅ نُفّذت</span>':k==='cleared'?'<span class="mu">⚪ لم تُنفَّذ (صُحّح)</span>':'<span class="wr">🛠 قيد التصحيح</span>'}</div>`}).join('');
+      return card('📣 طلبك: '+esc(prNames(a)),a.at,`<div>«${esc(a.text||'')}»</div>${st}${a.reply&&a.status!=='pending'?`<div class="mu">رد الإدارة: ${esc(a.reply)}</div>`:''}${imgOf(a)}`);
+    }
+    const f=fixOf(a,me.id);let st;
+    if(a.status==='ok'||(f&&f.status==='deducted'))st=`<span class="rd">✅ نُفّذ الخصم: ${esc(String(a.amt))} نقطة</span>`;
+    else if(f&&f.status==='cleared')st='<span class="ok">⚪ صُحّحت بدون خصم</span>';
+    else if(f&&f.status==='verify')st=`<span class="wr">🛠 طلب التحقق قيد المراجعة · الخصم المحتمل ${esc(String(a.amt))} نقطة</span>`;
+    else st=`<span class="wr">🛠 فترة تصحيح${f&&f.fixUntil?' — تنتهي '+when(f.fixUntil):''} · الخصم المحتمل ${esc(String(a.amt))} نقطة</span>`;
+    return card('⚖️ عقوبة عليك',a.decided||a.at,`<div>«${esc(a.text||'')}»</div>${st}${a.reply?`<div class="mu">رد الإدارة: ${esc(a.reply)}</div>`:''}${imgOf(a)}`);
+  });
+  const body=(items.join('')||'<div class="mu">لا توجد عقوبات في السجل</div>')+(more?`<div class="mu">يظهر آخر 40 فقط من ${n}</div>`:'');
   const box=fsec('pen_log','📜 سجل العقوبات ('+n+')',body,false);
   return staff()?box:`<div class="card">${box}</div>`;
 }
@@ -2528,6 +2547,7 @@ document.addEventListener('click',async e=>{
       }else{
         await db.doc('users/'+u.id).update({pen:pen.left>0?pen:null});
       }
+      await db.collection('penlog').add({kind:'time',uid:u.id,extraMs:ex,times:tn,taskTitle,text:r,by:me.id,img:pImg[d.id]||'',at:pen.at});
       delete pImg[d.id];
       audit('pen','فرض عقوبة على '+rnm(u.id)+': +'+dur(ex)+' × '+tn+' ('+taskTitle+') — '+r);
       toast('تم فرض العقوبة — لن يتمكن العضو من تسليم المهمة حتى ينتهي وقت العقوبة');
@@ -2538,6 +2558,7 @@ document.addEventListener('click',async e=>{
       for(const ht of tasks.filter(x=>x.status==='active'&&x.chain[x.idx]===u.id&&(x.penUntil||0)>Date.now())){
         await db.doc('tasks/'+ht.id).update({penUntil:0,penTargetTaskId:''});
       }
+      for(const e of penlog.filter(x=>x.kind==='time'&&x.uid===u.id&&!x.canceled))await db.doc('penlog/'+e.id).update({canceled:true,canceledAt:Date.now(),canceledBy:me.id});
       audit('pen','ألغى عقوبة '+rnm(u.id));
       toast('تم إلغاء العقوبة');
     }
@@ -3092,6 +3113,54 @@ document.addEventListener('click',async e=>{
       }
       delete prEd[ap.id];
     }
+    else if(a==='plopen'){
+      if(!(can('punish')||can('pts')))return;
+      if(plOpen.has(d.id)){plOpen.delete(d.id);delete prEd[d.id]}else plOpen.add(d.id);
+    }
+    else if(a==='plsave'){
+      if(!(can('punish')||can('pts')))return;
+      const ed=prEd[d.id]||{},mx=me.role==='sup'?((me.perms||{}).ptsMax||0):0;
+      const syncPts=async(uid,oT,oA,at,nT,nA)=>{
+        const p=pts.find(x=>x.kind==='manual'&&x.uid===uid&&x.reason==='عقوبة: '+oT&&x.amt===-oA&&Math.abs((x.at||0)-(at||0))<180000);
+        if(p)await db.doc('pts/'+p.id).update({reason:'عقوبة: '+nT,amt:-nA});
+      };
+      if(d.t==='time'){
+        const e=penlog.find(x=>x.id===d.id);if(!e)return;
+        const tx=String(ed.text!==undefined?ed.text:e.text||'').trim().slice(0,300);
+        if(tx.length<2)return toast('اكتب السبب');
+        await db.doc('penlog/'+e.id).update({text:tx,editedBy:me.id,editedAt:Date.now()});
+        const u=U(e.uid);
+        if(u){
+          if(u.pen&&u.pen.at===e.at)await db.doc('users/'+u.id).update({pen:{...u.pen,reason:tx}});
+          const tp=u.taskPens||{},k=Object.keys(tp).find(x=>tp[x]&&tp[x].at===e.at);
+          if(k)await db.doc('users/'+u.id).update({taskPens:{...tp,[k]:{...tp[k],reason:tx}}});
+          for(const ht of tasks.filter(x=>x.status==='active'&&x.chain[x.idx]===u.id&&(x.penUntil||0)>Date.now()&&x.penReason===e.text))await db.doc('tasks/'+ht.id).update({penReason:tx});
+        }
+        audit('pen','عدّل سبب عقوبة على '+rnm(e.uid)+': '+tx);
+      }else if(d.t==='ded'){
+        const p=pts.find(x=>x.id===d.id);if(!p)return;
+        const tx=String(ed.text!==undefined?ed.text:p.reason||'').trim().slice(0,200),am=Math.round(+(ed.amt!==undefined?ed.amt:Math.abs(p.amt))||0);
+        if(tx.length<2||!(am>0))return toast('اكتب الخصم والسبب');
+        if(mx>0&&am>mx)return toast('الحد الأقصى المسموح لك '+mx+' نقطة');
+        await db.doc('pts/'+p.id).update({reason:tx,amt:-am});
+        audit('pts','عدّل خصمًا على '+rnm(p.uid)+': '+Math.abs(p.amt)+' ← '+am+' نقطة — '+tx);
+      }else if(d.t==='req'){
+        const ap=appeals.find(x=>x.id===d.id&&x.kind==='penreq');if(!ap||(ap.status!=='ok'&&ap.status!=='fix'))return;
+        const tx=String(ed.text!==undefined?ed.text:ap.text||'').trim().slice(0,300),am=Math.round(+(ed.amt!==undefined?ed.amt:ap.amt)||0);
+        if(tx.length<2||!(am>0))return toast('اكتب الخصم والسبب');
+        if(mx>0&&am>mx)return toast('الحد الأقصى المسموح لك '+mx+' نقطة');
+        if(ap.status==='ok'){for(const uid of (ap.targets||[]))await syncPts(uid,ap.text,ap.amt,ap.decided,tx,am)}
+        else{
+          for(const f of appeals.filter(x=>x.kind==='penfix'&&x.reqId===ap.id)){
+            if(f.status==='deducted')await syncPts(f.uid,f.text,f.amt,f.decided,tx,am);
+            await db.doc('appeals/'+f.id).update({text:tx,amt:am});
+          }
+        }
+        await db.doc('appeals/'+ap.id).update({text:tx,amt:am,editedBy:me.id,editedAt:Date.now()});
+        audit('pts','عدّل عقوبة طلبها '+rnm(ap.uid)+': '+ap.amt+' ← '+am+' نقطة — '+tx);
+      }
+      plOpen.delete(d.id);delete prEd[d.id];toast('تم حفظ التعديل');
+    }
     else if(a==='layedit'){layEdit=!layEdit}
     else if(a==='laymv'){
       const lay=layGet(),dir=+d.dir,isNav=d.g==='nav';
@@ -3384,6 +3453,7 @@ service cloud.firestore {
     db.collection('tasks').onSnapshot(s=>{tasks=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));ready.t=1;render()},er);
     db.collection('honor').onSnapshot(s=>{honors=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>b.at-a.at);render()},()=>{});
     db.collection('appeals').onSnapshot(s=>{appeals=s.docs.map(d=>({id:d.id,...d.data()}));render()},()=>{});
+    db.collection('penlog').onSnapshot(s=>{penlog=s.docs.map(d=>({id:d.id,...d.data()}));render()},()=>{});
     db.collection('once').onSnapshot(s=>{bounties=s.docs.map(d=>({id:d.id,...d.data()}));render()},er);
     db.collection('orders').onSnapshot(s=>{orders=s.docs.map(d=>({id:d.id,...d.data()}));render()},er);
     db.collection('shop').onSnapshot(s=>{shop=s.docs.map(d=>({id:d.id,...d.data()}));render()},er);
