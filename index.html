@@ -886,13 +886,56 @@ function penReqFormHTML(){
         <div class="row" style="margin-top:6px"><button class="p" data-a="praddimg" data-id="${id}">إرسال الصورة وإعادة الطلب</button></div>
       </div>`;
     }
-    return `<div class="${a.status==='pending'||a.status==='fix'?'wr':a.status==='ok'?'ok':'rd'}">${a.status==='pending'?'⏳ بانتظار القرار':a.status==='ok'?'✅ تم اعتماد طلبك':a.status==='fix'?'🛠 أُعطي المخالف فترة تصحيح':'❌ تم رفض طلبك'} — ${esc(prNames(a))} · ${esc(String(a.amt))} نقطة${a.img?' · 📷 بصورة':''}${a.reply?' — '+esc(a.reply):''}</div>`;
+    return `<div class="${a.status==='pending'||a.status==='fix'?'wr':a.status==='ok'?'ok':'rd'}">${a.status==='pending'?'⏳ بانتظار القرار':a.status==='ok'?'✅ تم اعتماد طلبك':a.status==='fix'?'🛠 أُعطي المخالف فترة تصحيح':'❌ تم رفض طلبك'} — ${esc(prNames(a))}${a.status==='pending'?' · '+esc(String(a.amt))+' نقطة':''}${a.img?' · 📷 بصورة':''}${a.reply?' — '+esc(a.reply):''}</div>`;
   };
   const imgRow = imgMode==='off' ? '' : `<div class="row" style="margin-top:6px"><span class="mu">📷 صورة إثبات (${imgMode==='req'?'إجباري':'اختياري'}):</span><input type="file" accept="image/*" data-prfimg="1">${prF.img?'<span class="ok">✓ تم اختيار صورة</span><button data-a="prclrimg">إزالة</button>':''}</div>${prF.img?pimgTag(prF.img):''}`;
   const form=`<div class="mu">اختر العضو (أو الأعضاء) اللي تشوف أنهم يستاهلون عقوبة:</div><div class="row">${cand.map(u=>`<button class="${prSel.has(u.id)?'p':''}" data-a="prtog" data-u="${esc(u.id)}">${prSel.has(u.id)?'✓ ':''}${esc(nm(u.id))}</button>`).join('')||'<span class="mu">لا يوجد أعضاء آخرون</span>'}</div><div class="row"><span>الخصم المقترح:</span><input type="number" min="1" data-prf="amt" value="${esc(String(prF.amt))}" style="width:90px"><span>نقطة</span></div><textarea data-prf="text" rows="2" style="width:100%" placeholder="سبب الطلب">${esc(prF.text)}</textarea>${imgRow}<div class="row" style="margin-top:6px"><button class="p" data-a="prsend">إرسال الطلب</button></div><div class="mu">القرار النهائي للمالك أو المشرف، وقد يعدّل الخصم أو الأعضاء.</div>`;
   return `<div class="card">${mine.map(st).join('')}${fsec('pr_form','📣 طلب عقوبة على عضو',form,mine.some(x=>x.status==='need_img'))}</div>`;
 }
 
+function penLogHTML(){
+  const R=appeals.filter(a=>a.kind==='penreq');
+  const fixOf=(a,uid)=>appeals.find(x=>x.kind==='penfix'&&x.reqId===a.id&&x.uid===uid);
+  const imgOf=a=>a.img?pimgTag(a.img):'';
+  const card=(head,t,inner)=>`<div class="card cur" style="margin:6px 0"><div class="top"><b>${head}</b><span class="mu">${when(t)}</span></div>${inner}</div>`;
+  let items=[],n=0,more=0;
+  if(staff()&&(can('punish')||can('pts'))){
+    const l=R.slice().sort((a,b)=>(b.decided||b.at)-(a.decided||a.at));
+    n=l.length;more=Math.max(0,n-40);
+    items=l.slice(0,40).map(a=>{
+      const tg=a.targets||[];
+      const st={pending:'<span class="wr">⏳ بانتظار القرار</span>',need_img:'<span class="wr">📷 بانتظار صورة من الطالب</span>',ok:'<span class="ok">✅ نُفّذ الخصم</span>',no:'<span class="rd">❌ رُفض الطلب</span>'}[a.status];
+      const per=a.status==='fix'?tg.map(u=>{const f=fixOf(a,u),k=f?f.status:'open';return `<div class="mu">${esc(nm(u))}: ${k==='deducted'?'✅ نُفّذ الخصم':k==='cleared'?'⚪ صُحّح بدون خصم':k==='verify'?'🛠 طلب التحقق':'🛠 فترة تصحيح جارية'}</div>`}).join(''):'';
+      return card('📣 '+esc(nm(a.uid))+' ← '+esc(prNames(a)),a.decided||a.at,`<div>«${esc(a.text||'')}»</div><div class="mu">الخصم: ${esc(String(a.amt))} نقطة لكل عضو${a.by?' · القرار: '+esc(nm(a.by)):''}</div>${st||''}${per}${a.reply?`<div class="mu">رد الإدارة: ${esc(a.reply)}</div>`:''}${imgOf(a)}`);
+    });
+  }else{
+    const mineReq=R.filter(a=>a.uid===me.id).map(a=>({a,t:'req'}));
+    const mineTgt=R.filter(a=>(a.targets||[]).includes(me.id)&&(a.status==='ok'||a.status==='fix')).map(a=>({a,t:'tgt'}));
+    const l=mineReq.concat(mineTgt).sort((x,y)=>(y.a.decided||y.a.at)-(x.a.decided||x.a.at));
+    n=l.length;more=Math.max(0,n-30);
+    items=l.slice(0,30).map(({a,t})=>{
+      if(t==='req'){
+        const tg=a.targets||[];
+        let st;
+        if(a.status==='pending')st='<span class="wr">⏳ بانتظار القرار</span>';
+        else if(a.status==='need_img')st='<span class="wr">📷 مطلوب إرفاق صورة</span>';
+        else if(a.status==='ok')st='<span class="ok">✅ نُفّذت العقوبة</span>';
+        else if(a.status==='no')st='<span class="rd">❌ رُفض الطلب — لم تُنفَّذ</span>';
+        else st=tg.map(u=>{const f=fixOf(a,u),k=f?f.status:'open';return `<div>${esc(nm(u))}: ${k==='deducted'?'<span class="ok">✅ نُفّذت</span>':k==='cleared'?'<span class="mu">⚪ لم تُنفَّذ (صُحّح)</span>':'<span class="wr">🛠 قيد التصحيح</span>'}</div>`}).join('');
+        return card('📣 طلبك: '+esc(prNames(a)),a.at,`<div>«${esc(a.text||'')}»</div>${st}${a.reply&&a.status!=='pending'?`<div class="mu">رد الإدارة: ${esc(a.reply)}</div>`:''}${imgOf(a)}`);
+      }
+      const f=fixOf(a,me.id);let st;
+      if(a.status==='ok'||(f&&f.status==='deducted'))st=`<span class="rd">✅ نُفّذ الخصم: ${esc(String(a.amt))} نقطة</span>`;
+      else if(f&&f.status==='cleared')st='<span class="ok">⚪ صُحّحت بدون خصم</span>';
+      else if(f&&f.status==='verify')st=`<span class="wr">🛠 طلب التحقق قيد المراجعة · الخصم المحتمل ${esc(String(a.amt))} نقطة</span>`;
+      else st=`<span class="wr">🛠 فترة تصحيح${f&&f.fixUntil?' — تنتهي '+when(f.fixUntil):''} · الخصم المحتمل ${esc(String(a.amt))} نقطة</span>`;
+      return card('⚖️ عقوبة عليك',a.decided||a.at,`<div>«${esc(a.text||'')}»</div>${st}${a.reply?`<div class="mu">رد الإدارة: ${esc(a.reply)}</div>`:''}${imgOf(a)}`);
+    });
+  }
+  const body=(items.join('')||'<div class="mu">لا توجد عقوبات في السجل</div>')+(more?`<div class="mu">يظهر آخر ${n-more} فقط من ${n}</div>`:'');
+  const box=fsec('pen_log','📜 سجل العقوبات ('+n+')',body,false);
+  return staff()?box:`<div class="card">${box}</div>`;
+}
 function penFixHTML(){
   const mine=appeals.filter(a=>a.kind==='penfix'&&a.uid===me.id);
   const act=mine.filter(a=>a.status==='open'||a.status==='verify').sort((a,b)=>a.fixUntil-b.fixUntil);
@@ -1624,12 +1667,12 @@ function punishPanelHTML(){
       (myPen ? `<div class="rd">عقوبة مجدولة: +${dur(myPen.extraMs)} لـ ${myPen.left} مرة — ${esc(myPen.reason)} (${myPen.taskTitle||'أي مهمة'})</div>${myPen.img?pimgTag(myPen.img):''}` : '') +
       myTaskPens.map(tp=>`<div class="rd">عقوبة مجدولة على «${esc(tp.taskTitle)}»: +${dur(tp.extraMs)} لـ ${tp.left} مرة — ${esc(tp.reason)}</div>${tp.img?pimgTag(tp.img):''}`).join('') +
       (!activeTasks.length && !myPen && !myTaskPens.length ? '<div class="ok">لا توجد عقوبات عليك حالياً</div>' : '') +
-      `</div>` + dedHTML(me.id) + penAppealHTML() + penReqFormHTML();
+      `</div>` + dedHTML(me.id) + penAppealHTML() + penLogHTML() + penReqFormHTML();
   }
   const members = users.filter(u=>u.role==='member'&&isAct(u));
   const actTaskOpts = `<option value="ANY">أي مهمة</option>` + tasks.filter(t=>t.status==='active').map(t=>`<option value="${esc(t.id)}">مهمة محددة: ${esc(t.title)}</option>`).join('');
 
-  return penReqStaffHTML()+penFixStaffHTML()+activeTasksCard()+members.map(u=>{
+  return penReqStaffHTML()+penFixStaffHTML()+penLogHTML()+activeTasksCard()+members.map(u=>{
     const id=esc(u.id), pn=u.pen;
     const uTaskPens=Object.values(u.taskPens||{}).filter(x=>x&&x.left>0);
     const curPenTasks=tasks.filter(t=>t.status==='active'&&t.chain[t.idx]===u.id&&(t.penUntil||0)>Date.now());
