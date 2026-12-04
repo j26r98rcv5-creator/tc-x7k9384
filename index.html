@@ -1381,7 +1381,8 @@ async function advance(t,type,reason,now,opts){
   const h=opts.noStats?[...(t.history||[])]:[...(t.history||[]),{uid:cur,to:r?r.uid:'',start:t.startedAt,end:now,late,...(t.hnote?{hnote:t.hnote}:{})}].slice(-250);
   let lgs=lg(t,type,cur,r?r.uid:'',reason);
   if(r&&r.skipped.length)lgs=[...lgs,{type:'skip',from:cur,to:'',reason:r.skipped.map(x=>nm(x)).join('، '),at:now}].slice(-50);
-  const u={history:h,startedAt:now,status:r?'active':'done',doneAt:r?0:now,pending:null,swap:null,early:null,rev:null,pausedAt:0,hnote:'',penUntil:0,penTargetTaskId:'',awayHoldPrompt:false,log:lgs};
+  const nextHandoffAt=(r&&t.handoffDay!==undefined&&t.handoffDay!==null)?nextWeekdayAt(t.handoffDay,t.handoffTime,now):0;
+  const u={history:h,startedAt:now,status:r?'active':'done',doneAt:r?0:now,pending:null,swap:null,early:null,rev:null,pausedAt:0,hnote:'',penUntil:0,penTargetTaskId:'',awayHoldPrompt:false,log:lgs,...(t.handoffDay!==undefined&&t.handoffDay!==null?{handoffAt:nextHandoffAt}:{})};
   if(r){
     u.idx=r.idx;u.chain=r.chain;u.base=r.base;u.skip=r.sk;u.cycleSkip=r.csk;u.nsw=r.nsw;
     const usr=U(r.uid)||{};
@@ -1535,8 +1536,8 @@ const localDT=ts=>{if(!ts)return '';const d=new Date(ts),p=n=>String(n).padStart
 const weekOpts=(v=0)=>['الأحد','الإثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'].map((x,i)=>`<option value="${i}"${i===+v?' selected':''}>${x}</option>`).join('');
 const nextWeekdayAt=(day,time,from=Date.now())=>{if(day===undefined||day===null||!/^([01]\d|2[0-3]):[0-5]\d$/.test(time||''))return 0;const [hh,mm]=time.split(':').map(Number),d=new Date(from);d.setHours(hh,mm,0,0);let add=(+day-d.getDay()+7)%7;if(add===0&&d.getTime()<=from)add=7;d.setDate(d.getDate()+add);return d.getTime()};
 const weekLabel=(day,time)=>['الأحد','الإثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'][+day]+' الساعة '+time;
-const taskHandoffAt=t=>t.handoffDay!==undefined&&t.handoffDay!==null?nextWeekdayAt(t.handoffDay,t.handoffTime,t.startedAt||Date.now()):(t.handoffAt||0);
-// In weekday/time mode, each member's duration clock starts at the scheduled handoff slot.
+const taskHandoffAt=t=>t.handoffAt>0?t.handoffAt:(t.handoffDay!==undefined&&t.handoffDay!==null?nextWeekdayAt(t.handoffDay,t.handoffTime,t.startedAt||Date.now()):0);
+// In weekday/time mode, each member's duration clock starts at the concrete upcoming weekly handoff slot.
 const taskDurationBase=t=>(t.handoffDay!==undefined&&t.handoffDay!==null)?taskHandoffAt(t):(t.startedAt||Date.now());
 const timer=t=>{const l=left(t),th=warnThr(t);return `<span class="${l<0?'rd':'wr'}">${t.pausedAt?'⏸ متوقف · ':''}${l<0?'متأخر '+dur(l):'متبقي '+dur(l)}${!t.pausedAt&&l>=0&&th>0&&l<=th?' ⚠️ قرب انتهاء الوقت':''}</span>`};
 
@@ -2932,7 +2933,8 @@ document.addEventListener('click',async e=>{
       // current holder's schedule anchor from the moment the setting is saved.
       // This makes the first eligible weekday/time after saving the start of the
       // current member's duration, instead of reusing the task's original start.
-      const timeUpdate={minMs:mn,handoffAt:0,handoffDay:mode==='datetime'?handoffDay:null,handoffTime:mode==='datetime'?handoffTime:'',durMs:du};
+      const nextHandoffAt=mode==='datetime'?nextWeekdayAt(handoffDay,handoffTime,Date.now()):0;
+      const timeUpdate={minMs:mn,handoffAt:nextHandoffAt,handoffDay:mode==='datetime'?handoffDay:null,handoffTime:mode==='datetime'?handoffTime:'',durMs:du};
       if(mode==='datetime' && t.status==='active') timeUpdate.startedAt=Date.now();
       await db.doc('tasks/'+t.id).update(timeUpdate);
       audit('task','عدّل أوقات «'+t.title+'»: '+(mode==='datetime'?'السماح بالتسليم '+weekLabel(handoffDay,handoffTime)+'، وتبدأ مدة العضو من الموعد القادم بعد حفظ الإعداد':'أقل مدة قبل التسليم '+dur(mn))+'، مدة كل عضو '+dur(du));
@@ -3398,7 +3400,7 @@ document.addEventListener('click',async e=>{
       const ahMode=(($('#tahMode')||{}).value)||'def';
       const ahCustom=Math.round((+($('#tahV')||{}).value||0)*+(($('#tahU')||{}).value||3600000));
       const autoHandMs=ahMode==='off'?0:ahMode==='custom'?(ahCustom>0?ahCustom:null):null;
-      await db.collection('tasks').add({title,desc,chain:[...chain],idx:0,durMs,startedAt:Date.now(),status:'active',startAt:0,history:[],log:[],pending:null,loop:$('#tl').checked,urgent:$('#turg').checked,review:$('#trev').checked,minMs,handoffAt:0,...(minMode==='datetime'?{handoffDay,handoffTime}:{}),autoHandMs,criteria:cleanCrits,createdAt:Date.now()});
+      await db.collection('tasks').add({title,desc,chain:[...chain],idx:0,durMs,startedAt:Date.now(),status:'active',startAt:0,history:[],log:[],pending:null,loop:$('#tl').checked,urgent:$('#turg').checked,review:$('#trev').checked,minMs,handoffAt:minMode==='datetime'?nextWeekdayAt(handoffDay,handoffTime,Date.now()):0,...(minMode==='datetime'?{handoffDay,handoffTime}:{}),autoHandMs,criteria:cleanCrits,createdAt:Date.now()});
       audit('task','أنشأ مهمة «'+title+'»'+($('#turg').checked?' (عاجلة)':'')+($('#trev').checked?' (بمراجعة)':''));
       if($('#thTime'))$('#thTime').value='09:00';if($('#tdesc'))$('#tdesc').value='';$('#tt').value='';chain=[];draftDirty=false;draftCrits=defaultCrits();toast('تم إنشاء المهمة');
     }else if(a==='tstart'){await db.doc('tasks/'+d.id).update({status:'active',startedAt:Date.now(),startAt:0});audit('task','بدأ مهمة مجدولة الآن')}
