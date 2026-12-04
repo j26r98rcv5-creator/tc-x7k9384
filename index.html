@@ -1371,7 +1371,7 @@ function route(t){
 
 const nextOf=t=>{const r=route(t);return r?r.uid:null};
 const lg=(t,type,from,to,reason)=>[...(t.log||[]),{type,from,to:to||'',reason:reason||'',at:Date.now()}].slice(-50);
-const canHand=t=>{const n=Date.now();return !t.pausedAt&&(n>=t.startedAt+(t.minMs||0)||!!(t.early&&t.early.status==='ok'))&&!isPenActiveOnTask(t,t.chain[t.idx])};
+const canHand=t=>{const n=Date.now();return !t.pausedAt&&(!(t.handoffAt>0)?(n>=t.startedAt+(t.minMs||0)||!!(t.early&&t.early.status==='ok')):n>=t.handoffAt)&&!isPenActiveOnTask(t,t.chain[t.idx])};
 const swapIn=(c,a,b)=>{c=[...c];const i=c.indexOf(a),j=c.indexOf(b);if(i<0||j<0)return c;[c[i],c[j]]=[c[j],c[i]];return c};
 
 async function advance(t,type,reason,now,opts){
@@ -1531,6 +1531,7 @@ async function setChain(t,nc,msg){
 let ed={},per='w',cfg={};
 const put=(s,h,force)=>{const e=$(s);if(!e||(!force&&e.__h===h))return;const a=document.activeElement;if(!force&&a&&/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)&&e.contains(a))return;e.__h=h;e.innerHTML=h};
 const when=ts=>{try{return new Date(ts).toLocaleString('ar',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}catch(e){return ''}};
+const localDT=ts=>{if(!ts)return '';const d=new Date(ts),p=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+'T'+p(d.getHours())+':'+p(d.getMinutes())};
 const timer=t=>{const l=left(t),th=warnThr(t);return `<span class="${l<0?'rd':'wr'}">${t.pausedAt?'⏸ متوقف · ':''}${l<0?'متأخر '+dur(l):'متبقي '+dur(l)}${!t.pausedAt&&l>=0&&th>0&&l<=th?' ⚠️ قرب انتهاء الوقت':''}</span>`};
 
 const autoHandTxt = t => {const p=t&&t.pending,ah=getAutoHandMs(t);if(!p||!(ah>0)||t.pausedAt)return '';return `<span class="wr" style="flex:0 0 100%;width:100%">⏱ تسليم تلقائي خلال <span data-cd="${p.at+ah}">${fmtCd(p.at+ah-Date.now())}</span></span>`};
@@ -1626,10 +1627,10 @@ const tv=ms=>{ms=ms||0;const u=ms>0&&ms%864e5===0?864e5:ms>0&&ms%36e5===0?36e5:m
 const unitOpts=u=>[[6e4,'دقيقة'],[36e5,'ساعة'],[864e5,'يوم']].map(([v,l])=>`<option value="${v}"${v===u?' selected':''}>${l}</option>`).join('');
 function taskCard(t){
   const h=t.history||[],act=t.status==='active',sch=t.status==='scheduled',nx=nextOf(t),p=t.pending,sw=t.swap,er=t.early,id=esc(t.id);
-  const wait=act&&t.minMs&&Date.now()<t.startedAt+t.minMs;
+  const wait=act&&(t.handoffAt?Date.now()<t.handoffAt:(t.minMs&&Date.now()<t.startedAt+t.minMs));
   const ahEff=getAutoHandMs(t);
   const ahTxt=(p&&ahEff>0&&!t.pausedAt)?` · تسليم تلقائي خلال <span data-cd="${p.at+ahEff}">${fmtCd(p.at+ahEff-Date.now())}</span>`:'';
-  const sts=t.pausedAt?'<span class="wr">⏸ متوقفة مؤقتًا</span>':t.rev&&t.rev.status==='pending'?'<span class="wr">📝 سلّم الشغل وبانتظار المراجعة</span>':t.rev&&t.rev.status==='back'?'<span class="wr">↩️ أُعيد للتعديل</span>':p?'<span class="wr">طلب تسليم إلى '+esc(nm(p.to))+' بانتظار الرد'+ahTxt+'</span>':sw?'<span class="wr">طلب تبديل بين '+esc(nm(sw.from))+' و'+esc(nm(sw.to))+(sw.status==='sup'?' بانتظار موافقة المشرف':' بانتظار الرد')+'</span>':er&&er.status==='pending'?'<span class="wr">طلب تسليم مبكر بانتظار الموافقة</span>':wait?'<span class="mu">لا يسلّم قبل '+dur(t.startedAt+t.minMs-Date.now())+'</span>':'<span class="mu">لم يطلب التسليم بعد</span>';
+  const sts=t.pausedAt?'<span class="wr">⏸ متوقفة مؤقتًا</span>':t.rev&&t.rev.status==='pending'?'<span class="wr">📝 سلّم الشغل وبانتظار المراجعة</span>':t.rev&&t.rev.status==='back'?'<span class="wr">↩️ أُعيد للتعديل</span>':p?'<span class="wr">طلب تسليم إلى '+esc(nm(p.to))+' بانتظار الرد'+ahTxt+'</span>':sw?'<span class="wr">طلب تبديل بين '+esc(nm(sw.from))+' و'+esc(nm(sw.to))+(sw.status==='sup'?' بانتظار موافقة المشرف':' بانتظار الرد')+'</span>':er&&er.status==='pending'?'<span class="wr">طلب تسليم مبكر بانتظار الموافقة</span>':wait?'<span class="mu">لا يسلّم قبل '+(t.handoffAt?when(t.handoffAt):dur(t.startedAt+t.minMs-Date.now()))+'</span>':'<span class="mu">لم يطلب التسليم بعد</span>';
   const cur=sch?`<div class="st"><span>⏰</span><b>تبدأ ${when(t.startAt)}</b>${can('tcreate')?`<button class="p" data-a="tstart" data-id="${id}">ابدأ الآن</button>`:''}</div>`:act?`<div class="st cur"><span>●</span><b>${esc(nm(t.chain[t.idx]))}</b>${timer(t)}${sts}</div>${can('force')?`<div class="row" style="margin-top:6px"><button class="p" data-a="force" data-id="${id}">${nx?'سلّمها إلى '+esc(nm(nx))+' الآن':'إنهاء المهمة'}</button></div>`:''}`:'';
   const cand=users.filter(u=>u.role==='member'&&isAct(u)&&!t.chain.includes(u.id));
   const crits=getTaskCriteria(t);
@@ -1668,7 +1669,7 @@ function taskCard(t){
       : '';
     return `<div class="st"><b>${esc(nm(e.uid))}</b><span class="mu">${dur(e.end-e.start)}${e.late?' (تأخر)':''}</span><div style="width:100%">${critHtml||'<span class="mu">لا توجد بنود متاحة لصلاحيتك</span>'}</div>${can('rate')?`<input data-n="${id}" data-i="${i}" value="${esc(e.note||'')}" placeholder="ملاحظة" style="flex:1;min-width:120px">`:`<span class="mu">${esc(e.note||'')}</span>`}${peerSummary}</div>`;
   }).join('');
-  return `<div class="card${t.urgent&&t.status!=='done'?' urg':''}"><div class="top"><b>${t.urgent&&t.status!=='done'?'🔥 ':''}${esc(t.title)}${t.loop?' 🔁':''}</b><span>${act?'<span class="wr">قيد التنفيذ</span>':sch?'<span class="wr">مجدولة</span>':'<span class="ok">مكتملة</span>'} ${canEd?`<button data-a="tedpanel" data-id="${id}">${open?'✖ إغلاق التعديل':'✏️ تعديل'}</button>`:''} ${can('tdelete')?`<button class="d" data-a="deltask" data-id="${id}">حذف</button>`:''}</span></div>${t.desc?`<div class="mu">${esc(t.desc)}</div>`:''}<div class="mu">مدة كل عضو: ${dur(t.durMs)}${t.minMs?' · أقل مدة قبل التسليم: '+dur(t.minMs):''}${t.loop?' · تتكرر بلا نهاية':''}${t.review?' · تحتاج مراجعة المشرف':''}</div><div>${t.chain.map((c,i)=>`<span class="chip${act&&i===t.idx?' cur':''}">${esc(nm(c))}</span>`).join('')}</div>${(t.nsw||[]).map(w=>`<span class="mu"> 🔁 ${w.cover?'الدورة القادمة: '+esc(nm(w.hold))+' يأخذ دوره ودور '+esc(nm(w.take)):'تبديل مجدول للدورة القادمة: '+esc(nm(w.a))+' ⇄ '+esc(nm(w.b))+(w.perm?' (دائم)':'')}</span>`).join('')}${Object.keys(t.cycleSkip||{}).filter(k=>t.cycleSkip[k]).map(k=>`<span class="mu"> 🎟️ محذوف من الدورة الحالية: ${esc(nm(k))}</span>`).join('')}${Object.entries(t.skip||{}).filter(([k,v])=>v>0).map(([k,v])=>`<span class="mu"> ⏸ ${esc(nm(k))} (${v})</span>`).join('')}${open&&canEd?`<div class="card" style="margin:8px 0"><div class="mu"><b>✏️ تعديل المهمة</b></div>${can('tmeta')?`<div class="row" style="margin-top:6px"><input data-ttitle="${id}" value="${esc(t.title)}" placeholder="اسم المهمة" style="flex:1;min-width:130px"><input data-tdesc="${id}" value="${esc(t.desc||'')}" placeholder="وصف المهمة" style="flex:1;min-width:150px"><button class="p" data-a="tmetasave" data-id="${id}">حفظ الاسم والوصف</button></div>`:''}${(act||sch)&&can('tedit')?`<div class="mu" style="margin-top:6px"><b>⏱ الأوقات</b></div><div class="row"><span class="mu">أقل مدة قبل التسليم (قبلها لا يقدر يسلّم):</span><input type="number" min="0" step="any" data-tmv="${id}" value="${tv(t.minMs)[0]}" style="width:70px"><select data-tmu="${id}">${unitOpts(tv(t.minMs)[1])}</select></div><div class="row"><span class="mu">مدة كل عضو (بعدها يُعتبر متأخر):</span><input type="number" min="0" step="any" data-tdv="${id}" value="${tv(t.durMs)[0]}" style="width:70px"><select data-tdu="${id}">${unitOpts(tv(t.durMs)[1])}</select></div><div class="row"><button class="p" data-a="ttimes" data-id="${id}">حفظ الأوقات</button></div><div class="mu">يسري التعديل فورًا على العضو الحالي وعلى الأدوار القادمة.</div>
+  return `<div class="card${t.urgent&&t.status!=='done'?' urg':''}"><div class="top"><b>${t.urgent&&t.status!=='done'?'🔥 ':''}${esc(t.title)}${t.loop?' 🔁':''}</b><span>${act?'<span class="wr">قيد التنفيذ</span>':sch?'<span class="wr">مجدولة</span>':'<span class="ok">مكتملة</span>'} ${canEd?`<button data-a="tedpanel" data-id="${id}">${open?'✖ إغلاق التعديل':'✏️ تعديل'}</button>`:''} ${can('tdelete')?`<button class="d" data-a="deltask" data-id="${id}">حذف</button>`:''}</span></div>${t.desc?`<div class="mu">${esc(t.desc)}</div>`:''}<div class="mu">مدة كل عضو: ${dur(t.durMs)}${t.handoffAt?' · التسليم متاح في: '+when(t.handoffAt):t.minMs?' · أقل مدة قبل التسليم: '+dur(t.minMs):''}${t.loop?' · تتكرر بلا نهاية':''}${t.review?' · تحتاج مراجعة المشرف':''}</div><div>${t.chain.map((c,i)=>`<span class="chip${act&&i===t.idx?' cur':''}">${esc(nm(c))}</span>`).join('')}</div>${(t.nsw||[]).map(w=>`<span class="mu"> 🔁 ${w.cover?'الدورة القادمة: '+esc(nm(w.hold))+' يأخذ دوره ودور '+esc(nm(w.take)):'تبديل مجدول للدورة القادمة: '+esc(nm(w.a))+' ⇄ '+esc(nm(w.b))+(w.perm?' (دائم)':'')}</span>`).join('')}${Object.keys(t.cycleSkip||{}).filter(k=>t.cycleSkip[k]).map(k=>`<span class="mu"> 🎟️ محذوف من الدورة الحالية: ${esc(nm(k))}</span>`).join('')}${Object.entries(t.skip||{}).filter(([k,v])=>v>0).map(([k,v])=>`<span class="mu"> ⏸ ${esc(nm(k))} (${v})</span>`).join('')}${open&&canEd?`<div class="card" style="margin:8px 0"><div class="mu"><b>✏️ تعديل المهمة</b></div>${can('tmeta')?`<div class="row" style="margin-top:6px"><input data-ttitle="${id}" value="${esc(t.title)}" placeholder="اسم المهمة" style="flex:1;min-width:130px"><input data-tdesc="${id}" value="${esc(t.desc||'')}" placeholder="وصف المهمة" style="flex:1;min-width:150px"><button class="p" data-a="tmetasave" data-id="${id}">حفظ الاسم والوصف</button></div>`:''}${(act||sch)&&can('tedit')?`<div class="mu" style="margin-top:6px"><b>⏱ الأوقات</b></div><div class="row"><span class="mu">طريقة فتح التسليم:</span><select data-tmode="${id}"><option value="duration"${t.handoffAt?'':' selected'}>بعد حد أدنى بالمدة</option><option value="datetime"${t.handoffAt?' selected':''}>في يوم وساعة محددين</option></select></div><div class="row" data-tminrow="${id}" style="${t.handoffAt?'display:none':''}"><span class="mu">أقل مدة قبل التسليم:</span><input type="number" min="0" step="any" data-tmv="${id}" value="${tv(t.minMs)[0]}" style="width:70px"><select data-tmu="${id}">${unitOpts(tv(t.minMs)[1])}</select></div><div class="row" data-tdaterow="${id}" style="${t.handoffAt?'':'display:none'}"><span class="mu">موعد السماح بالتسليم:</span><input type="datetime-local" data-thandoff="${id}" value="${localDT(t.handoffAt)}"></div><div class="row"><span class="mu">مدة كل عضو (بعدها يُعتبر متأخر):</span><input type="number" min="0" step="any" data-tdv="${id}" value="${tv(t.durMs)[0]}" style="width:70px"><select data-tdu="${id}">${unitOpts(tv(t.durMs)[1])}</select></div><div class="row"><button class="p" data-a="ttimes" data-id="${id}">حفظ الأوقات</button></div><div class="mu">في وضع اليوم والساعة، يتاح زر التسليم عند الموعد المحدد، ويقوم العضو بالتسليم بنفسه. مدة كل عضو تبقى كما هي.</div>
 <div class="mu" style="margin-top:6px"><b>⏩ التسليم التلقائي عند عدم قبول التالي</b></div>
 <div class="row">
   <select data-tahm="${id}">
@@ -2911,11 +2912,19 @@ document.addEventListener('click',async e=>{
     else if(a==='ttimes'){
       const t=tasks.find(x=>x.id===d.id);if(!t)return;
       const g=k=>fi(k,d.id)||{value:''};
-      const mn=Math.round((+g('data-tmv').value||0)*+g('data-tmu').value),du=Math.round((+g('data-tdv').value||0)*+g('data-tdu').value);
+      const mode=(g('data-tmode').value)||'duration';
+      const mn=mode==='duration'?Math.round((+g('data-tmv').value||0)*+g('data-tmu').value):0;
+      const du=Math.round((+g('data-tdv').value||0)*+g('data-tdu').value);
       if(!(du>0))return toast('اكتب مدة كل عضو');
       if(mn<0||mn>du)return toast('أقل مدة قبل التسليم لا تتجاوز مدة كل عضو');
-      await db.doc('tasks/'+t.id).update({minMs:mn,durMs:du});
-      audit('task','عدّل أوقات «'+t.title+'»: أقل مدة قبل التسليم '+dur(mn)+'، مدة كل عضو '+dur(du));
+      let handoffAt=0;
+      if(mode==='datetime'){
+        const raw=g('data-thandoff').value;
+        handoffAt=raw?new Date(raw).getTime():0;
+        if(!raw||!Number.isFinite(handoffAt)||handoffAt<=Date.now())return toast('حدد يومًا ووقتًا قادمين للسماح بالتسليم');
+      }
+      await db.doc('tasks/'+t.id).update({minMs:mn,handoffAt,durMs:du});
+      audit('task','عدّل أوقات «'+t.title+'»: '+(handoffAt?'السماح بالتسليم في '+when(handoffAt):'أقل مدة قبل التسليم '+dur(mn))+'، مدة كل عضو '+dur(du));
       toast('تم حفظ الأوقات');
     }
     else if(a==='saveAutoHandCfg'){
@@ -3453,6 +3462,11 @@ document.addEventListener('change',async e=>{
 });
 
 document.addEventListener('change',e=>{
+  if(e.target&&e.target.dataset&&e.target.dataset.tmode!==undefined){
+    const id=e.target.dataset.tmode,byDate=e.target.value==='datetime';
+    const mr=document.querySelector('[data-tminrow="'+id+'"]'),dr=document.querySelector('[data-tdaterow="'+id+'"]');
+    if(mr)mr.style.display=byDate?'none':'flex';if(dr)dr.style.display=byDate?'flex':'none';
+  }
   if(e.target&&e.target.id==='tminMode'){
     const byDuration=e.target.value==='duration';
     const dr=document.getElementById('tminDurationRow'),dt=document.getElementById('tminDateRow');
