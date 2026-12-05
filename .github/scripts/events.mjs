@@ -31,7 +31,8 @@ export function buildEvents(users, tasks, cfg, now) {
   const byId = new Map(users.map(u => [u.id, u]));
   const staff = act.filter(u => u.role === 'admin' || u.role === 'sup');
   const isStaff = u => u && (u.role === 'admin' || u.role === 'sup');
-  const push = (uid, key, body, tag) => ev.push({ uid, key, title: 'سلسلة المهام', body, tag });
+  const appTitle = ((cfg && cfg.appName) || '').trim() || 'سلسلة المهام';
+  const push = (uid, key, body, tag) => ev.push({ uid, key, title: appTitle, body, tag });
 
   for (const t of tasks) {
     if (t.status !== 'active' || !Array.isArray(t.chain)) continue;
