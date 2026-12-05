@@ -555,10 +555,7 @@ function check(){
   bounties.forEach(b=>{
     if(b.status==='open'&&+b.endsAt>0&&Date.now()>=b.endsAt&&!actv.has('boexp_'+b.id)){
       actv.add('boexp_'+b.id);
-      const paid=(b.takers||[]).filter(x=>x.state==='paid').length;
-      const cu=U(b.by),back=(+b.pts||0)*Math.max(0,(+b.slots||1)-paid);
-      if(cu&&cu.role==='sup'&&cu.budget!=null&&back>0)db.doc('users/'+cu.id).update({budget:cu.budget+back}).catch(()=>{});
-      db.doc('once/'+b.id).update({status:'done',endedReason:'expired',endedAt:Date.now()}).catch(()=>{actv.delete('boexp_'+b.id)});
+      closeBounty(b.id,'done','expired').catch(()=>{actv.delete('boexp_'+b.id)});
     }
     const tk=b.takers||[];
     if(b.status==='open'&&me.role==='member'&&canSeeBounty(b,me)&&b.by!==me.id&&tk.length<b.slots&&!tk.some(x=>x.uid===me.id))onc('bo'+b.id,'مهمة عامة جديدة: '+b.title+' — '+b.pts+' نقطة');
@@ -1875,6 +1872,19 @@ const toLocalDtInput = ts => {
   const p = n => String(n).padStart(2,'0');
   return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
 };
+async function closeBounty(id,status,reason){
+  let back=0,by='';
+  const r=await db.tx('once/'+id,x=>{
+    if(!x||x.status!=='open')return null;
+    const tk=x.takers||[];
+    const keep=tk.filter(t=>t.state==='paid'||t.state==='review').length;
+    back=(+x.pts||0)*Math.max(0,(+x.slots||1)-keep);by=x.by||'';
+    return{status,endedReason:reason,endedAt:Date.now(),refunded:back};
+  });
+  if(!r)return false;
+  if(back>0&&by){try{await db.tx('users/'+by,u=>(u&&u.role==='sup'&&u.budget!=null)?{budget:(+u.budget||0)+back}:null)}catch(e){}}
+  return true;
+}
 function bountyCard(b){
   const id=esc(b.id),tk=b.takers||[],slots=+b.slots||1;
   const hasEnd = +b.endsAt > 0;
@@ -1927,7 +1937,7 @@ function bountyCard(b){
     ${tk.length?`<div>${tk.length>=slots||b.status!=='open'?'أخذها':'أخذها حتى الآن'}: <b>${names}</b></div>`:''}${rows}
     ${isOpen&&me.role==='member'&&!myT?`<div class="row" style="margin-top:8px"><button class="p" data-a="boacc" data-id="${id}">قبول المهمة</button></div>`:''}
     ${editEndPanel}
-    ${mgr?`<div class="row" style="margin-top:8px"><button data-a="boed" data-id="${id}">${edOpen?'✖ إغلاق تعديل الوقت':'⏰ تعديل وقت النهاية'}</button>${b.status==='open'?`<button class="d" data-a="bocancel" data-id="${id}">إلغاء المهمة</button>`:''}<button class="d" data-a="bodel" data-id="${id}">حذف</button></div>`:''}${b.status!=='open'&&can('once')?`<div class="row" style="margin-top:8px"><button class="p" data-a="bocopy" data-id="${id}">📋 نسخ وتعديل</button></div>`:''}</div>`;
+    ${mgr?`<div class="row" style="margin-top:8px"><button data-a="boed" data-id="${id}">${edOpen?'✖ إغلاق تعديل الوقت':'⏰ تعديل وقت النهاية'}</button>${b.status==='open'?`<button class="p" data-a="bofinish" data-id="${id}">✅ إنهاء المهمة</button><button class="d" data-a="bocancel" data-id="${id}">إلغاء المهمة</button>`:''}<button class="d" data-a="bodel" data-id="${id}">حذف</button></div>`:''}${b.status!=='open'&&can('once')?`<div class="row" style="margin-top:8px"><button class="p" data-a="bocopy" data-id="${id}">📋 نسخ وتعديل</button></div>`:''}</div>`;
 }
 function onceListHTML(){
   const visBounties = bounties.filter(b=>canSeeBounty(b, me));
@@ -3434,15 +3444,20 @@ document.addEventListener('click',async e=>{
       upd.takers=tk;await db.doc('once/'+b.id).update(upd);
       audit('rev',(a==='book'?'اعتمد إنجاز ':a==='bono'?'رفض إنجاز ':'أزال ')+rnm(d.u)+' في المهمة العامة «'+b.title+'»'+(a==='book'&&b.pts?' (+'+b.pts+' نقطة)':''));
     }
+    else if(a==='bofinish'){
+      const b=bounties.find(x=>x.id===d.id);if(!b||!(me.role==='admin'||(staff()&&b.by===me.id)))return;
+      if(b.status!=='open')return toast('المهمة مغلقة بالفعل');
+      if(!await askConfirm('إنهاء المهمة العامة «'+b.title+'» الآن واعتبارها مكتملة؟ النقاط المحجوزة غير المعتمدة ترجع لرصيد توزيع المنشئ.'))return;
+      const ok=await closeBounty(b.id,'done','manual');
+      if(ok)audit('task','أنهى المهمة العامة «'+b.title+'» واعتبرها مكتملة');
+      toast(ok?'تم إنهاء المهمة واعتبارها مكتملة ✓':'المهمة مغلقة بالفعل');
+    }
     else if(a==='bocancel'||a==='bodel'){
       const b=bounties.find(x=>x.id===d.id);if(!b||!(me.role==='admin'||(staff()&&b.by===me.id)))return;
       if(!await askConfirm(a==='bodel'?'هل أنت متأكد من حذف المهمة العامة «'+b.title+'»؟':'هل أنت متأكد من إلغاء المهمة العامة «'+b.title+'»؟',{danger:true}))return;
-      if(b.status==='open'){
-        const paid=(b.takers||[]).filter(x=>x.state==='paid').length,cu=U(b.by),back=b.pts*Math.max(0,b.slots-paid);
-        if(cu&&cu.role==='sup'&&cu.budget!=null&&back>0)await db.doc('users/'+cu.id).update({budget:cu.budget+back});
-      }
+      if(b.status==='open')await closeBounty(b.id,'cancelled','cancelled');
       audit('del',(a==='bodel'?'حذف':'ألغى')+' المهمة العامة «'+b.title+'»');
-      if(a==='bodel')await db.doc('once/'+b.id).delete();else await db.doc('once/'+b.id).update({status:'cancelled'});
+      if(a==='bodel')await db.doc('once/'+b.id).delete();
     }
     else if(a==='savesup'){
       const u=U(d.id);if(!u||u.role==='member')return;
