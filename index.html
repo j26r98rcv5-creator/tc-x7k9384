@@ -285,7 +285,51 @@ let showRealNames = storeGet('showRealNames') !== '0';
 const sha=async s=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s)))].map(b=>b.toString(16).padStart(2,'0')).join('');
 const U=id=>users.find(u=>u.id===id);
 const rnm=id=>dispName(id,{forceReal:true});
-const AUD_CATS={del:'🗑 حذف',pts:'💰 رصيد',pen:'⚖️ عقوبات',rate:'⭐ تقييم',mem:'👥 أعضاء',task:'📋 مهام',shop:'🛒 المتجر',rev:'✅ مراجعة واعتماد'};
+const BRAND_DEF={name:'سلسلة المهام',icon:'✅',img:''};
+let brand=(()=>{try{const j=JSON.parse(localStorage.getItem('brand')||'null');return j?{...BRAND_DEF,...j}:{...BRAND_DEF}}catch(e){return {...BRAND_DEF}}})();
+const brandName=()=>brand.name||BRAND_DEF.name;
+const brandCustom=()=>!!(brand.img||(brand.icon&&brand.icon!==BRAND_DEF.icon));
+const brandLogo=sz=>brand.img?'<img src="'+brand.img+'" alt="" style="width:'+sz+'px;height:'+sz+'px;border-radius:22%;object-fit:cover;vertical-align:middle">':esc(brand.icon||BRAND_DEF.icon);
+const brandHead=()=>brandCustom()?brandLogo(24)+' ':'';
+function brandIconURL(){
+  if(brand.img)return brand.img;
+  try{
+    const c=document.createElement('canvas');c.width=c.height=192;const x=c.getContext('2d');
+    x.fillStyle='#1f6f5c';x.beginPath();if(x.roundRect)x.roundRect(0,0,192,192,40);else x.rect(0,0,192,192);x.fill();
+    x.font='110px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillStyle='#fff';
+    x.fillText(brand.icon||BRAND_DEF.icon,96,104);
+    return c.toDataURL('image/png');
+  }catch(e){return ''}
+}
+function applyBrand(){
+  const n=brandName();document.title=n;
+  let m=document.querySelector('meta[name="apple-mobile-web-app-title"]');
+  if(!m){m=document.createElement('meta');m.name='apple-mobile-web-app-title';document.head.appendChild(m)}
+  m.content=n;
+  if(!brandCustom())return;
+  const u=brandIconURL();if(!u)return;
+  ['icon','apple-touch-icon'].forEach(rel=>{let l=document.querySelector('link[rel="'+rel+'"]');if(!l){l=document.createElement('link');l.rel=rel;document.head.appendChild(l)}l.href=u});
+}
+function syncBrand(){
+  const nb={name:(cfg.appName||'').trim()||BRAND_DEF.name,icon:(cfg.appIcon||'').trim()||BRAND_DEF.icon,img:cfg.appIconImg||''};
+  if(JSON.stringify(nb)===JSON.stringify(brand))return;
+  brand=nb;try{localStorage.setItem('brand',JSON.stringify(brand))}catch(e){}
+  applyBrand();view='';
+}
+function brandFileToData(file){
+  return new Promise((res,rej)=>{
+    const fr=new FileReader();fr.onerror=()=>rej(new Error('read'));
+    fr.onload=()=>{const im=new Image();im.onerror=()=>rej(new Error('img'));
+      im.onload=()=>{const c=document.createElement('canvas');c.width=c.height=192;const x=c.getContext('2d');
+        const q=Math.min(im.width,im.height),sx=(im.width-q)/2,sy=(im.height-q)/2;
+        x.drawImage(im,sx,sy,q,q,0,0,192,192);
+        let u=c.toDataURL('image/png');if(u.length>150000)u=c.toDataURL('image/jpeg',0.85);res(u)};
+      im.src=fr.result};
+    fr.readAsDataURL(file);
+  });
+}
+applyBrand();
+const AUD_CATS={push:'📢 إشعارات',cfg:'⚙️ إعدادات',del:'🗑 حذف',pts:'💰 رصيد',pen:'⚖️ عقوبات',rate:'⭐ تقييم',mem:'👥 أعضاء',task:'📋 مهام',shop:'🛒 المتجر',rev:'✅ مراجعة واعتماد'};
 function audit(cat,text){
   if(!me||me.role!=='sup'||!db)return;
   try{db.collection('audit').add({by:me.id,byName:me.name,cat,text:String(text).slice(0,400),at:Date.now()}).catch(()=>{})}catch(e){}
@@ -484,7 +528,7 @@ async function enableWebPush(silent){
 function ping(msg,bad){
   const d=document.createElement('div');d.className='al'+(bad?' bad':'');
   d.innerHTML='<span></span><button data-a="x">✕</button>';d.firstChild.textContent=msg;$('#alerts').prepend(d);
-  beep();try{if(window.Notification&&Notification.permission==='granted')new Notification('سلسلة المهام',{body:msg})}catch(e){}
+  beep();try{if(window.Notification&&Notification.permission==='granted')new Notification(brandName(),{body:msg})}catch(e){}
   if(!document.title.startsWith('🔔'))document.title='🔔 '+document.title;
 }
 addEventListener('focus',()=>{document.title=document.title.replace('🔔 ','')});
@@ -1189,7 +1233,7 @@ function shell(v){
   if(v==='load'){a.innerHTML='<div class="auth mu">جارٍ التحميل…</div>';return}
   if(v==='noconn'){a.innerHTML='<div class="auth card"><h1>تعذّر تحميل البيانات</h1><p class="mu">لم نتمكن من قراءة الحسابات. تحقق من الاتصال ثم أعد المحاولة. لن يُطلب منك إنشاء حساب مالك جديد.</p><button class="p" onclick="location.reload()">إعادة المحاولة</button></div>';return}
   if(v==='setup'){a.innerHTML=`<div class="auth card"><div class="logo">✅</div><h1>إعداد حساب المالك</h1><p class="mu">الحساب الأول يملك كل الصلاحيات، ويستطيع إضافة مشرفين وتحديد صلاحياتهم.</p><input id="n" placeholder="الاسم"><input id="p" type="password" placeholder="كلمة السر"><button class="p" data-a="setup">إنشاء الحساب</button><hr style="border:0;border-top:1px solid var(--bd);margin:14px 0"><div class="mu">عندك نسخة احتياطية سابقة؟ استوردها بدل إنشاء حساب جديد:</div><input type="file" id="impf" accept=".json,application/json"></div>`;return}
-  if(v.startsWith('login')){a.innerHTML=lmode==='reg'?`<div class="auth card"><div class="logo">📝</div><h1>طلب انضمام</h1><p class="mu">اكتب اسمك وكلمة سر، وسينتظر طلبك موافقة أحد المشرفين.</p><input id="rn" placeholder="الاسم"><input id="rp" type="password" placeholder="كلمة السر (4 أحرف على الأقل)"><div id="lmsg" class="rd" style="margin-bottom:8px"></div><button class="p" data-a="reg">إرسال الطلب</button><button data-a="lm" data-k="in">رجوع لتسجيل الدخول</button></div>`:`<div class="auth card"><div class="logo">✅</div><h1>سلسلة المهام</h1><p class="mu">سجّل الدخول للمتابعة</p><input id="n" placeholder="الاسم"><input id="p" type="password" placeholder="كلمة السر"><div id="lmsg" class="rd" style="margin-bottom:8px"></div><button class="p" data-a="login">دخول</button><button data-a="lm" data-k="reg">ليس لدي حساب؟ طلب انضمام</button></div>`;return}
+  if(v.startsWith('login')){a.innerHTML=lmode==='reg'?`<div class="auth card"><div class="logo">📝</div><h1>طلب انضمام</h1><p class="mu">اكتب اسمك وكلمة سر، وسينتظر طلبك موافقة أحد المشرفين.</p><input id="rn" placeholder="الاسم"><input id="rp" type="password" placeholder="كلمة السر (4 أحرف على الأقل)"><div id="lmsg" class="rd" style="margin-bottom:8px"></div><button class="p" data-a="reg">إرسال الطلب</button><button data-a="lm" data-k="in">رجوع لتسجيل الدخول</button></div>`:`<div class="auth card"><div class="logo">${brandLogo(64)}</div><h1>${esc(brandName())}</h1><p class="mu">سجّل الدخول للمتابعة</p><input id="n" placeholder="الاسم"><input id="p" type="password" placeholder="كلمة السر"><div id="lmsg" class="rd" style="margin-bottom:8px"></div><button class="p" data-a="login">دخول</button><button data-a="lm" data-k="reg">ليس لدي حساب؟ طلب انضمام</button></div>`;return}
 
   const st=staff();
   const NAV=layNavItems();
@@ -1201,7 +1245,7 @@ function shell(v){
     ? `<button data-a="togReal">${showRealNames?'🙈 إخفاء الأسماء الحقيقية':'👁️ إظهار الأسماء الحقيقية'}</button>`
     : '';
   const nickLabel = me.role==='member' ? ` · اللقب: ${esc(me.nickname||me.name)}` : '';
-  const head=`<header class="hd"><div><h1>سلسلة المهام</h1><span class="mu">${esc(me.name)}${nickLabel} · ${role}</span></div><div class="row">${nameToggleBtn}${window.Notification&&Notification.permission!=='granted'?'<button data-a="notif">🔔 تفعيل الإشعارات</button>':''}${me.role==='admin'?'<button data-a="copylink">🔗 رابط الأعضاء</button>':''}${mcan('chpw')?'<button data-a="pwt">🔑</button>':''}<button data-a="logout">خروج</button></div></header>`;
+  const head=`<header class="hd"><div><h1>${brandHead()}${esc(brandName())}</h1><span class="mu">${esc(me.name)}${nickLabel} · ${role}</span></div><div class="row">${nameToggleBtn}${window.Notification&&Notification.permission!=='granted'?'<button data-a="notif">🔔 تفعيل الإشعارات</button>':''}${me.role==='admin'?'<button data-a="copylink">🔗 رابط الأعضاء</button>':''}${mcan('chpw')?'<button data-a="pwt">🔑</button>':''}<button data-a="logout">خروج</button></div></header>`;
 
   const newTask=`<h2>مهمة جديدة</h2><div class="card">
    <div class="row"><input id="tt" placeholder="عنوان المهمة" style="flex:1"></div>
@@ -1223,6 +1267,12 @@ function shell(v){
 
   const ownersL=users.filter(u=>u.role==='admin');
   const ownCard=(me.role==='admin'&&ownersL.length>1)?`<div class="card"><h3>⚠️ يوجد ${ownersL.length} حسابات مالك</h3><div class="mu">الحسابات: ${ownersL.map(u=>esc(u.name)+(u.id===me.id?' (حسابك الحالي)':'')).join('، ')}</div><div class="mu">لاعتماد حساب واحد فقط: سجّل الدخول به ثم اضغط الزر. تُحذف حسابات المالك الأخرى نهائيًا.</div><div class="row"><button class="p" data-a="ownerKeep">اعتماد هذا الحساب كمالك رئيسي</button></div></div>`:'';
+  const brandCard=`<div class="card"><div class="mu">يظهر الاسم والأيقونة في الصفحة الرئيسية وشاشة الدخول وعنوان الصفحة والإشعارات.</div>
+   <div class="row"><input id="brN" placeholder="اسم التطبيق" maxlength="40" value="${esc(brand.name)}" style="flex:1"></div>
+   <div class="row"><span>أيقونة (رمز أو إيموجي):</span><input id="brI" maxlength="8" value="${esc(brand.icon)}" style="width:90px;text-align:center"></div>
+   <div class="row"><span>أو صورة من جوالك:</span><input id="brF" type="file" accept="image/*"></div>
+   ${brand.img?'<div class="row"><span>الصورة الحالية:</span>'+brandLogo(44)+'</div>':''}
+   <div class="row"><button class="p" data-a="brandSave">حفظ</button>${brand.img?'<button data-a="brandNoImg">إزالة الصورة</button>':''}<button class="d" data-a="brandReset">استرجاع الافتراضي</button></div></div>`;
   const pushOthers=users.filter(u=>isAct(u)&&u.id!==me.id);
   const pushUsers='<optgroup label="الأعضاء">'+pushOthers.filter(u=>u.role==='member').map(u=>'<option value="'+esc(u.id)+'">'+esc(nm(u.id))+'</option>').join('')+'</optgroup><optgroup label="المشرفون">'+pushOthers.filter(u=>u.role!=='member').map(u=>'<option value="'+esc(u.id)+'">'+esc(nm(u.id))+(u.role==='admin'?' (المالك)':' (مشرف)')+'</option>').join('')+'</optgroup>';
   const pushForm=`<h2>📢 إرسال إشعار</h2><div class="card">
@@ -1291,7 +1341,7 @@ service cloud.firestore {
       body = '<h2>سجل التغييرات الإدارية</h2><div id="auditl"></div>';
     }else if(tab==='settings'){
       body = ownCard + fh2('set_main','الإعدادات','settings') +
-             (me.role==='admin' ? fsec('set_bk','نسخة احتياطية',bkCard,false,true) + fsec('set_sup','المشرفون',fsec('set_addsup','➕ إضافة مشرف',addS,false)+'<div id="sups"></div>',true,true) : '');
+             (me.role==='admin' ? fsec('set_brand','🏷️ اسم التطبيق وأيقونته',brandCard,false,true) + fsec('set_bk','نسخة احتياطية',bkCard,false,true) + fsec('set_sup','المشرفون',fsec('set_addsup','➕ إضافة مشرف',addS,false)+'<div id="sups"></div>',true,true) : '');
     }else{
       body = (can('push') ? pushForm : '') + (me.role==='admin' ? fh2('pp_app','الاعتراضات','appeals') : '') + ((can('mapprove')||can('nrname')) ? fh2('pp_join','طلبات الانضمام وتغيير الأسماء','joins') : '') +
              (can('madd') ? '<h2>إضافة عضو</h2>' + addP : '') +
@@ -2464,7 +2514,7 @@ function lists(){
 document.addEventListener('change',e=>{if(e.target&&e.target.id==='pushA'){const u=$('#pushU');if(u)u.style.display=e.target.value==='user'?'':'none'}});
 document.addEventListener('click',async e=>{
   const b=e.target.closest('[data-a]');if(!b||!db)return;const a=b.dataset.a,d=b.dataset;
-  const need={addu:'madd',delu:'mdel',mk:'tcreate',tstart:'tcreate',tmetasave:'tmeta',deltask:'tdelete',rate:'rate',force:'force',addsup:'own',delsup:'own',perm:'own',eok:'approve',eno:'approve',mv:'tedit',rmc:'tedit',addc:'tedit',swsup:'swap',swno:'swap',cfg:'own',saveLatePerCfg:'own',papp:'tprop',pno:'tprop',jok:'mapprove',jno:'mapprove',nrok:'nrname',nrno:'nrname',savenick:'nick',savetag:'nick',savesup:'own',copylink:'own',mpg:'mperm',mpu:'mperm',mpr:'mperm',aok:'away',ano:'away',awend:'away',pen:'punish',pencl:'punish',padj:'pts',saveSwapCost:'own',saveSkipCfg:'shop',addcrit:'rcrit',delcrit:'rcrit',tcadd:'rcrit',tcdel:'rcrit',tq:'tedit',ttimes:'tedit',tahsave:'tedit',saveAutoHandCfg:'own',saveVapidCfg:'own',sendPush:'push',ownerKeep:'own',exp:'own',shadd:'shop',shaddq:'shop',shsave:'shop',shvis:'shop',shdel:'shop',shcatadd:'shop',shcatdel:'shop',ook:'orders',ono:'orders',ratedel:d.p==='1'?null:'rate',dfadd:'rcrit',dfdel:'rcrit',tcdef:'rcrit',bgadd:'own',bocreate:'once',bocopy:'once',bgset:'own',bgoff:'own',bgauto:'own',bgautooff:'own',turg:'tedit',trev:'tedit',season:'own',promote:'own',demote:'own',pded:'pts',pausetask:'pause',cyc:'reset',lpsave:'tedit',lppsave:'tedit',lpoff:'tedit',shimgdel:'shop',rvok:'review',rvback:'review',apok:'own',apno:'own',shclr:'shop',audclear:'own'}[a];
+  const need={addu:'madd',delu:'mdel',mk:'tcreate',tstart:'tcreate',tmetasave:'tmeta',deltask:'tdelete',rate:'rate',force:'force',addsup:'own',delsup:'own',perm:'own',eok:'approve',eno:'approve',mv:'tedit',rmc:'tedit',addc:'tedit',swsup:'swap',swno:'swap',cfg:'own',saveLatePerCfg:'own',papp:'tprop',pno:'tprop',jok:'mapprove',jno:'mapprove',nrok:'nrname',nrno:'nrname',savenick:'nick',savetag:'nick',savesup:'own',copylink:'own',mpg:'mperm',mpu:'mperm',mpr:'mperm',aok:'away',ano:'away',awend:'away',pen:'punish',pencl:'punish',padj:'pts',saveSwapCost:'own',saveSkipCfg:'shop',addcrit:'rcrit',delcrit:'rcrit',tcadd:'rcrit',tcdel:'rcrit',tq:'tedit',ttimes:'tedit',tahsave:'tedit',saveAutoHandCfg:'own',saveVapidCfg:'own',sendPush:'push',ownerKeep:'own',brandSave:'own',brandNoImg:'own',brandReset:'own',exp:'own',shadd:'shop',shaddq:'shop',shsave:'shop',shvis:'shop',shdel:'shop',shcatadd:'shop',shcatdel:'shop',ook:'orders',ono:'orders',ratedel:d.p==='1'?null:'rate',dfadd:'rcrit',dfdel:'rcrit',tcdef:'rcrit',bgadd:'own',bocreate:'once',bocopy:'once',bgset:'own',bgoff:'own',bgauto:'own',bgautooff:'own',turg:'tedit',trev:'tedit',season:'own',promote:'own',demote:'own',pded:'pts',pausetask:'pause',cyc:'reset',lpsave:'tedit',lppsave:'tedit',lpoff:'tedit',shimgdel:'shop',rvok:'review',rvback:'review',apok:'own',apno:'own',shclr:'shop',audclear:'own'}[a];
   if(need&&!can(need))return toast('ليست لديك صلاحية لهذا الإجراء');
   const mn={propose:'propose',swreq:'swap',early:'early',awayreq:'away',prate:'prate',chpw:'chpw',reqNameChange:'chname',saveMyNick:'chnick',apsend:'appeal',apsendpen:'appeal',prsend:'penreq'}[a];
   if(mn&&!mcan(mn))return toast('هذه الميزة غير متاحة لك');
@@ -3444,6 +3494,29 @@ document.addEventListener('click',async e=>{
       upd.takers=tk;await db.doc('once/'+b.id).update(upd);
       audit('rev',(a==='book'?'اعتمد إنجاز ':a==='bono'?'رفض إنجاز ':'أزال ')+rnm(d.u)+' في المهمة العامة «'+b.title+'»'+(a==='book'&&b.pts?' (+'+b.pts+' نقطة)':''));
     }
+    else if(a==='brandSave'){
+      if(me.role!=='admin')return;
+      const nv=(($('#brN')||{}).value||'').trim().slice(0,40);
+      if(nv.length<2)return toast('اكتب اسم التطبيق (حرفان على الأقل)');
+      const ic=(($('#brI')||{}).value||'').trim().slice(0,8);
+      const upd={appName:nv,appIcon:ic||BRAND_DEF.icon};
+      const fl=$('#brF'),f=fl&&fl.files&&fl.files[0];
+      if(f){try{upd.appIconImg=await brandFileToData(f)}catch(e){return toast('تعذّر قراءة الصورة')}}
+      else if(ic&&ic!==brand.icon)upd.appIconImg='';
+      await db.doc('cfg/main').set(upd,{merge:true});
+      audit('cfg','عدّل اسم التطبيق وأيقونته: '+nv);
+      toast('تم حفظ الاسم والأيقونة ✓');
+    }
+    else if(a==='brandNoImg'){
+      if(me.role!=='admin')return;
+      await db.doc('cfg/main').set({appIconImg:''},{merge:true});toast('أُزيلت الصورة');
+    }
+    else if(a==='brandReset'){
+      if(me.role!=='admin')return;
+      if(!await askConfirm('استرجاع الاسم والأيقونة الافتراضيين؟'))return;
+      await db.doc('cfg/main').set({appName:'',appIcon:'',appIconImg:''},{merge:true});
+      audit('cfg','استرجع اسم التطبيق وأيقونته الافتراضيين');toast('تم الاسترجاع');
+    }
     else if(a==='bofinish'){
       const b=bounties.find(x=>x.id===d.id);if(!b||!(me.role==='admin'||(staff()&&b.by===me.id)))return;
       if(b.status!=='open')return toast('المهمة مغلقة بالفعل');
@@ -3730,7 +3803,7 @@ service cloud.firestore {
     db.collection('orders').onSnapshot(s=>{orders=s.docs.map(d=>({id:d.id,...d.data()}));render()},er);
     db.collection('shop').onSnapshot(s=>{shop=s.docs.map(d=>({id:d.id,...d.data()}));render()},er);
     db.collection('pts').onSnapshot(s=>{pts=s.docs.map(d=>({id:d.id,...d.data()}));ptsReady=1;render()},er);
-    db.doc('cfg/main').onSnapshot(s=>{cfg=s.exists?(s.data()||{}):{};if(me&&cfg.vapidKey&&window.Notification&&Notification.permission==='granted')enableWebPush(true);render()},()=>{});
+    db.doc('cfg/main').onSnapshot(s=>{cfg=s.exists?(s.data()||{}):{};syncBrand();if(me&&cfg.vapidKey&&window.Notification&&Notification.permission==='granted')enableWebPush(true);render()},()=>{});
     setInterval(()=>{if(me){lists();check()}},5000);
   }catch(e){$('#app').textContent='تعذّر تشغيل الصفحة.'}
 })();
