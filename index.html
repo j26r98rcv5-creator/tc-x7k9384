@@ -460,7 +460,7 @@ function avg(uid){
   return r.length?(r.reduce((a,b)=>a+b,0)/r.length).toFixed(1)+' / 5 ('+r.length+')':'—';
 }
 
-let pImg={},honors=[],hnState={},shImg='',bounties=[],appeals=[],penlog=[],plOpen=new Set(),audits=[],auditUnsub=null,pcPer='m',audCat='all',audSup='all',audMax=60,shCat='all';
+let pImg={},honors=[],hnState={},shImg='',bounties=[],appeals=[],penlog=[],plOpen=new Set(),audits=[],auditUnsub=null,feedbacks=[],fbUnsub=null,fbImg='',pcPer='m',audCat='all',audSup='all',audMax=60,shCat='all';
 let seen=new Set(),seenFor=null,actx;const actv=new Set();
 const doneTs=t=>t.doneAt||((t.history||[]).slice(-1)[0]||{}).end||t.createdAt||Date.now();
 const loadSeen=()=>{if(!me||seenFor===me.id)return;seenFor=me.id;try{seen=new Set(JSON.parse(storeGet('seen_'+me.id)||'[]'))}catch(e){seen=new Set()}};
@@ -666,7 +666,7 @@ function check(){
 function render(){
   const v=!(ready.u&&ready.t)?'load':!users.length?(storeGet('ownerSet')==='1'?'noconn':'setup'):!me?'login'+lmode:me.role+tab+(me.role==='sup'?JSON.stringify(me.perms||{}):'')+(me.role==='member'?JSON.stringify([me.mp||0,cfg.mp||0]):'')+'_'+(showRealNames?1:0);
   if(v!==view){view=v;shell(v)}
-  if(me){ensureAudit();picks();lists();check();foldify()}
+  if(me){ensureAudit();ensureFb();picks();lists();check();foldify()}
 }
 
 const PERMS={
@@ -696,7 +696,8 @@ const PERMS={
   review:'مراجعة واعتماد التسليم (للمهام المفعّلة عليها المراجعة) وإعادته للتعديل',
   pause:'إيقاف واستئناف عدّاد المهام مؤقتًا',
   reset:'إعادة تعيين السلسلة وبدء دورة جديدة',
-  push:'إرسال إشعارات مخصصة (عنوان ومحتوى) للأعضاء'
+  push:'إرسال إشعارات مخصصة (عنوان ومحتوى) للأعضاء',
+  fbview:'عرض الاقتراحات والمشاكل المرسلة من الأعضاء'
 };
 const LEG={tcreate:'tasks',tmeta:'tasks',tedit:'tasks',tdelete:'tasks',tprop:'tasks',madd:'members',mapprove:'members',nrname:'members',mdel:'members',rcrit:'rate',review:'approve'};
 const effPerm=(u,k)=>{const p=(u&&u.perms)||{};if(p[k]!==undefined)return !!p[k];return LEG[k]?!!p[LEG[k]]:false};
@@ -982,6 +983,17 @@ function ensureAudit(){
     auditUnsub=db.collection('audit',{limit:300}).onSnapshot(s=>{audits=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>b.at-a.at);render()},()=>{});
   }
 }
+function ensureFb(){
+  if(me&&can('fbview')&&!fbUnsub&&db){
+    fbUnsub=db.collection('feedback').onSnapshot(s=>{feedbacks=s.docs.map(d=>({id:d.id,...d.data()}));render()},()=>{});
+  }
+}
+function fbHTML(){
+  if(!me||!can('fbview'))return '';
+  const arr=feedbacks.slice().sort((a,b)=>(b.at||0)-(a.at||0));
+  if(!arr.length)return '<div class="mu">لا توجد اقتراحات أو مشاكل بعد</div>';
+  return arr.map(f=>{const pr=f.type==='problem';return `<div class="card${f.status==='new'?' cur':''}"><b>${pr?'⚠️ مشكلة':'💡 اقتراح'}</b> <span class="mu">· ${esc(nm(f.uid))} · ${when(f.at||0)}${f.status==='seen'?' · ✅ تمت المراجعة':''}</span><div style="white-space:pre-wrap;margin-top:6px">${esc(f.text)}</div>${f.img?`<img src="${esc(f.img)}" style="max-width:100%;border-radius:10px;margin-top:6px">`:''}<div class="row" style="margin-top:6px">${f.status==='seen'?`<button data-a="fbSeen" data-id="${esc(f.id)}" data-s="new">إرجاع كجديد</button>`:`<button class="p" data-a="fbSeen" data-id="${esc(f.id)}" data-s="seen">تمت المراجعة</button>`}${me.role==='admin'?`<button class="d" data-a="fbDel" data-id="${esc(f.id)}">حذف</button>`:''}</div></div>`}).join('');
+}
 function auditHTML(){
   if(!me||me.role!=='admin')return '';
   const sups=users.filter(u=>u.role==='sup');
@@ -1165,8 +1177,8 @@ function layApply(arr,saved,kf){
   return arr.map((x,i)=>[x,i]).sort((a,b)=>pos(kf(a[0]))-pos(kf(b[0]))||a[1]-b[1]).map(x=>x[0]);
 }
 function layNavBase(){const st=staff();return (st
-    ? [['home','🏠','الرئيسية'],['tasks','📋','المهام'],['ratings','⭐','التقييمات'],['once','🎯','لمرة واحدة'],['past','🗂️','الماضية'],can('rcrit')?['rating','⚙️','بنود التقييم']:null,['people','👥','الأعضاء'],['points','💰','الأرصدة'],['punish','⚖️','العقوبات'],['shop','🛒','المتجر'],['stats','📊','الإحصائيات'],(me.role==='admin'||can('mperm'))?['settings','🔧','الإعدادات']:null,me.role==='admin'?['audit','🧾','سجل الإدارة']:null]
-    : [['home','🏠','الرئيسية'],['tasks','📋','مهامي'],['ratings','⭐','التقييمات'],['once','🎯','لمرة واحدة'],mcan('propose')?['prop','➕','اقتراح']:null,['points','💰','رصيدي'],['punish','⚖️','عقوباتي'],['shop','🛒','المتجر'],mcan('stats')?['stats','📊','الترتيب']:null,['hist','📜','سجلي'],['me','👤','حسابي']]).filter(Boolean)}
+    ? [['home','🏠','الرئيسية'],['tasks','📋','المهام'],['ratings','⭐','التقييمات'],['once','🎯','لمرة واحدة'],['past','🗂️','الماضية'],can('rcrit')?['rating','⚙️','بنود التقييم']:null,['people','👥','الأعضاء'],['points','💰','الأرصدة'],['punish','⚖️','العقوبات'],['shop','🛒','المتجر'],['stats','📊','الإحصائيات'],(me.role==='admin'||can('mperm'))?['settings','🔧','الإعدادات']:null,['fb','💡','اقتراحات ومشاكل'],me.role==='admin'?['audit','🧾','سجل الإدارة']:null]
+    : [['home','🏠','الرئيسية'],['tasks','📋','مهامي'],['ratings','⭐','التقييمات'],['once','🎯','لمرة واحدة'],mcan('propose')?['prop','➕','اقتراح']:null,['points','💰','رصيدي'],['punish','⚖️','عقوباتي'],['shop','🛒','المتجر'],mcan('stats')?['stats','📊','الترتيب']:null,['fb','💡','اقتراحات ومشاكل'],['hist','📜','سجلي'],['me','👤','حسابي']]).filter(Boolean)}
 function layNavItems(){return layApply(layNavBase(),layGet().nav,x=>x[0])}
 function buildNav(){return `<nav class="bnav">${layNavItems().map(([k,ic,l])=>`<button class="${tab===k?'on':''}" data-a="tab" data-k="${k}"><i>${ic}</i>${l}${k==='home'?'<span class="nb" id="hb"></span>':''}</button>`).join('')}</nav>`}
 function foldGet(k,defOpen){const f=layGet().fold||{};return f[k]===undefined?!defOpen:f[k]===1}
@@ -1284,7 +1296,7 @@ function shell(v){
    <div class="mu">يصل الإشعار حتى لو كان التطبيق مغلقًا، خلال دقائق قليلة.</div>
    <div class="row"><button class="p" data-a="sendPush">إرسال</button></div></div>`;
   const addP=`<div class="card"><h3>إضافة عضو</h3><div class="row"><input id="un" placeholder="اسم المستخدم"><input id="unick" placeholder="اللقب الظاهر (اختياري)"><input id="up" type="text" placeholder="كلمة السر"><button class="p" data-a="addu">إضافة</button></div></div>`;
-  const addS=`<div class="card"><div class="row"><input id="sn" placeholder="الاسم"><input id="sp" type="text" placeholder="كلمة السر"></div><div class="mu">الصلاحيات:</div>${Object.keys(PERMS).map(k=>`<label class="row"><input type="checkbox" data-pk="${k}"${['pw','mperm','punish','pts','shop','orders','nick','tdelete','mdel','rcrit','pause','reset','push'].includes(k)?'':' checked'}> ${PERMS[k]}</label>`).join('')}<button class="p" data-a="addsup">إضافة المشرف</button></div>`;
+  const addS=`<div class="card"><div class="row"><input id="sn" placeholder="الاسم"><input id="sp" type="text" placeholder="كلمة السر"></div><div class="mu">الصلاحيات:</div>${Object.keys(PERMS).map(k=>`<label class="row"><input type="checkbox" data-pk="${k}"${['pw','mperm','punish','pts','shop','orders','nick','tdelete','mdel','rcrit','pause','reset','push','fbview'].includes(k)?'':' checked'}> ${PERMS[k]}</label>`).join('')}<button class="p" data-a="addsup">إضافة المشرف</button></div>`;
   const propForm=`<h2>اقتراح مهمة</h2><div class="card"><div class="row"><input id="qt" placeholder="عنوان المهمة" style="flex:1"></div>
    <div class="row"><input id="qdesc" placeholder="وصف المهمة (اختياري)" style="flex:1"></div><div class="row"><span>مدة كل عضو:</span><input id="qd" type="number" min="1" value="1" style="width:80px"><select id="qu"><option value="60000">دقيقة</option><option value="3600000" selected>ساعة</option><option value="86400000">يوم</option></select></div><div class="mu">اختر الأعضاء الذين تريدهم معك بالترتيب (أنت الأول تلقائيًا):</div><div id="pick"></div><div class="mu">الأعضاء المختارون (اضغط للإزالة):</div><div id="chain"></div><div class="row" style="margin-top:8px"><button class="p" data-a="propose">إرسال الاقتراح</button></div></div><h2>اقتراحاتي</h2><div id="myprops"></div>`;
   const bkCard=`<div class="card"><div class="row"><button data-a="exp">تصدير البيانات (ملف احتياطي)</button></div><div class="mu">استيراد نسخة احتياطية (يستبدل البيانات المتطابقة):</div><input type="file" id="impf" accept=".json,application/json"><details style="margin-top:10px"><summary class="mu" style="cursor:pointer">قواعد Firestore المقترحة لضمان الحفظ وعدم الرفض</summary><pre class="rules">rules_version = '2';
@@ -1310,8 +1322,17 @@ service cloud.firestore {
    <div id="boUsersBox" style="display:none;margin-bottom:8px"></div>
    ${me.role==='sup'&&(U(me.id)||me).budget!=null?`<div class="mu">تُحجز النقاط (النقاط × العدد) من رصيد توزيعك: ${(U(me.id)||me).budget} نقطة، ويرجع غير المصروف منها إذا ألغيت المهمة.</div>`:''}
    <div class="row"><button class="p" data-a="bocreate">نشر المهمة</button></div></div>`;
+  const fbForm=`<h2>💡 اقتراح أو مشكلة</h2><div class="card">
+   <div class="row"><span>النوع:</span><select id="fbT"><option value="suggestion">💡 اقتراح</option><option value="problem">⚠️ مشكلة</option></select></div>
+   <div class="row"><textarea id="fbB" placeholder="اكتب هنا..." maxlength="1000" rows="4" style="flex:1;width:100%"></textarea></div>
+   <div class="row"><span class="mu">صورة (اختياري):</span><input type="file" id="fbimgf" accept="image/*" data-fbimg="1"></div>
+   <div id="fbPrev"></div>
+   <div class="mu">يصل ما ترسله للمالك فقط، ولمن يسمح لهم المالك من المشرفين.</div>
+   <div class="row"><button class="p" data-a="fbSend">إرسال</button></div></div>`;
   let body;
-  if(st){
+  if(tab==='fb'){
+    body = fbForm + (can('fbview') ? '<h2>📥 الوارد</h2><div id="fbList"></div>' : '');
+  }else if(st){
     if(tab==='home'){
       body = '<div id="homeBox"></div>';
     }else if(tab==='tasks'){
@@ -2336,6 +2357,7 @@ async function autoTopup(){
   }
 }
 function lists(){
+  put('#fbList',fbHTML());
   if(staff()){
     put('#homeBox',staffHomeHTML());
     put('#appr',(can('review')?reviewCardsHTML():'')+(can('approve')?tasks.filter(t=>t.status==='active'&&t.early&&t.early.status==='pending').map(t=>`<div class="card cur"><b>${esc(t.title)}</b><div>${esc(nm(t.chain[t.idx]))} يطلب التسليم قبل الوقت (متبقي ${dur(handWait(t))})</div><div class="mu">السبب: ${esc(t.early.reason)}</div><div class="row" style="margin-top:8px"><button class="p" data-a="eok" data-id="${esc(t.id)}">موافقة</button><button class="d" data-a="eno" data-id="${esc(t.id)}">رفض</button></div></div>`).join(''):'')+(can('swap')?tasks.filter(t=>t.status==='active'&&t.swap&&t.swap.status==='sup').map(t=>`<div class="card cur"><b>${esc(t.title)}</b><div>تبديل دور ${esc(nm(t.swap.from))} مع ${esc(nm(t.swap.to))} (${t.swap.perm?'بشكل دائم':'لمرة واحدة'}) — وافق ${esc(nm(t.swap.to))}</div><div class="row" style="margin-top:8px"><button class="p" data-a="swsup" data-id="${esc(t.id)}">موافقة على التبديل</button></div><div class="row"><input data-r="${esc(t.id)}" placeholder="سبب الرفض (اختياري)" style="flex:1"><button class="d" data-a="swno" data-id="${esc(t.id)}">رفض</button></div></div>`).join(''):'')||'<div class="mu">لا توجد طلبات</div>');
@@ -2544,7 +2566,7 @@ document.addEventListener('click',async e=>{
       if(u.status==='pending')return lmsg('طلبك بانتظار موافقة المشرف','wr');
       if(u.status==='rejected')return lmsg('تم رفض طلبك'+(u.reason?': '+u.reason:''));
       me=u;sess(u.id);view='';
-    }else if(a==='logout'){if(!await askConfirm('هل أنت متأكد من تسجيل الخروج؟'))return;me=null;sess(null);view='';seenFor=null;tab='tasks';$('#alerts').innerHTML='';if(auditUnsub){try{auditUnsub()}catch(x){}auditUnsub=null}audits=[]}
+    }else if(a==='logout'){if(!await askConfirm('هل أنت متأكد من تسجيل الخروج؟'))return;me=null;sess(null);view='';seenFor=null;tab='tasks';$('#alerts').innerHTML='';if(auditUnsub){try{auditUnsub()}catch(x){}auditUnsub=null}audits=[];if(fbUnsub){try{fbUnsub()}catch(x){}fbUnsub=null}feedbacks=[];fbImg=''}
     else if(a==='tab'){tab=d.k;chain=[];view=''}
     else if(a==='lm'){lmode=d.k;view=''}
     else if(a==='togReal'){showRealNames=!showRealNames;storeSet('showRealNames',showRealNames?'1':'0');view=''}
@@ -3569,6 +3591,23 @@ document.addEventListener('click',async e=>{
     }
     else if(a==='pushAllU'){document.querySelectorAll('.pushUc').forEach(c=>c.checked=true)}
     else if(a==='pushNoneU'){document.querySelectorAll('.pushUc').forEach(c=>c.checked=false)}
+    else if(a==='fbNoImg'){fbImg='';const p=$('#fbPrev');if(p)p.innerHTML=''}
+    else if(a==='fbSend'){
+      const tp=(($('#fbT')||{}).value==='problem')?'problem':'suggestion',tx=(($('#fbB')||{}).value||'').trim();
+      if(!tx)return toast('اكتب نص الاقتراح أو المشكلة');
+      await db.collection('feedback').add({uid:me.id,type:tp,text:tx.slice(0,1000),img:fbImg||'',at:Date.now(),status:'new'});
+      fbImg='';$('#fbB').value='';const p=$('#fbPrev');if(p)p.innerHTML='';const f=$('#fbimgf');if(f)f.value='';
+      toast('تم الإرسال ✓');
+    }
+    else if(a==='fbSeen'){
+      if(!can('fbview'))return;
+      await db.doc('feedback/'+d.id).update({status:d.s==='seen'?'seen':'new'});
+    }
+    else if(a==='fbDel'){
+      if(me.role!=='admin')return;
+      if(!await askConfirm('حذف هذه الرسالة نهائيًا؟',{danger:true}))return;
+      await db.doc('feedback/'+d.id).delete();
+    }
     else if(a==='sendPush'){
       const t=(($('#pushT')||{}).value||'').trim(),m=(($('#pushB')||{}).value||'').trim(),aud=($('#pushA')||{}).value||'all';
       const uids=aud==='user'?[...document.querySelectorAll('.pushUc:checked')].map(c=>c.value):[];
@@ -3720,7 +3759,7 @@ document.addEventListener('change',e=>{
 document.addEventListener('change',async e=>{
   const t=e.target,ds=t.dataset||{};
   try{
-    if(t.files&&t.files[0]&&(t.id==='shimgf'||ds.shimg!==undefined||ds.pimg!==undefined||ds.prfimg!==undefined||ds.prreimg!==undefined)){readImg(t.files[0]).then(u=>{if(ds.prfimg!==undefined){prF.img=u;render();toast('تم اختيار الصورة ✓')}else if(ds.prreimg!==undefined){prReImg[ds.prreimg]=u;render();toast('تم اختيار الصورة ✓')}else if(ds.pimg!==undefined){pImg[ds.pimg]=u;toast('تم اختيار الصورة ✓')}else if(t.id==='shimgf'){shImg=u;toast('تم اختيار الصورة')}else{db.doc('shop/'+ds.shimg).update({img:u});toast('تم حفظ الصورة')}});return}
+    if(t.files&&t.files[0]&&(t.id==='shimgf'||ds.shimg!==undefined||ds.pimg!==undefined||ds.prfimg!==undefined||ds.prreimg!==undefined||ds.fbimg!==undefined)){readImg(t.files[0]).then(u=>{if(ds.fbimg!==undefined){fbImg=u;const p=$('#fbPrev');if(p)p.innerHTML='<img src="'+u+'" style="max-width:100%;border-radius:10px;margin:6px 0"><div class="row"><button data-a="fbNoImg">إزالة الصورة</button></div>';toast('تم اختيار الصورة ✓')}else if(ds.prfimg!==undefined){prF.img=u;render();toast('تم اختيار الصورة ✓')}else if(ds.prreimg!==undefined){prReImg[ds.prreimg]=u;render();toast('تم اختيار الصورة ✓')}else if(ds.pimg!==undefined){pImg[ds.pimg]=u;toast('تم اختيار الصورة ✓')}else if(t.id==='shimgf'){shImg=u;toast('تم اختيار الصورة')}else{db.doc('shop/'+ds.shimg).update({img:u});toast('تم حفظ الصورة')}});return}
     if(t.id==='boaud'||t.id==='boendm'){renderBoUsersBox();return}
     if(ds.bou!==undefined){if(t.checked)boSelUsers.add(ds.bou);else boSelUsers.delete(ds.bou);return}
     if(ds.audsup!==undefined){audSup=t.value;audMax=60;view='';render();return}
