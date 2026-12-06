@@ -1274,12 +1274,13 @@ function shell(v){
    ${brand.img?'<div class="row"><span>الصورة الحالية:</span>'+brandLogo(44)+'</div>':''}
    <div class="row"><button class="p" data-a="brandSave">حفظ</button>${brand.img?'<button data-a="brandNoImg">إزالة الصورة</button>':''}<button class="d" data-a="brandReset">استرجاع الافتراضي</button></div></div>`;
   const pushOthers=users.filter(u=>isAct(u)&&u.id!==me.id);
-  const pushUsers='<optgroup label="الأعضاء">'+pushOthers.filter(u=>u.role==='member').map(u=>'<option value="'+esc(u.id)+'">'+esc(nm(u.id))+'</option>').join('')+'</optgroup><optgroup label="المشرفون">'+pushOthers.filter(u=>u.role!=='member').map(u=>'<option value="'+esc(u.id)+'">'+esc(nm(u.id))+(u.role==='admin'?' (المالك)':' (مشرف)')+'</option>').join('')+'</optgroup>';
+  const pushChk=u=>'<label class="row" style="margin:2px 0"><input type="checkbox" class="pushUc" value="'+esc(u.id)+'"> '+esc(nm(u.id))+(u.role==='admin'?' (المالك)':u.role!=='member'?' (مشرف)':'')+'</label>';
+  const pushUsers='<div class="mu">اختر شخصًا أو أكثر:</div>'+(pushOthers.some(u=>u.role==='member')?'<div class="mu"><b>الأعضاء</b></div>'+pushOthers.filter(u=>u.role==='member').map(pushChk).join(''):'')+(pushOthers.some(u=>u.role!=='member')?'<div class="mu"><b>المشرفون</b></div>'+pushOthers.filter(u=>u.role!=='member').map(pushChk).join(''):'')+'<div class="row"><button data-a="pushAllU">تحديد الكل</button><button data-a="pushNoneU">إلغاء التحديد</button></div>';
   const pushForm=`<h2>📢 إرسال إشعار</h2><div class="card">
    <div class="row"><input id="pushT" placeholder="عنوان الإشعار" maxlength="80" style="flex:1"></div>
    <div class="row"><textarea id="pushB" placeholder="محتوى الإشعار" maxlength="300" rows="3" style="flex:1;width:100%"></textarea></div>
-   <div class="row"><span>إلى:</span><select id="pushA"><option value="all">الجميع (أعضاء ومشرفون)</option><option value="members">الأعضاء فقط</option><option value="sups">المشرفون فقط</option><option value="user">شخص محدد</option></select>
-   <select id="pushU" style="display:none">${pushUsers}</select></div>
+   <div class="row"><span>إلى:</span><select id="pushA"><option value="all">الجميع (أعضاء ومشرفون)</option><option value="members">الأعضاء فقط</option><option value="sups">المشرفون فقط</option><option value="user">أشخاص محددون</option></select></div>
+   <div id="pushU" class="card" style="display:none;max-height:260px;overflow:auto">${pushUsers}</div>
    <div class="mu">يصل الإشعار حتى لو كان التطبيق مغلقًا، خلال دقائق قليلة.</div>
    <div class="row"><button class="p" data-a="sendPush">إرسال</button></div></div>`;
   const addP=`<div class="card"><h3>إضافة عضو</h3><div class="row"><input id="un" placeholder="اسم المستخدم"><input id="unick" placeholder="اللقب الظاهر (اختياري)"><input id="up" type="text" placeholder="كلمة السر"><button class="p" data-a="addu">إضافة</button></div></div>`;
@@ -1457,7 +1458,9 @@ function route(t){
       i=0;
       Object.keys(csk).forEach(k=>delete csk[k]);
       if(base){ch=[...base];base=null}
+      const keep=[];
       for(const w of nsw){
+        if(w.cover&&(+w.in||1)>1){keep.push({...w,in:(+w.in)-1});continue}
         if(w.cover){
           if(!base)base=[...ch];
           ch=ch.map(x=>x===w.take?w.hold:x);
@@ -1469,7 +1472,7 @@ function route(t){
           ch=swapIn(ch,w.a,w.b);
         }
       }
-      nsw=[];
+      nsw=keep;
     }
     const u=ch[i], uObj=U(u);
     if(u!==cur && isUserAwayNow(uObj)){
@@ -1557,70 +1560,59 @@ async function applySwap(t,markMe){
   const holder=t.chain[t.idx];
   const iA=t.chain.indexOf(s0.from);
   const iB=t.chain.indexOf(s0.to);
+  const pastA=iA<t.idx, pastB=iB<t.idx;
 
-  if(holder === s0.from || holder === s0.to){
-    const other = holder === s0.from ? s0.to : s0.from;
-    const curChain = [...t.chain];
-    curChain[t.idx] = other;
-
-    let nextBase = t.base ? [...t.base] : [...t.chain];
-    if(!s0.perm){
-      const nsw = [...(t.nsw||[]), {cover:true, take:other, hold:holder, a:other, b:holder, perm:false}];
-      const u = {
-        chain: curChain,
-        base: nextBase,
-        nsw,
-        swap: null,
-        startedAt: now,
-        ...nextSlot(t,now),
-        early: null,
-        pending: null,
-        log: lg(t,'swacc',s0.from,s0.to,nm(other)+' استلم الدور الحالي بدل '+nm(holder)+'، وفي الدورة التالية يأخذ '+nm(holder)+' دوره ودور '+nm(other))
-      };
-      if(markMe && other === me.id){loadSeen();mark('r'+t.id+':'+now)}
-      await db.doc('tasks/'+t.id).update(u);
-      return;
-    }else{
-      const permChain = swapIn(t.base ? t.base : t.chain, s0.from, s0.to);
-      const u = {
-        chain: curChain,
-        base: permChain,
-        nsw: [...(t.nsw||[]), {a:s0.from, b:s0.to, perm:true}],
-        swap: null,
-        startedAt: now,
-        ...nextSlot(t,now),
-        early: null,
-        pending: null,
-        log: lg(t,'swacc',s0.from,s0.to,'استلام فوري وتبديل دائم')
-      };
-      if(markMe && other === me.id){loadSeen();mark('r'+t.id+':'+now)}
-      await db.doc('tasks/'+t.id).update(u);
-      return;
-    }
-  }
-
-  if(iA < t.idx || iB < t.idx){
-    if(!t.loop){
-      await db.doc('tasks/'+t.id).update({swap:null,log:lg(t,'swno',s0.from,s0.to,'انتهى دور أحدهما ولا توجد دورة تالية')});
-      toast('تعذّر التبديل: لا توجد دورة تالية');
-      return;
-    }
-    await db.doc('tasks/'+t.id).update({
+  // 1) لم يسلّم أيٌّ منهما دوره بعد (صاحب الدور الآن أو من بعده): تبديل فعلي في نفس الدورة
+  if(!pastA && !pastB){
+    const u={
+      chain:swapIn(t.chain,s0.from,s0.to),
       swap:null,
-      nsw:[...(t.nsw||[]),{a:s0.from,b:s0.to,perm:!!s0.perm}],
-      log:lg(t,'swsched',s0.from,s0.to,s0.perm?'دائم':'مرة واحدة')
-    });
+      log:lg(t,'swacc',s0.from,s0.to,(s0.perm?'دائم':'مرة واحدة')+' · في نفس الدورة')
+    };
+    if(s0.perm){if(t.base)u.base=swapIn(t.base,s0.from,s0.to)}
+    else if(t.loop&&!t.base)u.base=[...t.chain];
+    if(holder===s0.from||holder===s0.to){
+      const nh=holder===s0.from?s0.to:s0.from;
+      Object.assign(u,{startedAt:now,...nextSlot(t,now),early:null,pending:null});
+      if(markMe && nh===me.id){loadSeen();mark('r'+t.id+':'+now)}
+    }
+    await db.doc('tasks/'+t.id).update(u);
     return;
   }
 
-  const u={
-    chain:swapIn(t.chain,s0.from,s0.to),
+  // 2) أحدهما سلّم دوره والثاني لم يسلّم: يمدي في نفس الدورة، من سلّم يأخذ دور الثاني الآن
+  if(pastA!==pastB){
+    const P=pastA?s0.from:s0.to, Q=pastA?s0.to:s0.from, iQ=pastA?iB:iA;
+    const curChain=[...t.chain]; curChain[iQ]=P;
+    const baseArr=t.base?[...t.base]:[...t.chain];
+    const u={chain:curChain,swap:null};
+    if(!s0.perm){
+      u.base=baseArr;
+      u.nsw=[...(t.nsw||[]),{cover:true,take:P,hold:Q,a:P,b:Q,perm:false,in:Math.max(1,+s0.comp||1)}];
+      u.log=lg(t,'swacc',s0.from,s0.to,nm(P)+' أخذ دور '+nm(Q)+' في هذه الدورة، وفي '+((+s0.comp||1)>1?'الدورة رقم '+(+s0.comp)+' بعد هذه':'الدورة التالية')+' يأخذ '+nm(Q)+' دوره ودور '+nm(P));
+    }else{
+      u.base=swapIn(baseArr,s0.from,s0.to);
+      u.log=lg(t,'swacc',s0.from,s0.to,nm(P)+' أخذ دور '+nm(Q)+' في هذه الدورة، وبعدها تبديل دائم');
+    }
+    if(iQ===t.idx){
+      Object.assign(u,{startedAt:now,...nextSlot(t,now),early:null,pending:null});
+      if(markMe && P===me.id){loadSeen();mark('r'+t.id+':'+now)}
+    }
+    await db.doc('tasks/'+t.id).update(u);
+    return;
+  }
+
+  // 3) كلاهما سلّم دوره: ما يمدي في هذه الدورة، يصير في الدورة التالية
+  if(!t.loop){
+    await db.doc('tasks/'+t.id).update({swap:null,log:lg(t,'swno',s0.from,s0.to,'انتهى دور أحدهما ولا توجد دورة تالية')});
+    toast('تعذّر التبديل: لا توجد دورة تالية');
+    return;
+  }
+  await db.doc('tasks/'+t.id).update({
     swap:null,
-    log:lg(t,'swacc',s0.from,s0.to,s0.perm?'دائم':'مرة واحدة')
-  };
-  if(s0.perm){if(t.base)u.base=swapIn(t.base,s0.from,s0.to)}
-  else if(t.loop&&!t.base)u.base=[...t.chain];
-  await db.doc('tasks/'+t.id).update(u);
+    nsw:[...(t.nsw||[]),{a:s0.from,b:s0.to,perm:!!s0.perm}],
+    log:lg(t,'swsched',s0.from,s0.to,s0.perm?'دائم':'مرة واحدة')
+  });
 }
 
 async function applyAway(u,feePts,by,reason,fromDate,toDate){
@@ -1739,7 +1731,7 @@ function swapBlock(t){
   if(s&&s.from===me.id)return `<div class="row" style="margin-top:8px"><span class="wr">${s.status==='sup'?'وافق '+esc(nm(s.to))+' وبانتظار موافقة المشرف':'بانتظار '+esc(nm(s.to))+' للرد على طلب التبديل'}</span><button data-a="swcancel" data-id="${esc(t.id)}">إلغاء</button></div>`;
   const o=t.chain.filter(c=>c!==me.id&&U(c));
   if(!o.length||t.pending||s||(t.rev&&t.rev.status==='pending'))return '';
-  return fsec('sw_'+t.id,'🔄 تبديل مع عضو ثاني ('+(cost===0?'مجاني':cost+' نقطة')+')',`<div class="row" style="margin-top:8px"><select data-sw="${esc(t.id)}">${o.map(c=>`<option value="${esc(c)}">${esc(nm(c))}</option>`).join('')}</select><select data-sk="${esc(t.id)}"><option value="once">لمرة واحدة</option><option value="perm">بشكل دائم</option></select><button data-a="swreq" data-id="${esc(t.id)}">طلب تبديل (${cost===0?'مجاني':cost+' نقطة'})</button></div><div class="mu">إذا كان أحدكما صاحب الدور الآن: يستلمه الآخر فورًا، وفي الدورة التالية يأخذ صاحب الدور دوره ودور الآخر. (خيار «دائم» يبدّل مكانيكما في السلسلة بشكل دائم).</div>`,false);
+  return fsec('sw_'+t.id,'🔄 تبديل مع عضو ثاني ('+(cost===0?'مجاني':cost+' نقطة')+')',`<div class="row" style="margin-top:8px"><select data-sw="${esc(t.id)}">${o.map(c=>`<option value="${esc(c)}">${esc(nm(c))}</option>`).join('')}</select><select data-sk="${esc(t.id)}"><option value="once">لمرة واحدة</option><option value="perm">بشكل دائم</option></select><select data-sc="${esc(t.id)}"><option value="1">التعويض: الدورة التالية</option><option value="2">التعويض: بعد دورتين</option><option value="3">التعويض: بعد 3 دورات</option><option value="4">التعويض: بعد 4 دورات</option><option value="5">التعويض: بعد 5 دورات</option></select><button data-a="swreq" data-id="${esc(t.id)}">طلب تبديل (${cost===0?'مجاني':cost+' نقطة'})</button></div><div class="mu">إذا كان التبديل ممكنًا في الدورة الحالية يتم فيها مباشرة: لو ما سلّم أيٌّ منكما يتبدّل مكانكما، ولو أحدكما سلّم يأخذ دور الثاني الآن وفي الدورة اللي تحددها (التعويض) يأخذ الثاني دوره ودور الآخر. وإذا كلاكما سلّم يتم التبديل في الدورة التالية. (خيار «دائم» يبدّل مكانيكما في السلسلة بشكل دائم).</div>`,false);
 }
 
 function critEditorHTML(t){
@@ -1806,7 +1798,7 @@ function taskCard(t){
       : '';
     return `<div class="st"><b>${esc(nm(e.uid))}</b><span class="mu">${dur(e.end-e.start)}${e.late?' (تأخر)':''}</span><div style="width:100%">${critHtml||'<span class="mu">لا توجد بنود متاحة لصلاحيتك</span>'}</div>${can('rate')?`<input data-n="${id}" data-i="${i}" value="${esc(e.note||'')}" placeholder="ملاحظة" style="flex:1;min-width:120px">`:`<span class="mu">${esc(e.note||'')}</span>`}${peerSummary}</div>`;
   }).join('');
-  return `<div class="card${t.urgent&&t.status!=='done'?' urg':''}"><div class="top"><b>${t.urgent&&t.status!=='done'?'🔥 ':''}${esc(t.title)}${t.loop?' 🔁':''}</b><span>${act?'<span class="wr">قيد التنفيذ</span>':sch?'<span class="wr">مجدولة</span>':'<span class="ok">مكتملة</span>'} ${canEd?`<button data-a="tedpanel" data-id="${id}">${open?'✖ إغلاق التعديل':'✏️ تعديل'}</button>`:''} ${can('tdelete')?`<button class="d" data-a="deltask" data-id="${id}">حذف</button>`:''}</span></div>${t.desc?`<div class="mu">${esc(t.desc)}</div>`:''}<div class="mu">مدة كل عضو: ${dur(t.durMs)}${(t.handoffDay!==undefined&&t.handoffDay!==null||t.handoffAt)?' · التسليم متاح '+(t.handoffDay!==undefined&&t.handoffDay!==null?weekLabel(t.handoffDay,t.handoffTime):when(t.handoffAt)):t.minMs?' · أقل مدة قبل التسليم: '+dur(t.minMs):''}${t.loop?' · تتكرر بلا نهاية':''}${t.review?' · تحتاج مراجعة المشرف':''}</div><div>${t.chain.map((c,i)=>`<span class="chip${act&&i===t.idx?' cur':''}">${esc(nm(c))}</span>`).join('')}</div>${(t.nsw||[]).map(w=>`<span class="mu"> 🔁 ${w.cover?'الدورة القادمة: '+esc(nm(w.hold))+' يأخذ دوره ودور '+esc(nm(w.take)):'تبديل مجدول للدورة القادمة: '+esc(nm(w.a))+' ⇄ '+esc(nm(w.b))+(w.perm?' (دائم)':'')}</span>`).join('')}${Object.keys(t.cycleSkip||{}).filter(k=>t.cycleSkip[k]).map(k=>`<span class="mu"> 🎟️ محذوف من الدورة الحالية: ${esc(nm(k))}</span>`).join('')}${Object.entries(t.skip||{}).filter(([k,v])=>v>0).map(([k,v])=>`<span class="mu"> ⏸ ${esc(nm(k))} (${v})</span>`).join('')}${open&&canEd?`<div class="card" style="margin:8px 0"><div class="mu"><b>✏️ تعديل المهمة</b></div>${can('tmeta')?`<div class="row" style="margin-top:6px"><input data-ttitle="${id}" value="${esc(t.title)}" placeholder="اسم المهمة" style="flex:1;min-width:130px"><input data-tdesc="${id}" value="${esc(t.desc||'')}" placeholder="وصف المهمة" style="flex:1;min-width:150px"><button class="p" data-a="tmetasave" data-id="${id}">حفظ الاسم والوصف</button></div>`:''}${(act||sch)&&can('tedit')?`<div class="mu" style="margin-top:6px"><b>⏱ الأوقات</b></div><div class="row"><span class="mu">طريقة فتح التسليم:</span><select data-tmode="${id}"><option value="duration"${(t.handoffAt||t.handoffDay!==undefined&&t.handoffDay!==null)?'':' selected'}>بعد حد أدنى بالمدة</option><option value="datetime"${(t.handoffAt||t.handoffDay!==undefined&&t.handoffDay!==null)?' selected':''}>في يوم وساعة محددين</option></select></div><div class="row" data-tminrow="${id}" style="${(t.handoffAt||t.handoffDay!==undefined&&t.handoffDay!==null)?'display:none':''}"><span class="mu">أقل مدة قبل التسليم:</span><input type="number" min="0" step="any" data-tmv="${id}" value="${tv(t.minMs)[0]}" style="width:70px"><select data-tmu="${id}">${unitOpts(tv(t.minMs)[1])}</select></div><div class="row" data-tdaterow="${id}" style="${(t.handoffAt||t.handoffDay!==undefined&&t.handoffDay!==null)?'':'display:none'}"><span class="mu">السماح بالتسليم يوم:</span><select data-thday="${id}">${weekOpts(t.handoffDay!==undefined&&t.handoffDay!==null?t.handoffDay:(t.handoffAt?new Date(t.handoffAt).getDay():new Date().getDay()))}</select><span class="mu">الساعة:</span><input type="time" data-thtime="${id}" value="${t.handoffTime||(t.handoffAt?localDT(t.handoffAt).slice(11,16):'09:00')}"><span class="mu">يتكرر أسبوعيًا لكل عضو</span></div><div class="row"><span class="mu">مدة كل عضو (بعدها يُعتبر متأخر):</span><input type="number" min="0" step="any" data-tdv="${id}" value="${tv(t.durMs)[0]}" style="width:70px"><select data-tdu="${id}">${unitOpts(tv(t.durMs)[1])}</select></div><div class="row"><button class="p" data-a="ttimes" data-id="${id}">حفظ الأوقات</button></div><div class="mu">في وضع اليوم والساعة، يتاح زر التسليم عند الموعد المحدد، ويقوم العضو بالتسليم بنفسه. مدة كل عضو تبقى كما هي.</div>
+  return `<div class="card${t.urgent&&t.status!=='done'?' urg':''}"><div class="top"><b>${t.urgent&&t.status!=='done'?'🔥 ':''}${esc(t.title)}${t.loop?' 🔁':''}</b><span>${act?'<span class="wr">قيد التنفيذ</span>':sch?'<span class="wr">مجدولة</span>':'<span class="ok">مكتملة</span>'} ${canEd?`<button data-a="tedpanel" data-id="${id}">${open?'✖ إغلاق التعديل':'✏️ تعديل'}</button>`:''} ${can('tdelete')?`<button class="d" data-a="deltask" data-id="${id}">حذف</button>`:''}</span></div>${t.desc?`<div class="mu">${esc(t.desc)}</div>`:''}<div class="mu">مدة كل عضو: ${dur(t.durMs)}${(t.handoffDay!==undefined&&t.handoffDay!==null||t.handoffAt)?' · التسليم متاح '+(t.handoffDay!==undefined&&t.handoffDay!==null?weekLabel(t.handoffDay,t.handoffTime):when(t.handoffAt)):t.minMs?' · أقل مدة قبل التسليم: '+dur(t.minMs):''}${t.loop?' · تتكرر بلا نهاية':''}${t.review?' · تحتاج مراجعة المشرف':''}</div><div>${t.chain.map((c,i)=>`<span class="chip${act&&i===t.idx?' cur':''}">${esc(nm(c))}</span>`).join('')}</div>${(t.nsw||[]).map(w=>`<span class="mu"> 🔁 ${w.cover?((+w.in||1)>1?'بعد '+(+w.in)+' دورات':'الدورة القادمة')+': '+esc(nm(w.hold))+' يأخذ دوره ودور '+esc(nm(w.take)):'تبديل مجدول للدورة القادمة: '+esc(nm(w.a))+' ⇄ '+esc(nm(w.b))+(w.perm?' (دائم)':'')}</span>`).join('')}${Object.keys(t.cycleSkip||{}).filter(k=>t.cycleSkip[k]).map(k=>`<span class="mu"> 🎟️ محذوف من الدورة الحالية: ${esc(nm(k))}</span>`).join('')}${Object.entries(t.skip||{}).filter(([k,v])=>v>0).map(([k,v])=>`<span class="mu"> ⏸ ${esc(nm(k))} (${v})</span>`).join('')}${open&&canEd?`<div class="card" style="margin:8px 0"><div class="mu"><b>✏️ تعديل المهمة</b></div>${can('tmeta')?`<div class="row" style="margin-top:6px"><input data-ttitle="${id}" value="${esc(t.title)}" placeholder="اسم المهمة" style="flex:1;min-width:130px"><input data-tdesc="${id}" value="${esc(t.desc||'')}" placeholder="وصف المهمة" style="flex:1;min-width:150px"><button class="p" data-a="tmetasave" data-id="${id}">حفظ الاسم والوصف</button></div>`:''}${(act||sch)&&can('tedit')?`<div class="mu" style="margin-top:6px"><b>⏱ الأوقات</b></div><div class="row"><span class="mu">طريقة فتح التسليم:</span><select data-tmode="${id}"><option value="duration"${(t.handoffAt||t.handoffDay!==undefined&&t.handoffDay!==null)?'':' selected'}>بعد حد أدنى بالمدة</option><option value="datetime"${(t.handoffAt||t.handoffDay!==undefined&&t.handoffDay!==null)?' selected':''}>في يوم وساعة محددين</option></select></div><div class="row" data-tminrow="${id}" style="${(t.handoffAt||t.handoffDay!==undefined&&t.handoffDay!==null)?'display:none':''}"><span class="mu">أقل مدة قبل التسليم:</span><input type="number" min="0" step="any" data-tmv="${id}" value="${tv(t.minMs)[0]}" style="width:70px"><select data-tmu="${id}">${unitOpts(tv(t.minMs)[1])}</select></div><div class="row" data-tdaterow="${id}" style="${(t.handoffAt||t.handoffDay!==undefined&&t.handoffDay!==null)?'':'display:none'}"><span class="mu">السماح بالتسليم يوم:</span><select data-thday="${id}">${weekOpts(t.handoffDay!==undefined&&t.handoffDay!==null?t.handoffDay:(t.handoffAt?new Date(t.handoffAt).getDay():new Date().getDay()))}</select><span class="mu">الساعة:</span><input type="time" data-thtime="${id}" value="${t.handoffTime||(t.handoffAt?localDT(t.handoffAt).slice(11,16):'09:00')}"><span class="mu">يتكرر أسبوعيًا لكل عضو</span></div><div class="row"><span class="mu">مدة كل عضو (بعدها يُعتبر متأخر):</span><input type="number" min="0" step="any" data-tdv="${id}" value="${tv(t.durMs)[0]}" style="width:70px"><select data-tdu="${id}">${unitOpts(tv(t.durMs)[1])}</select></div><div class="row"><button class="p" data-a="ttimes" data-id="${id}">حفظ الأوقات</button></div><div class="mu">في وضع اليوم والساعة، يتاح زر التسليم عند الموعد المحدد، ويقوم العضو بالتسليم بنفسه. مدة كل عضو تبقى كما هي.</div>
 <div class="mu" style="margin-top:6px"><b>⏩ التسليم التلقائي عند عدم قبول التالي</b></div>
 <div class="row">
   <select data-tahm="${id}">
@@ -3142,13 +3134,13 @@ document.addEventListener('click',async e=>{
       audit('task',(a==='eok'?'وافق على':'رفض')+' التسليم المبكر لـ '+rnm(t.chain[t.idx])+' في «'+t.title+'»');
     }
     else if(a==='swreq'){
-      const t=tasks.find(x=>x.id===d.id),s=fi('data-sw',d.id),k=fi('data-sk',d.id);
+      const t=tasks.find(x=>x.id===d.id),s=fi('data-sw',d.id),k=fi('data-sk',d.id),cp=fi('data-sc',d.id);
       if(!t||!s||!k||t.status!=='active'||t.pending||t.swap||!t.chain.includes(me.id)||!t.chain.includes(s.value)||s.value===me.id)return;
       const cost=Math.max(0,+(cfg.swapCost||0));
       if(cost>0 && bal(me.id)<cost)return toast('رصيد نقاطك غير كافٍ ('+cost+' نقطة)');
-      const perm=k.value==='perm';
+      const perm=k.value==='perm',comp=Math.max(1,Math.min(12,parseInt(cp&&cp.value)||1));
       if(!await askConfirm('هل أنت متأكد من طلب تبديل الدور مع '+nm(s.value)+' ('+(perm?'بشكل دائم':'لمرة واحدة')+(cost?' · '+cost+' نقطة':'')+')؟'))return;
-      await db.doc('tasks/'+t.id).update({swap:{from:me.id,to:s.value,perm,at:Date.now()},log:lg(t,'swreq',me.id,s.value,(perm?'دائم':'مرة واحدة')+(cost?' · '+cost+' نقطة':' · مجاني'))});
+      await db.doc('tasks/'+t.id).update({swap:{from:me.id,to:s.value,perm,comp,at:Date.now()},log:lg(t,'swreq',me.id,s.value,(perm?'دائم':'مرة واحدة')+(cost?' · '+cost+' نقطة':' · مجاني'))});
     }
     else if(a==='swcancel'){const t=tasks.find(x=>x.id===d.id);if(!t||!t.swap||t.swap.from!==me.id)return;if(!await askConfirm('هل أنت متأكد من إلغاء طلب التبديل؟',{danger:true}))return;await db.doc('tasks/'+t.id).update({swap:null,log:lg(t,'swcancel',me.id,t.swap.to)})}
     else if(a==='swacc'){
@@ -3575,14 +3567,20 @@ document.addEventListener('click',async e=>{
       audit('mem','اعتُمد المالك الرئيسي وحُذف '+others.length+' حساب مالك مكرر');
       toast('تم اعتماد حسابك كمالك رئيسي ✓');
     }
+    else if(a==='pushAllU'){document.querySelectorAll('.pushUc').forEach(c=>c.checked=true)}
+    else if(a==='pushNoneU'){document.querySelectorAll('.pushUc').forEach(c=>c.checked=false)}
     else if(a==='sendPush'){
-      const t=(($('#pushT')||{}).value||'').trim(),m=(($('#pushB')||{}).value||'').trim(),aud=($('#pushA')||{}).value||'all',uid=(aud==='user'?(($('#pushU')||{}).value||''):'');
+      const t=(($('#pushT')||{}).value||'').trim(),m=(($('#pushB')||{}).value||'').trim(),aud=($('#pushA')||{}).value||'all';
+      const uids=aud==='user'?[...document.querySelectorAll('.pushUc:checked')].map(c=>c.value):[];
       if(!t||!m)return toast('اكتب عنوان الإشعار ومحتواه');
-      if(aud==='user'&&!uid)return toast('اختر الشخص');
-      if(!await askConfirm('إرسال هذا الإشعار الآن؟'))return;
-      await db.collection('pushQueue').add({kind:'custom',title:t,body:m,aud,uid,by:me.id,at:Date.now(),status:'pending'});
-      audit('push','أرسل إشعارًا: '+t);
+      if(aud==='user'&&!uids.length)return toast('اختر شخصًا واحدًا على الأقل');
+      if(!await askConfirm(aud==='user'?'إرسال هذا الإشعار إلى '+uids.length+' شخص الآن؟':'إرسال هذا الإشعار الآن؟'))return;
+      const at=Date.now();
+      if(aud==='user'){for(const uid of uids)await db.collection('pushQueue').add({kind:'custom',title:t,body:m,aud:'user',uid,by:me.id,at,status:'pending'})}
+      else await db.collection('pushQueue').add({kind:'custom',title:t,body:m,aud,uid:'',by:me.id,at,status:'pending'});
+      audit('push','أرسل إشعارًا: '+t+(aud==='user'?' (إلى '+uids.length+')':''));
       $('#pushT').value='';$('#pushB').value='';
+      document.querySelectorAll('.pushUc').forEach(c=>c.checked=false);
       toast('تمت إضافة الإشعار للإرسال ✓');
     }
     else if(a==='x'){b.parentElement.remove()}
