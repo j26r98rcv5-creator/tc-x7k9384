@@ -597,9 +597,9 @@ function check(){
   if(can('orders'))orders.filter(o=>o.status==='pending').forEach(o=>onc('od'+o.id,'طلب شراء جديد: '+o.name+' من '+nm(o.uid)));
   orders.filter(o=>o.uid===me.id&&o.status!=='pending').forEach(o=>onc('od'+o.id+o.status,o.status==='ok'?'تمت الموافقة على شرائك: '+o.name:'رُفض طلب شرائك: '+o.name+(o.reason?' — '+o.reason:''),o.status==='no'));
   bounties.forEach(b=>{
-    if(b.status==='open'&&+b.endsAt>0&&Date.now()>=b.endsAt&&!actv.has('boexp_'+b.id)){
-      actv.add('boexp_'+b.id);
-      closeBounty(b.id,'done','expired').catch(()=>{actv.delete('boexp_'+b.id)});
+    if(b.status==='open'&&+b.endsAt>0&&Date.now()>=b.endsAt&&!actv.has('boexp_'+b.id+':'+b.endsAt)){
+      actv.add('boexp_'+b.id+':'+b.endsAt);
+      closeBounty(b.id,'done','expired').catch(()=>{actv.delete('boexp_'+b.id+':'+b.endsAt)});
     }
     const tk=b.takers||[];
     if(b.status==='open'&&me.role==='member'&&canSeeBounty(b,me)&&b.by!==me.id&&tk.length<b.slots&&!tk.some(x=>x.uid===me.id))onc('bo'+b.id,'مهمة عامة جديدة: '+b.title+' — '+b.pts+' نقطة');
@@ -3272,10 +3272,24 @@ document.addEventListener('click',async e=>{
         newEndsAt=ts;
       }
       const upd={endsAt:newEndsAt};
-      if(b.status==='done'&&b.endedReason==='expired'&&(newEndsAt===0||newEndsAt>Date.now())){
-        upd.status='open';upd.endedReason='';
+      const reopen=b.status==='done'&&b.endedReason==='expired'&&(newEndsAt===0||newEndsAt>Date.now());
+      let reserved=0,cuid='';
+      if(reopen){
+        const paid=(b.takers||[]).filter(x=>x.state==='paid').length;
+        const need=(typeof b.refunded==='number')?b.refunded:(+b.pts||0)*Math.max(0,(+b.slots||1)-paid);
+        const cu=U(b.by);
+        if(need>0&&cu&&cu.role==='sup'&&cu.budget!=null){
+          const got=await db.tx('users/'+cu.id,u=>(u&&u.budget!=null&&+u.budget>=need)?{budget:+u.budget-need}:null);
+          if(!got)return toast('رصيد توزيع '+nm(cu.id)+' ('+(cu.budget||0)+') لا يكفي لإعادة فتح المهمة، المطلوب '+need);
+          reserved=need;cuid=cu.id;
+        }
+        upd.status='open';upd.endedReason='';upd.refunded=0;
       }
-      await db.doc('once/'+b.id).update(upd);
+      const okU=await db.tx('once/'+b.id,x=>{if(!x)return null;if(reopen&&!(x.status==='done'&&x.endedReason==='expired'))return null;return upd});
+      if(!okU){
+        if(reserved)await db.tx('users/'+cuid,u=>u?{budget:(+u.budget||0)+reserved}:null).catch(()=>{});
+        return toast('تغيّرت حالة المهمة من جهة أخرى، حدّث الصفحة وأعد المحاولة');
+      }
       audit('task','عدّل وقت نهاية المهمة العامة «'+b.title+'» إلى: '+(newEndsAt?when(newEndsAt):'بدون وقت نهاية'));
       toast(newEndsAt?'تم تحديث وقت نهاية المهمة':'تمت إزالة وقت نهاية المهمة');
     }
