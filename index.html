@@ -1565,11 +1565,11 @@ async function advance(t,type,reason,now,opts){
   await db.doc('tasks/'+t.id).update(u);
 }
 
-async function applySwap(t,markMe){
+async function applySwap(t,markMe,free){
   const s0=t.swap;
   if(!s0)return;
   const cost = Math.max(0, +(cfg.swapCost||0));
-  if(cost > 0){
+  if(cost > 0 && !free){
     if(bal(s0.from) < cost){
       await db.doc('tasks/'+t.id).update({swap:null,log:lg(t,'swno',s0.from,s0.to,'رصيد النقاط غير كافٍ للتبديل')});
       return toast('رصيد نقاط طالب التبديل غير كافٍ');
@@ -1579,14 +1579,15 @@ async function applySwap(t,markMe){
 
   const now=Date.now();
   const holder=t.chain[t.idx];
-  const iA=t.chain.indexOf(s0.from);
-  const iB=t.chain.indexOf(s0.to);
+  const fut=x=>{const k=t.chain.findIndex((c,i)=>c===x&&i>=t.idx);return k>=0?k:t.chain.indexOf(x)};
+  const iA=fut(s0.from);
+  const iB=fut(s0.to);
   const pastA=iA<t.idx, pastB=iB<t.idx;
 
   // 1) لم يسلّم أيٌّ منهما دوره بعد (صاحب الدور الآن أو من بعده): تبديل فعلي في نفس الدورة
   if(!pastA && !pastB){
     const u={
-      chain:swapIn(t.chain,s0.from,s0.to),
+      chain:(()=>{const c=[...t.chain];[c[iA],c[iB]]=[c[iB],c[iA]];return c})(),
       swap:null,
       log:lg(t,'swacc',s0.from,s0.to,(s0.perm?'دائم':'مرة واحدة')+' · في نفس الدورة')
     };
@@ -1793,6 +1794,8 @@ function taskCard(t){
       `</div>`;
     if(act&&ed[t.id])edit+='<div class="card" style="margin:6px 0">'+t.chain.map((c,i)=>`<div class="row"><span style="flex:1">${i+1}. ${esc(nm(c))}${i===t.idx?' ●':''}</span><button data-a="mv" data-id="${id}" data-i="${i}" data-d="-1"${i?'':' disabled'}>↑</button><button data-a="mv" data-id="${id}" data-i="${i}" data-d="1"${i<t.chain.length-1?'':' disabled'}>↓</button><button class="d" data-a="rmc" data-id="${id}" data-i="${i}"${t.chain.length>1?'':' disabled'}>إزالة</button></div>`).join('')+(cand.length?`<div class="row"><select data-c="${id}">${cand.map(u=>`<option value="${esc(u.id)}">${esc(nm(u.id))}</option>`).join('')}</select><button data-a="addc" data-id="${id}">إضافة للسلسلة</button></div>`:'')+'</div>';
   }
+  const nswList=(t.nsw||[]).map((w,i)=>({w,i})).filter(x=>!x.w.cover&&t.chain.includes(x.w.a)&&t.chain.includes(x.w.b));
+  const nswBox=(can('swap')&&act&&nswList.length)?`<div class="card" style="margin:8px 0"><b>🔄 تبديلات مؤجلة للدورة القادمة</b>${nswList.map(({w,i})=>{const fa=t.chain.findIndex((c,k)=>c===w.a&&k>=t.idx),fb=t.chain.findIndex((c,k)=>c===w.b&&k>=t.idx);const ok=fa>=0||fb>=0;return `<div class="row" style="margin-top:6px"><span style="flex:1">${esc(nm(w.a))} ⇄ ${esc(nm(w.b))} <span class="mu">(${w.perm?'دائم':'مرة واحدة'})</span></span>${ok?`<button class="p" data-a="nswnow" data-id="${id}" data-i="${i}">نفّذ الآن في هذه الدورة</button>`:'<span class="mu">كلاهما سلّم دوره</span>'}<button class="d" data-a="nswdel" data-id="${id}" data-i="${i}">إلغاء</button></div>`}).join('')}</div>`:'';
   const lg2=(t.log||[]).slice(-6).reverse().map(e=>`<div class="mu">${when(e.at)} · ${esc(ev(e))}</div>`).join('');
   const visibleCrits=crits.filter(c=>canSeeCrit(c,me));
   const hs=h.map((e,i)=>[e,i]).slice(-8).reverse().map(([e,i])=>{
@@ -1830,7 +1833,7 @@ function taskCard(t){
   <input type="number" min="1" step="any" data-tahv="${id}" value="${tv(typeof t.autoHandMs==='number'&&t.autoHandMs>0?t.autoHandMs:(cfg.autoHandMs||3600000))[0]}" style="width:70px">
   <select data-tahu="${id}">${unitOpts(tv(typeof t.autoHandMs==='number'&&t.autoHandMs>0?t.autoHandMs:(cfg.autoHandMs||3600000))[1])}</select>
   <button class="p" data-a="tahsave" data-id="${id}">حفظ</button>
-</div>`:''}${can('tedit')?`<div class="row" style="margin-top:6px"><button data-a="tq" data-id="${id}">${t.noQ?'إظهار ترتيب الانتظار للأعضاء':'إيقاف ترتيب الانتظار للأعضاء'}</button><button data-a="turg" data-id="${id}">${t.urgent?'إلغاء العاجلة':'🔥 تمييزها كعاجلة'}</button><button data-a="trev" data-id="${id}">${t.review?'إلغاء المراجعة':'✅ تفعيل المراجعة والاعتماد'}</button></div><div class="row"><span class="mu">خصم التأخير (نقاط ثابتة):</span><input type="number" min="0" data-lp="${id}" value="${t.latePts??''}" placeholder="الافتراضي" style="width:85px"><button data-a="lpsave" data-id="${id}">حفظ</button><button data-a="lpoff" data-id="${id}">${t.lateOff?'تشغيل الخصم':'إيقاف الخصم'}</button></div><div class="row"><span class="mu">أو كل مدة:</span><input type="number" min="0" data-lpp="${id}" value="${t.latePerPts??''}" placeholder="نقاط" style="width:70px"><span class="mu">كل</span><input type="number" min="0" data-lpd="${id}" value="${t.latePerVal??''}" placeholder="مدة" style="width:70px"><select data-lpu="${id}"><option value="60000"${(t.latePerUnit||3600000)==60000?' selected':''}>د</option><option value="3600000"${(t.latePerUnit||3600000)==3600000?' selected':''}>س</option><option value="86400000"${(t.latePerUnit||3600000)==86400000?' selected':''}>ي</option></select><button data-a="lppsave" data-id="${id}">حفظ المدة</button></div>`:''}${edit}</div>`:''}${cur}${ctl(t)}${lg2?'<div class="mu" style="margin-top:8px"><b>سجل الأحداث</b></div>'+lg2:''}${hs?'<div class="mu" style="margin-top:8px"><b>التقييم</b></div>'+hs:''}</div>`;
+</div>`:''}${can('tedit')?`<div class="row" style="margin-top:6px"><button data-a="tq" data-id="${id}">${t.noQ?'إظهار ترتيب الانتظار للأعضاء':'إيقاف ترتيب الانتظار للأعضاء'}</button><button data-a="turg" data-id="${id}">${t.urgent?'إلغاء العاجلة':'🔥 تمييزها كعاجلة'}</button><button data-a="trev" data-id="${id}">${t.review?'إلغاء المراجعة':'✅ تفعيل المراجعة والاعتماد'}</button></div><div class="row"><span class="mu">خصم التأخير (نقاط ثابتة):</span><input type="number" min="0" data-lp="${id}" value="${t.latePts??''}" placeholder="الافتراضي" style="width:85px"><button data-a="lpsave" data-id="${id}">حفظ</button><button data-a="lpoff" data-id="${id}">${t.lateOff?'تشغيل الخصم':'إيقاف الخصم'}</button></div><div class="row"><span class="mu">أو كل مدة:</span><input type="number" min="0" data-lpp="${id}" value="${t.latePerPts??''}" placeholder="نقاط" style="width:70px"><span class="mu">كل</span><input type="number" min="0" data-lpd="${id}" value="${t.latePerVal??''}" placeholder="مدة" style="width:70px"><select data-lpu="${id}"><option value="60000"${(t.latePerUnit||3600000)==60000?' selected':''}>د</option><option value="3600000"${(t.latePerUnit||3600000)==3600000?' selected':''}>س</option><option value="86400000"${(t.latePerUnit||3600000)==86400000?' selected':''}>ي</option></select><button data-a="lppsave" data-id="${id}">حفظ المدة</button></div>`:''}${edit}</div>`:''}${cur}${nswBox}${ctl(t)}${lg2?'<div class="mu" style="margin-top:8px"><b>سجل الأحداث</b></div>'+lg2:''}${hs?'<div class="mu" style="margin-top:8px"><b>التقييم</b></div>'+hs:''}</div>`;
 }
 
 function pointsPanelHTML(){
@@ -2344,13 +2347,13 @@ async function autoTopup(){
     const cur=periodFrom(u.auto.per);
     if(!(cur>(u.auto.last||0))||autoN(u.auto,cur)<1)continue;
     try{
-      const ref=db.doc('users/'+u.id);let add=0;
-      await db.runTransaction(async tx=>{
-        const r=await tx.get(ref),d=r.data()||{},au=d.auto;
-        if(!au||!(au.amt>0)||d.budget==null||!(cur>(au.last||0)))return;
-        const n=autoN(au,cur);if(n<1)return;
+      let add=0;
+      await db.tx('users/'+u.id,d0=>{
+        const d=d0||{},au=d.auto;
+        if(!au||!(au.amt>0)||d.budget==null||!(cur>(au.last||0)))return null;
+        const n=autoN(au,cur);if(n<1)return null;
         const b=d.budget;let nb=b+au.amt*n;if(au.cap>0)nb=Math.min(nb,Math.max(b,au.cap));
-        add=nb-b;tx.update(ref,{budget:nb,auto:{...au,last:cur}});
+        add=nb-b;return {budget:nb,auto:{...au,last:cur}};
       });
       if(add>0)audit('pts','تعبئة تلقائية لرصيد توزيع '+rnm(u.id)+': +'+add+' نقطة ('+perA(u.auto.per)+')');
     }catch(e){console.warn('autoTopup',e)}
@@ -3591,6 +3594,26 @@ document.addEventListener('click',async e=>{
     }
     else if(a==='pushAllU'){document.querySelectorAll('.pushUc').forEach(c=>c.checked=true)}
     else if(a==='pushNoneU'){document.querySelectorAll('.pushUc').forEach(c=>c.checked=false)}
+    else if(a==='nswnow'){
+      const t=tasks.find(x=>x.id===d.id);if(!t||!can('swap')||t.status!=='active'||t.pending||t.swap)return toast('لا يمكن الآن: يوجد طلب تسليم أو تبديل معلّق');
+      const w=(t.nsw||[])[+d.i];if(!w||w.cover)return;
+      if(!t.chain.includes(w.a)||!t.chain.includes(w.b))return toast('لم يعد التبديل ممكنًا');
+      const fa=t.chain.findIndex((c,k)=>c===w.a&&k>=t.idx),fb=t.chain.findIndex((c,k)=>c===w.b&&k>=t.idx);
+      if(fa<0&&fb<0)return toast('لا يمكن: كلاهما سلّم دوره في هذه الدورة');
+      if(!await askConfirm('تنفيذ التبديل بين '+nm(w.a)+' و'+nm(w.b)+' الآن في هذه الدورة بدل الدورة القادمة؟'))return;
+      const rest=(t.nsw||[]).filter((_,k)=>k!==+d.i);
+      await db.doc('tasks/'+t.id).update({nsw:rest});
+      await applySwap({...t,nsw:rest,swap:{from:w.a,to:w.b,perm:!!w.perm,comp:1}},false,true);
+      audit('task','نفّذ تبديلًا مؤجلًا الآن بين '+rnm(w.a)+' و'+rnm(w.b)+' في «'+t.title+'»');
+      toast('تم تنفيذ التبديل في هذه الدورة ✓');
+    }
+    else if(a==='nswdel'){
+      const t=tasks.find(x=>x.id===d.id);if(!t||!can('swap'))return;
+      const w=(t.nsw||[])[+d.i];if(!w||w.cover)return;
+      if(!await askConfirm('إلغاء هذا التبديل المؤجل؟',{danger:true}))return;
+      await db.doc('tasks/'+t.id).update({nsw:(t.nsw||[]).filter((_,k)=>k!==+d.i)});
+      audit('task','ألغى تبديلًا مؤجلًا بين '+rnm(w.a)+' و'+rnm(w.b)+' في «'+t.title+'»');
+    }
     else if(a==='fbNoImg'){fbImg='';const p=$('#fbPrev');if(p)p.innerHTML=''}
     else if(a==='fbSend'){
       const tp=(($('#fbT')||{}).value==='problem')?'problem':'suggestion',tx=(($('#fbB')||{}).value||'').trim();
