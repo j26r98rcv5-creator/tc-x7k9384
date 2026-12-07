@@ -1887,6 +1887,7 @@ function pointsPanelHTML(){
   const costBox = me.role==='admin' ? `<div class="card"><h3>إعدادات النقاط والتبديل</h3>
     <div class="row"><span style="flex:1">تكلفة طلب التبديل بالنقاط (0 = مجاني):</span><input type="number" min="0" id="swapCostInp" value="${swapCost}" style="width:100px"><button class="p" data-a="saveSwapCost">حفظ</button></div>
     <div class="mu" style="margin-top:8px"><b>🎁 إهداء النقاط بين الأعضاء</b></div>
+    <label class="row"><input type="checkbox" data-a="cfg" data-k="supPtsMerge"${cfg.supPtsMerge!==false?' checked':''}> دمج نقاط المشرف من المهام العامة مع رصيد توزيعه (لو أوقفتها تنفصل)</label>
     <label class="row"><input type="checkbox" data-a="cfg" data-k="giftEnabled"${cfg.giftEnabled!==false?' checked':''}> السماح للأعضاء بإهداء نقاط لبعضهم</label>
     <div class="row"><span style="flex:1">أقصى نقاط في التحويلة الواحدة</span><input type="number" min="1" data-cfgn="giftMax" value="${cfg.giftMax??10}" style="width:90px"></div>
     <div class="row"><span style="flex:1">الحد اليومي لما يهديه العضو (0 = بدون حد)</span><input type="number" min="0" data-cfgn="giftDay" value="${cfg.giftDay||0}" style="width:90px"></div>
@@ -3593,6 +3594,7 @@ document.addEventListener('click',async e=>{
         if(tk[i].state!=='review')return;
         if(!await askConfirm('هل أنت متأكد من اعتماد إنجاز '+nm(d.u)+' في «'+b.title+'»'+(b.pts?' ومنحه '+b.pts+' نقطة':'')+'؟'))return;
         if(b.pts>0)await db.doc('pts/once_'+b.id+'_'+d.u).set({uid:d.u,amt:b.pts,reason:'مهمة عامة: '+b.title,kind:'once',by:me.id,at:Date.now()});
+        try{const _tu=U(d.u);if(b.pts>0&&cfg.supPtsMerge!==false&&_tu&&_tu.role==='sup'&&_tu.budget!=null)await db.tx('users/'+d.u,x=>x?{budget:(+x.budget||0)+(+b.pts)}:null)}catch(e){}
         tk[i].state='paid';
         if(tk.length>=b.slots&&tk.every(x=>x.state==='paid'))upd.status='done';
       }else if(a==='bono'){
