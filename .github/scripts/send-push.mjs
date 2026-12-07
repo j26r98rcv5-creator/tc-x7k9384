@@ -1,6 +1,6 @@
 import admin from 'firebase-admin';
 import { createHash } from 'node:crypto';
-import { buildEvents, resolveAudience } from './events.mjs';
+import { buildEvents, buildReminders, resolveAudience } from './events.mjs';
 
 const raw = process.env.FIREBASE_SERVICE_ACCOUNT;
 if (!raw) { console.error('FIREBASE_SERVICE_ACCOUNT غير موجود في Secrets'); process.exit(1); }
@@ -10,7 +10,7 @@ const fcm = admin.messaging();
 const now = Date.now();
 
 const all = async c => (await db.collection(c).get()).docs.map(d => ({ id: d.id, ...d.data() }));
-const [users, tasks, tokenDocs, cfgSnap] = await Promise.all([all('users'), all('tasks'), all('fcmTokens'), db.doc('cfg/main').get()]);
+const [users, tasks, onceList, tokenDocs, cfgSnap] = await Promise.all([all('users'), all('tasks'), all('once'), all('fcmTokens'), db.doc('cfg/main').get()]);
 const cfg = cfgSnap.exists ? cfgSnap.data() : {};
 
 const tokens = new Map();
@@ -68,6 +68,26 @@ for (const e of events) {
   await db.collection('pushSent').doc(id).set({ uid: e.uid, key: e.key, at: Date.now() });
 }
 console.log('events:', events.length, 'sent:', sentCount, firstRun ? '(أول تشغيل: تسجيل الحالة الحالية فقط)' : '');
+
+// 2b) تذكير دوري بالطلبات المعلّقة (كل cfg.remindMin دقيقة، 0 = إيقاف)
+const remMin = +(cfg.remindMin ?? 60);
+if (remMin > 0 && users.length) {
+  const rem = buildReminders(users, tasks, onceList, cfg, now);
+  const states = await db.getAll(...users.map(u => db.collection('pushRemind').doc(u.id)));
+  const appTitle = ((cfg.appName || '').trim()) || 'سلسلة المهام';
+  let rsent = 0;
+  for (let i = 0; i < users.length; i++) {
+    const u = users[i], st = states[i], last = st.exists ? (st.data().lastAt || 0) : 0, text = rem.get(u.id);
+    if (!text) { if (last) await st.ref.set({ lastAt: 0 }); continue; }
+    if (!last) { await st.ref.set({ lastAt: now }); continue; }
+    if (now - last < remMin * 60000 - 60000) continue;
+    if (!(tokens.get(u.id) || []).length) continue;
+    await deliver(u.id, { title: appTitle, body: '🔔 تذكير: ' + text, key: 'rm' + u.id + ':' + now, tag: 'rm' + u.id });
+    await st.ref.set({ lastAt: now });
+    rsent++;
+  }
+  console.log('reminders sent:', rsent);
+}
 
 // 3) تنظيف
 for (const id of stale) await db.collection('fcmTokens').doc(id).delete().catch(() => {});
