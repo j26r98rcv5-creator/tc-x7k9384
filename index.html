@@ -31,7 +31,7 @@ button:active{opacity:.75}button.p{background:var(--ac);color:var(--act);border-
 .badge{font-size:13px;padding:1px 10px;border-radius:99px;background:color-mix(in srgb,var(--ac) 15%,transparent);color:var(--ac)}
 .mu{color:var(--mu);font-size:14px}.rd{color:var(--rd)}.ok{color:var(--ac)}.wr{color:var(--wr)}
 .st{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:6px 0;border-top:1px dashed var(--bd)}
-.star{border:0;background:none;padding:0 1px;font-size:20px;color:var(--wr)}
+.star{border:0;background:none;padding:4px 5px;font-size:26px;line-height:1;min-width:36px;min-height:40px;color:var(--wr);touch-action:manipulation;cursor:pointer}
 .al{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:10px 12px;margin-bottom:8px;border-radius:12px;border:1px solid var(--ac);background:var(--card)}.al.bad{border-color:var(--rd);color:var(--rd)}
 #toast{position:fixed;bottom:18px;inset-inline:0;margin:auto;width:max-content;max-width:92%;background:var(--tx);color:var(--bg);padding:9px 18px;border-radius:99px;font-size:15px;z-index:99}
 #toast:empty{display:none}
@@ -71,7 +71,7 @@ button:active{transform:scale(.97)}
 button:disabled{opacity:.45;cursor:not-allowed}
 button.p{box-shadow:0 1px 3px #0000002e}
 button.d{border-color:color-mix(in srgb,var(--rd) 45%,var(--bd))}
-.tabs button,.bnav button,.star,.chip{min-height:0}
+.tabs button,.bnav button,.chip{min-height:0}
 .tabs{margin-bottom:12px}
 .chip{padding:5px 12px}
 .chip.cur{border-color:var(--ac);color:var(--ac);background:color-mix(in srgb,var(--ac) 12%,var(--card))}
@@ -1372,6 +1372,8 @@ service cloud.firestore {
     }
   }else if(tab==='home'){
     body = '<div id="homeBox"></div>';
+  }else if(tab==='ratings'){
+    body = '<div id="ratingsPanel"></div>';
   }else if(tab==='once'){
     body = '<h2>المهام العامة (لمرة واحدة)</h2><div id="onceList"></div>';
   }else if(tab==='prop'){
@@ -3048,8 +3050,8 @@ document.addEventListener('click',async e=>{
     else if(a==='per'){per=d.k}
     else if(a==='cfg'){const val=(d.k==='statsSrc'||d.k==='penReqImg')?d.v:d.v!==undefined?(d.v==='1'||d.v==='true'):b.checked;await db.doc('cfg/main').set({[d.k]:val},{merge:true})}
     else if(a==='prate'){
-      const t=tasks.find(x=>x.id===d.t),i=+d.i,e0=t&&t.history[i];if(!e0)return;
-      const adm=me.role==='admin';if(e0.to!==me.id&&!adm)return;
+      const t=tasks.find(x=>x.id===d.t),i=+d.i,e0=t&&t.history[i];if(!e0)return toast('تعذّر إيجاد هذا التقييم، حدّث التطبيق وجرّب مرة ثانية');
+      const adm=me.role==='admin';if(e0.to!==me.id&&!adm)return toast('هذا التقييم ليس لك: التقييم لمن سلّمك المهمة فقط');
       const critId=d.c||'main';
       const critObj=getTaskCriteria(t).find(c=>c.id===critId);
       if(!adm&&critObj && !canRateCrit(critObj,me,'peer'))return toast('ليس لديك صلاحية التقييم بهذا البند');
