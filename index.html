@@ -371,7 +371,8 @@ const sess=v=>{
 };
 
 function dur(ms){ms=Math.abs(ms);const m=Math.round(ms/60000);if(m>=1440)return Math.floor(m/1440)+' يوم '+(Math.floor(m%1440/60)?Math.floor(m%1440/60)+' س':'');if(m>=60)return Math.floor(m/60)+' س '+(m%60?m%60+' د':'');return m+' د'}
-const left=t=>taskDurationBase(t)+t.durMs-(t.pausedAt||Date.now());
+const revWait=t=>!!(t&&t.rev&&t.rev.status==='pending');
+const left=t=>taskDurationBase(t)+t.durMs-(t.pausedAt||(revWait(t)&&t.rev.at)||Date.now());
 const warnThr=t=>{const p=+(cfg.warnPct??20);return p>0?Math.min(t.durMs/2,Math.max(600000,t.durMs*p/100)):0};
 const stars=(r,t,i,can,crit,act)=>[1,2,3,4,5].map(v=>can?`<button class="star" data-a="${act||'rate'}" data-t="${t}" data-i="${i}" data-v="${v}" data-c="${esc(crit||'')}">${v<=r?'★':'☆'}</button>`:(v<=r?'★':'☆')).join('');
 
@@ -460,7 +461,7 @@ function avg(uid){
   return r.length?(r.reduce((a,b)=>a+b,0)/r.length).toFixed(1)+' / 5 ('+r.length+')':'—';
 }
 
-let pImg={},honors=[],hnState={},shImg='',bounties=[],appeals=[],penlog=[],plOpen=new Set(),audits=[],auditUnsub=null,feedbacks=[],fbUnsub=null,fbImg='',pcPer='m',audCat='all',audSup='all',audMax=60,shCat='all';
+let boSub={},pImg={},honors=[],hnState={},shImg='',bounties=[],appeals=[],penlog=[],plOpen=new Set(),audits=[],auditUnsub=null,feedbacks=[],fbUnsub=null,fbImg='',pcPer='m',audCat='all',audSup='all',audMax=60,shCat='all';
 let seen=new Set(),seenFor=null,actx;const actv=new Set();
 const doneTs=t=>t.doneAt||((t.history||[]).slice(-1)[0]||{}).end||t.createdAt||Date.now();
 const loadSeen=()=>{if(!me||seenFor===me.id)return;seenFor=me.id;try{seen=new Set(JSON.parse(storeGet('seen_'+me.id)||'[]'))}catch(e){seen=new Set()}};
@@ -647,7 +648,7 @@ function check(){
     if(t.urgent&&!staff()&&t.chain[t.idx]===me.id)once('ug'+t.id+':'+t.startedAt,'⚠️ مهمة عاجلة: '+t.title,1);
     if(t.rev&&t.rev.status==='pending'&&can('review'))once('rv'+t.id+':'+t.rev.at,nm(t.chain[t.idx])+' سلّم «'+t.title+'» وينتظر مراجعتك');
     if(t.rev&&t.rev.status==='back'&&t.chain[t.idx]===me.id)once('rb'+t.id+':'+t.rev.at,'أُعيدت إليك «'+t.title+'» للتعديل'+(t.rev.reason?': '+t.rev.reason:''),1);
-    if(t.chain[t.idx]===me.id&&!staff()&&!t.pausedAt){const l=left(t),th=warnThr(t);if(th>0&&l>0&&l<=th)once('wn'+t.id+':'+t.startedAt,'⏰ باقي '+dur(l)+' على انتهاء وقتك في «'+t.title+'» — لا تنسَ التسليم',1)}
+    if(t.chain[t.idx]===me.id&&!staff()&&!t.pausedAt&&!revWait(t)){const l=left(t),th=warnThr(t);if(th>0&&l>0&&l<=th)once('wn'+t.id+':'+t.startedAt,'⏰ باقي '+dur(l)+' على انتهاء وقتك في «'+t.title+'» — لا تنسَ التسليم',1)}
     if(t.pending&&t.pending.to===me.id)once('q'+t.id+':'+t.pending.at,'طلب تسليم من '+nm(t.chain[t.idx])+': '+t.title);
     if(t.swap&&t.swap.to===me.id&&t.swap.status!=='sup')once('w'+t.id+':'+t.swap.at,'طلب تبديل من '+nm(t.swap.from)+' في مهمة: '+t.title);
     if(L&&(L.type==='rej'||L.type==='swrej')&&(staff()||L.from===me.id))once('j'+t.id+':'+L.at,'رفض '+nm(L.to)+(L.type==='rej'?' استلام':' تبديل')+' مهمة '+t.title+': '+L.reason,1);
@@ -658,8 +659,8 @@ function check(){
     if(t.early&&t.early.status!=='pending'&&t.chain[t.idx]===me.id)once('x'+t.id+':'+t.early.at+t.early.status,(t.early.status==='ok'?'تمت الموافقة على تسليمك المبكر: ':'رُفض طلب تسليمك المبكر: ')+t.title,t.early.status==='no');
     if(!staff()&&t.chain[t.idx]===me.id){
       once(k1,'وصلتك مهمة: '+t.title+' (المدة '+dur(t.durMs)+')');
-      if(left(t)<0)once(k2,'تأخرت في مهمة: '+t.title,1);
-    }else if(staff()&&left(t)<0)once(k2,'تأخر '+nm(t.chain[t.idx])+' في مهمة: '+t.title,1);
+      if(!revWait(t)&&left(t)<0)once(k2,'تأخرت في مهمة: '+t.title,1);
+    }else if(staff()&&!revWait(t)&&left(t)<0)once(k2,'تأخر '+nm(t.chain[t.idx])+' في مهمة: '+t.title,1);
   });
 }
 
@@ -1016,7 +1017,7 @@ function ctl(t){
   if(can('reset'))h+=`<button data-a="cyc" data-id="${id}">🔄 ${act?'بدء دورة جديدة':'إعادة تشغيل'}</button>`;
   return h?`<div class="row" style="margin-top:6px">${h}</div>`:'';
 }
-document.addEventListener('input',e=>{const h=e.target.dataset&&e.target.dataset.hn;if(h!==undefined)hnState[h]=e.target.value});
+document.addEventListener('input',e=>{const h=e.target.dataset&&e.target.dataset.hn;if(h!==undefined)hnState[h]=e.target.value;const bn=e.target.dataset&&e.target.dataset.bon;if(bn!==undefined)(boSub[bn]=boSub[bn]||{}).note=e.target.value});
 const foldSt={};
 let layEdit=false;
 let prSel=new Set(),prF={amt:'',text:'',img:''},prEd={},prVn={},prReImg={};
@@ -1318,6 +1319,8 @@ service cloud.firestore {
    <div class="row"><span>⏰ وقت نهاية المهمة بالكامل:</span><select id="boendm"><option value="none" selected>بدون وقت نهاية</option><option value="dur">مدة معينة من الآن</option><option value="dt">تاريخ ووقت محدد</option></select></div>
    <div id="boEndDurBox" class="row" style="display:none"><span>تنتهي بعد:</span><input id="boendv" type="number" min="1" step="any" value="24" style="width:80px"><select id="boendu"><option value="60000">دقيقة</option><option value="3600000" selected>ساعة</option><option value="86400000">يوم</option></select></div>
    <div id="boEndDtBox" class="row" style="display:none"><span>تاريخ ووقت النهاية:</span><input type="datetime-local" id="boenddt"></div>
+   <div class="row"><span>📷 صورة التسليم:</span><select id="boimgm"><option value="0" selected>غير مطلوبة</option><option value="1">اختيارية</option><option value="2">إجبارية</option></select></div>
+   <div class="row"><span>📝 وصف نصي عند التسليم:</span><select id="botxtm"><option value="0" selected>غير مطلوب</option><option value="1">اختياري</option><option value="2">إجباري</option></select></div>
    <div class="row"><span>تظهر لمن:</span><select id="boaud"><option value="all" selected>جميع الأعضاء</option><option value="custom">أعضاء محددون فقط</option></select></div>
    <div id="boUsersBox" style="display:none;margin-bottom:8px"></div>
    ${me.role==='sup'&&(U(me.id)||me).budget!=null?`<div class="mu">تُحجز النقاط (النقاط × العدد) من رصيد توزيعك: ${(U(me.id)||me).budget} نقطة، ويرجع غير المصروف منها إذا ألغيت المهمة.</div>`:''}
@@ -1685,7 +1688,7 @@ const handWait=t=>(isWk(t)||t.handoffAt>0)?taskHandoffAt(t)-Date.now():(t.starte
 const nextSlot=(t,now)=>isWk(t)?{handoffAt:nextWeekdayAt(t.handoffDay,t.handoffTime,now)}:{};
 // estimated wait for the member `ahead` places away (ahead includes the current holder)
 const etaMs=(t,ahead)=>isWk(t)?Math.max(0,handWait(t))+(ahead-1)*7*864e5:Math.max(0,left(t))+(ahead-1)*t.durMs;
-const timer=t=>{const l=left(t),th=warnThr(t),w=isWk(t)&&!t.pausedAt?handWait(t):0;if(w>0)return `<span class="wr">⏳ يبدأ بعد ${dur(w)}</span>`;return `<span class="${l<0?'rd':'wr'}">${t.pausedAt?'⏸ متوقف · ':''}${l<0?'متأخر '+dur(l):'متبقي '+dur(l)}${!t.pausedAt&&l>=0&&th>0&&l<=th?' ⚠️ قرب انتهاء الوقت':''}</span>`};
+const timer=t=>{const l=left(t),th=warnThr(t),w=isWk(t)&&!t.pausedAt?handWait(t):0;if(w>0)return `<span class="wr">⏳ يبدأ بعد ${dur(w)}</span>`;return `<span class="${l<0?'rd':'wr'}">${t.pausedAt?'⏸ متوقف · ':revWait(t)?'⏸ متوقف للمراجعة · ':''}${l<0?'متأخر '+dur(l):'متبقي '+dur(l)}${!t.pausedAt&&l>=0&&th>0&&l<=th?' ⚠️ قرب انتهاء الوقت':''}</span>`};
 
 const autoHandTxt = t => {const p=t&&t.pending,ah=getAutoHandMs(t);if(!p||!(ah>0)||t.pausedAt)return '';return `<span class="wr" style="flex:0 0 100%;width:100%">⏱ تسليم تلقائي خلال <span data-cd="${p.at+ah}">${fmtCd(p.at+ah-Date.now())}</span></span>`};
 const getAutoHandMs = t => {
@@ -1953,6 +1956,12 @@ async function closeBounty(id,status,reason){
   if(back>0&&by){try{await db.tx('users/'+by,u=>(u&&u.role==='sup'&&u.budget!=null)?{budget:(+u.budget||0)+back}:null)}catch(e){}}
   return true;
 }
+function boSubmitHTML(b,x){
+  const ni=+b.needImg||0,nt=+b.needTxt||0;if(!ni&&!nt)return '';
+  const id=esc(b.id),st=boSub[b.id]||{};
+  const note=st.note!==undefined?st.note:(x.note||''),img=st.img!==undefined?st.img:(x.img||'');
+  return `<div style="width:100%">${nt?`<textarea data-bon="${id}" rows="3" maxlength="1000" style="width:100%;margin-top:6px" placeholder="وصف إنجازك ${nt===2?'(إجباري)':'(اختياري)'}">${esc(note)}</textarea>`:''}${ni?`<div class="row" style="margin-top:6px"><span class="mu">📷 صورة التسليم ${ni===2?'(إجبارية)':'(اختيارية)'}:</span><input type="file" accept="image/*" data-boimg="${id}"></div>${img?`<img src="${esc(img)}" style="max-width:100%;border-radius:10px;margin:6px 0"><div class="row"><button data-a="boNoImg" data-id="${id}">إزالة الصورة</button></div>`:''}`:''}</div>`;
+}
 function bountyCard(b){
   const id=esc(b.id),tk=b.takers||[],slots=+b.slots||1;
   const hasEnd = +b.endsAt > 0;
@@ -1969,12 +1978,13 @@ function bountyCard(b){
     : '<span class="mu">اكتمل العدد</span>';
   const rows=tk.map(x=>{
     const st=x.state==='paid'?'<span class="ok">✓ اعتُمدت</span>':x.state==='review'?'<span class="wr">بانتظار تحقق المنشئ '+esc(nm(b.by))+'</span>':'<span class="mu">قيد التنفيذ</span>';
-    const tm=b.durMs&&x.state==='taken'?(()=>{const l=x.at+b.durMs-Date.now();return `<span class="${l<0?'rd':'wr'}">${l<0?'متأخر '+dur(l):'متبقي '+dur(l)}</span>`})():'';
+    const tm=b.durMs&&x.state==='taken'?(()=>{const l=x.at+b.durMs-Date.now();return `<span class="${l<0?'rd':'wr'}">${l<0?'متأخر '+dur(l):'متبقي '+dur(l)}</span>`})():(b.durMs&&x.state==='review'?`<span class="mu">⏸ الوقت متوقف حتى المراجعة</span>${x.late?' <span class="rd">(سلّم بعد انتهاء وقته)</span>':''}`:'');
     let act='';
-    if(x.uid===me.id&&x.state==='taken')act=`<button class="p" data-a="bodone" data-id="${id}">أنجزتها</button><button data-a="boleave" data-id="${id}">انسحاب</button>`;
+    if(x.uid===me.id&&x.state==='taken')act=boSubmitHTML(b,x)+`<button class="p" data-a="bodone" data-id="${id}">أنجزتها</button><button data-a="boleave" data-id="${id}">انسحاب</button>`;
     if(mgr&&x.state==='review')act+=`<button class="p" data-a="book" data-id="${id}" data-u="${esc(x.uid)}">اعتماد ${b.pts?'+ '+b.pts+' نقطة':''}</button><input data-r="${id}_${esc(x.uid)}" placeholder="سبب الرفض" style="flex:1;min-width:90px"><button class="d" data-a="bono" data-id="${id}" data-u="${esc(x.uid)}">رفض</button>`;
     if(mgr&&x.state!=='paid'&&b.status==='open')act+=`<button class="d" data-a="bokick" data-id="${id}" data-u="${esc(x.uid)}">إزالة</button>`;
-    return `<div class="st"><b>${esc(nm(x.uid))}</b>${st}${tm}${x.rej&&x.state==='taken'?`<span class="rd">رُفض: ${esc(x.rej.reason||'')}</span>`:''}${act}</div>`;
+    const sub=(x.state==='review'||x.state==='paid')&&(mgr||x.uid===me.id)&&(x.note||x.img)?`<div style="width:100%">${x.note?`<div style="white-space:pre-wrap;margin-top:6px">📝 ${esc(x.note)}</div>`:''}${x.img?`<img src="${esc(x.img)}" style="max-width:100%;border-radius:10px;margin-top:6px">`:''}</div>`:'';
+    return `<div class="st"><b>${esc(nm(x.uid))}</b>${st}${tm}${x.rej&&x.state==='taken'?`<span class="rd">رُفض: ${esc(x.rej.reason||'')}</span>`:''}${sub}${act}</div>`;
   }).join('');
   const endBadge = hasEnd ? (
     isExpired
@@ -2000,7 +2010,7 @@ function bountyCard(b){
   </div>` : '';
   return `<div class="card${isOpen?' cur':''}"><div class="top"><b>🎯 ${esc(b.title)}</b>${lab}</div>
     ${b.desc?`<div class="mu">${esc(b.desc)}</div>`:''}
-    <div class="mu">${b.pts} نقطة لكل عضو · ${slots} ${slots===1?'عضو':'أعضاء'} · ${b.durMs?'مدة العضو '+dur(b.durMs):'بدون مدة للعضو'} · أنشأها ${esc(nm(b.by))}${b.audience==='custom'?' · 🎯 مخصصة لـ '+((b.targetUsers||[]).map(uid=>esc(nm(uid))).join('، ')||'أعضاء محددين'):''}</div>
+    <div class="mu">${b.pts} نقطة لكل عضو · ${slots} ${slots===1?'عضو':'أعضاء'} · ${b.durMs?'مدة العضو '+dur(b.durMs):'بدون مدة للعضو'}${+b.needImg?' · 📷 صورة '+(+b.needImg===2?'إجبارية':'اختيارية'):''}${+b.needTxt?' · 📝 وصف '+(+b.needTxt===2?'إجباري':'اختياري'):''} · أنشأها ${esc(nm(b.by))}${b.audience==='custom'?' · 🎯 مخصصة لـ '+((b.targetUsers||[]).map(uid=>esc(nm(uid))).join('، ')||'أعضاء محددين'):''}</div>
     ${endBadge}
     ${tk.length?`<div>${tk.length>=slots||b.status!=='open'?'أخذها':'أخذها حتى الآن'}: <b>${names}</b></div>`:''}${rows}
     ${isOpen&&me.role==='member'&&!myT?`<div class="row" style="margin-top:8px"><button class="p" data-a="boacc" data-id="${id}">قبول المهمة</button></div>`:''}
@@ -2194,7 +2204,7 @@ function pendingList(){
 
 function staffHomeHTML(){
   const act=tasks.filter(t=>t.status==='active'),sch=tasks.filter(t=>t.status==='scheduled'),P=pendingList();
-  const late=act.filter(t=>!t.pausedAt&&left(t)<0),mem=users.filter(u=>u.role==='member'&&isAct(u));
+  const late=act.filter(t=>!t.pausedAt&&!revWait(t)&&left(t)<0),mem=users.filter(u=>u.role==='member'&&isAct(u));
   const openOnce=bounties.filter(b=>b.status==='open');
   const rdy=act.filter(t=>!handIdle(t)&&canHand(t)).length,lck=act.filter(t=>!handIdle(t)&&!canHand(t)).length;
   const S={};
@@ -2205,7 +2215,7 @@ function staffHomeHTML(){
 
   S.tiles=h;h='';
   const pend=P.length?P.map(p=>srow(p[0],p[1],p[2])).join(''):'<div class="ok0 ok">✅ لا توجد طلبات تنتظر موافقتك</div>';
-  const rows=act.slice().sort((a,b)=>((!!b.urgent)*2+(!b.pausedAt&&left(b)<0))-((!!a.urgent)*2+(!a.pausedAt&&left(a)<0))).map(t=>{
+  const rows=act.slice().sort((a,b)=>((!!b.urgent)*2+(!b.pausedAt&&!revWait(b)&&left(b)<0))-((!!a.urgent)*2+(!a.pausedAt&&!revWait(a)&&left(a)<0))).map(t=>{
     let s='';
     if(t.rev&&t.rev.status==='pending')s='<span class="wr">🔎 بانتظار المراجعة</span>';
     else if(t.pending)s='<span class="wr">⏳ تسليم لـ '+esc(nm(t.pending.to))+'</span>'+autoHandTxt(t);
@@ -2258,7 +2268,7 @@ function memberAlerts(){
   act.filter(t=>t.chain[t.idx]===me.id).forEach(t=>{
     const l=left(t);
     if(t.rev&&t.rev.status==='back')A.push(['↩️','أعادها المشرف للتعديل «'+esc(t.title)+'»','tasks#mine']);
-    else if(!t.pausedAt&&l<0)A.push(['⏰','متأخر في «'+esc(t.title)+'» '+dur(l),'tasks#mine']);
+    else if(!t.pausedAt&&!revWait(t)&&l<0)A.push(['⏰','متأخر في «'+esc(t.title)+'» '+dur(l),'tasks#mine']);
     else if(!t.pausedAt&&warnThr(t)>0&&l<=warnThr(t))A.push(['⚠️','قرب انتهاء وقت «'+esc(t.title)+'» (متبقي '+dur(l)+')','tasks#mine']);
   });
   if(me.away&&me.away.status==='confirm')A.push(['⏸','تم تحديد رسوم انسحابك المؤقت ('+(me.away.fee||0)+' نقطة): وافق أو ألغِ الطلب','me#away']);
@@ -2933,7 +2943,11 @@ document.addEventListener('click',async e=>{
         const r=((fi('data-rv',d.id)||{}).value||'').trim().slice(0,300);
         if(r.length<2)return toast('اكتب ما المطلوب تعديله');
         if(!await askConfirm('هل أنت متأكد من إعادة «'+t.title+'» إلى '+nm(h)+' للتعديل؟',{danger:true}))return;
-        await db.doc('tasks/'+t.id).update({rev:{...t.rev,status:'back',reason:r,by:me.id,at:Date.now()},log:lg(t,'rvback',me.id,h,r)});
+        const _now=Date.now(),_dd=Math.max(0,_now-(t.rev.at||_now));
+        const _u={rev:{...t.rev,subAt:(t.rev.subAt||t.rev.at||_now)+_dd,status:'back',reason:r,by:me.id,at:_now},startedAt:t.startedAt+_dd,log:lg(t,'rvback',me.id,h,r)};
+        if(isWk(t))_u.handoffAt=taskHandoffAt(t)+_dd;
+        if((t.penUntil||0)>(t.rev.at||0))_u.penUntil=t.penUntil+_dd;
+        await db.doc('tasks/'+t.id).update(_u);
         audit('rev','أعاد «'+t.title+'» إلى '+rnm(h)+' للتعديل: '+r);
       }else{
         if(!await askConfirm('هل أنت متأكد من اعتماد تسليم '+nm(h)+' في «'+t.title+'»؟'))return;
@@ -3262,13 +3276,15 @@ document.addEventListener('click',async e=>{
       if(aud==='custom'&&!targetUsers.length)return toast('اختر عضوًا واحدًا على الأقل');
       const bud=me.role==='sup'?(U(me.id)||me).budget:null,total=pt*slots;
       if(bud!=null&&total>bud)return toast('رصيد توزيعك ('+bud+') لا يكفي، المطلوب '+total);
-      await db.collection('once').add({title:title.slice(0,120),desc,slots,pts:pt,durMs,endsAt,audience:aud,targetUsers,by:me.id,status:'open',takers:[],createdAt:Date.now()});
+      const needImg=+(($('#boimgm')||{}).value)||0,needTxt=+(($('#botxtm')||{}).value)||0;
+       await db.collection('once').add({title:title.slice(0,120),desc,slots,pts:pt,durMs,endsAt,needImg,needTxt,audience:aud,targetUsers,by:me.id,status:'open',takers:[],createdAt:Date.now()});
       if(bud!=null&&total>0)await db.doc('users/'+me.id).update({budget:bud-total});
       audit('task','نشر مهمة عامة «'+title+'» ('+pt+' نقطة × '+slots+')'+(endsAt?' · تنتهي '+when(endsAt):'')+(aud==='custom'?' لـ '+targetUsers.length+' أعضاء':''));
       ['bot','bod'].forEach(x=>$('#'+x).value='');
       boSelUsers.clear();
       if($('#boaud'))$('#boaud').value='all';
       if($('#boendm'))$('#boendm').value='none';
+      if($('#boimgm'))$('#boimgm').value='0';if($('#botxtm'))$('#botxtm').value='0';
       if($('#boenddt'))$('#boenddt').value='';
       renderBoUsersBox();
       toast(aud==='custom'?'تم نشر المهمة للأعضاء المحددين':'تم نشر المهمة للجميع');
@@ -3486,6 +3502,7 @@ document.addEventListener('click',async e=>{
       const ms=+b.durMs||0,u=ms>0&&ms%864e5===0?864e5:ms>0&&ms%36e5===0?36e5:ms>0?6e4:36e5;
       f('bodur').value=ms>0?Math.round(ms/u*100)/100:0;f('bodu').value=String(u);
       f('boaud').value=b.audience==='custom'?'custom':'all';
+      if(f('boimgm'))f('boimgm').value=String(+b.needImg||0);if(f('botxtm'))f('botxtm').value=String(+b.needTxt||0);
       boSelUsers=new Set(b.audience==='custom'?(b.targetUsers||[]).filter(x=>U(x)):[]);
       renderBoUsersBox();
       const fh=[...document.querySelectorAll('h2')].find(h=>h.nextElementSibling&&h.nextElementSibling.contains(f('bot')));
@@ -3498,11 +3515,23 @@ document.addEventListener('click',async e=>{
       const r=await db.tx('once/'+d.id,x=>{if(!x||x.status!=='open'||((+x.endsAt>0)&&Date.now()>=x.endsAt)||!canSeeBounty(x,me))return null;const tk=x.takers||[];if(tk.length>=x.slots||tk.some(y=>y.uid===me.id))return null;return{takers:[...tk,{uid:me.id,at:Date.now(),state:'taken'}]}});
       toast(r?'تم قبول المهمة وصارت عندك':'المهمة لم تعد متاحة أو انتهى وقتها');
     }
+    else if(a==='boNoImg'){(boSub[d.id]=boSub[d.id]||{}).img='';render()}
     else if(a==='boleave'||a==='bodone'){
       const b=bounties.find(x=>x.id===d.id);if(!b)return;
       const tk=(b.takers||[]).map(x=>({...x}));const i=tk.findIndex(x=>x.uid===me.id&&x.state==='taken');if(i<0)return;
       if(a==='boleave'){if(!await askConfirm('هل أنت متأكد من الانسحاب من هذه المهمة؟',{danger:true}))return;tk.splice(i,1)}
-      else{if(!await askConfirm('هل أنت متأكد من إرسال إنجازك في «'+b.title+'» للاعتماد؟'))return;tk[i].state='review';tk[i].doneAt=Date.now();delete tk[i].rej}
+      else{
+        const ni=+b.needImg||0,nt=+b.needTxt||0,st=boSub[b.id]||{};
+        const note=(st.note!==undefined?st.note:(tk[i].note||'')).trim().slice(0,1000),img=st.img!==undefined?st.img:(tk[i].img||'');
+        if(nt===2&&!note)return toast('اكتب وصف إنجازك أولًا (إجباري)');
+        if(ni===2&&!img)return toast('أرفق صورة التسليم أولًا (إجبارية)');
+        if(!await askConfirm('هل أنت متأكد من إرسال إنجازك في «'+b.title+'» للاعتماد؟'))return;
+        const now=Date.now();
+        tk[i].state='review';tk[i].doneAt=now;tk[i].late=!!(b.durMs&&now>tk[i].at+b.durMs);delete tk[i].rej;
+        if(nt)tk[i].note=note;else delete tk[i].note;
+        if(ni&&img)tk[i].img=img;else delete tk[i].img;
+        delete boSub[b.id];
+      }
       await db.doc('once/'+b.id).update({takers:tk});toast(a==='boleave'?'تم الانسحاب':'أُرسل إنجازك للاعتماد');
     }
     else if(a==='book'||a==='bono'||a==='bokick'){
@@ -3519,7 +3548,7 @@ document.addEventListener('click',async e=>{
         const inp=fi('data-r',d.id+'_'+d.u),r=((inp&&inp.value)||'').trim().slice(0,300);
         if(r.length<2)return toast('اكتب سبب الرفض');
         if(!await askConfirm('هل أنت متأكد من رفض إنجاز '+nm(d.u)+' في «'+b.title+'»؟',{danger:true}))return;
-        tk[i].state='taken';tk[i].rej={reason:r,at:Date.now()};
+        tk[i].at=(tk[i].at||0)+Math.max(0,Date.now()-(tk[i].doneAt||Date.now()));tk[i].state='taken';tk[i].rej={reason:r,at:Date.now()};
       }else{
         if(!await askConfirm('هل أنت متأكد من إزالة '+nm(d.u)+' من المهمة وفتح مكانه؟',{danger:true}))return;
         tk.splice(i,1);
@@ -3784,7 +3813,7 @@ document.addEventListener('change',e=>{
 document.addEventListener('change',async e=>{
   const t=e.target,ds=t.dataset||{};
   try{
-    if(t.files&&t.files[0]&&(t.id==='shimgf'||ds.shimg!==undefined||ds.pimg!==undefined||ds.prfimg!==undefined||ds.prreimg!==undefined||ds.fbimg!==undefined)){readImg(t.files[0]).then(u=>{if(ds.fbimg!==undefined){fbImg=u;const p=$('#fbPrev');if(p)p.innerHTML='<img src="'+u+'" style="max-width:100%;border-radius:10px;margin:6px 0"><div class="row"><button data-a="fbNoImg">إزالة الصورة</button></div>';toast('تم اختيار الصورة ✓')}else if(ds.prfimg!==undefined){prF.img=u;render();toast('تم اختيار الصورة ✓')}else if(ds.prreimg!==undefined){prReImg[ds.prreimg]=u;render();toast('تم اختيار الصورة ✓')}else if(ds.pimg!==undefined){pImg[ds.pimg]=u;toast('تم اختيار الصورة ✓')}else if(t.id==='shimgf'){shImg=u;toast('تم اختيار الصورة')}else{db.doc('shop/'+ds.shimg).update({img:u});toast('تم حفظ الصورة')}});return}
+    if(t.files&&t.files[0]&&(t.id==='shimgf'||ds.shimg!==undefined||ds.pimg!==undefined||ds.prfimg!==undefined||ds.prreimg!==undefined||ds.fbimg!==undefined||ds.boimg!==undefined)){readImg(t.files[0]).then(u=>{if(ds.boimg!==undefined){(boSub[ds.boimg]=boSub[ds.boimg]||{}).img=u;render();toast('تم اختيار الصورة ✓')}else if(ds.fbimg!==undefined){fbImg=u;const p=$('#fbPrev');if(p)p.innerHTML='<img src="'+u+'" style="max-width:100%;border-radius:10px;margin:6px 0"><div class="row"><button data-a="fbNoImg">إزالة الصورة</button></div>';toast('تم اختيار الصورة ✓')}else if(ds.prfimg!==undefined){prF.img=u;render();toast('تم اختيار الصورة ✓')}else if(ds.prreimg!==undefined){prReImg[ds.prreimg]=u;render();toast('تم اختيار الصورة ✓')}else if(ds.pimg!==undefined){pImg[ds.pimg]=u;toast('تم اختيار الصورة ✓')}else if(t.id==='shimgf'){shImg=u;toast('تم اختيار الصورة')}else{db.doc('shop/'+ds.shimg).update({img:u});toast('تم حفظ الصورة')}});return}
     if(t.id==='boaud'||t.id==='boendm'){renderBoUsersBox();return}
     if(ds.bou!==undefined){if(t.checked)boSelUsers.add(ds.bou);else boSelUsers.delete(ds.bou);return}
     if(ds.audsup!==undefined){audSup=t.value;audMax=60;view='';render();return}
