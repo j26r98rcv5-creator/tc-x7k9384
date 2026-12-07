@@ -16,13 +16,15 @@ export function dur(ms) {
   return m + ' د';
 }
 
+const revWait = t => !!(t && t.rev && t.rev.status === 'pending');
 const isWk = t => t.handoffDay !== undefined && t.handoffDay !== null;
 
 // يرجع null إذا تعذّر حساب الوقت بدقة (مهام الأيام الأسبوعية بدون handoffAt محفوظ)
 function leftMs(t, now) {
   if (isWk(t) && !(t.handoffAt > 0)) return null;
   const base = isWk(t) ? t.handoffAt : (t.startedAt || now);
-  return base + t.durMs - (t.pausedAt || now);
+  const frozen = t.pausedAt || (revWait(t) && t.rev.at) || now;
+  return base + t.durMs - frozen;
 }
 
 export function buildEvents(users, tasks, cfg, now) {
@@ -45,11 +47,11 @@ export function buildEvents(users, tasks, cfg, now) {
 
     if (cur && isAct(cur) && !isStaff(cur)) {
       if (t.urgent) push(curId, 'ug' + sid, '⚠️ مهمة عاجلة: ' + t.title, 'ug' + t.id);
-      if (l !== null && !t.pausedAt && th > 0 && l > 0 && l <= th)
+      if (l !== null && !t.pausedAt && !revWait(t) && th > 0 && l > 0 && l <= th)
         push(curId, 'wn' + sid, '⏰ باقي ' + dur(l) + ' على انتهاء وقتك في «' + t.title + '» — لا تنسَ التسليم', 'wn' + t.id);
       push(curId, 'r' + sid, 'وصلتك مهمة: ' + t.title + ' (المدة ' + dur(t.durMs) + ')', 'r' + t.id);
-      if (l !== null && l < 0) push(curId, 'o' + sid, 'تأخرت في مهمة: ' + t.title, 'o' + t.id);
-    } else if (l !== null && l < 0) {
+      if (l !== null && !revWait(t) && l < 0) push(curId, 'o' + sid, 'تأخرت في مهمة: ' + t.title, 'o' + t.id);
+    } else if (l !== null && !revWait(t) && l < 0) {
       for (const s of staff) push(s.id, 'o' + sid, 'تأخر ' + nameOf(cur) + ' في مهمة: ' + t.title, 'o' + t.id);
     }
 
@@ -77,4 +79,78 @@ export function resolveAudience(q, users) {
   else if (q.aud === 'user') list = act.filter(u => u.id === q.uid);
   else list = act;
   return list.map(u => u.id);
+}
+
+// ===== تذكير دوري بالطلبات المعلّقة (نفس منطق pendingList / pendingRatings في الموقع) =====
+export function buildReminders(users, tasks, once, cfg, now) {
+  const out = new Map();
+  const isAdm = u => u.role === 'admin';
+  const has = (u, k) => isAdm(u) || (u.role === 'sup' && effPerm(u, k));
+  const critsOf = t => (Array.isArray(t.criteria) && t.criteria.length) ? t.criteria
+    : (Array.isArray(cfg.criteria) && cfg.criteria.length) ? cfg.criteria.map(c => ({ scope: 'all', ...c }))
+    : [{ id: 'main', name: 'التقييم العام', scope: 'all', users: [] }];
+  const canRate = (c, u, mode) => {
+    if (isAdm(u)) return true;
+    const sc = c.scope || 'all';
+    if (mode === 'staff') {
+      if (u.role === 'member') return false;
+      if (u.role === 'sup' && !(u.perms || {}).rate) return false;
+      if (sc === 'all') return true;
+      if (sc === 'admin') return false;
+      if (sc === 'sup_only') return true;
+      if (sc === 'custom') return Array.isArray(c.users) && c.users.includes(u.id);
+      return false;
+    }
+    if (u.role !== 'member') return false;
+    const o = u.mp && u.mp.prate;
+    if (!(typeof o === 'boolean' ? o : ((cfg.mp || {}).prate) !== false)) return false;
+    if (sc === 'all' || sc === 'members') return true;
+    if (sc === 'custom') return Array.isArray(c.users) && c.users.includes(u.id);
+    return false;
+  };
+  const act = users.filter(isAct);
+  const activeTasks = tasks.filter(t => t.status === 'active');
+
+  for (const u of act) {
+    const parts = [];
+    const add = (n, txt) => { if (n > 0) parts.push(n + ' ' + txt); };
+    const staff = u.role === 'admin' || u.role === 'sup';
+
+    if (staff) {
+      if (has(u, 'review')) add(activeTasks.filter(t => revWait(t)).length, 'مراجعة تسليم');
+      if (has(u, 'approve')) add(activeTasks.filter(t => t.early && t.early.status === 'pending').length, 'تسليم مبكر');
+      if (has(u, 'swap')) add(activeTasks.filter(t => t.swap && t.swap.status === 'sup').length, 'تبديل');
+      if (has(u, 'tprop')) add(tasks.filter(t => t.status === 'proposed').length, 'اقتراح مهمة');
+      if (has(u, 'mapprove')) add(users.filter(x => x.role === 'member' && x.status === 'pending').length, 'طلب انضمام');
+      if (has(u, 'nrname')) add(users.filter(x => x.nameReq && x.nameReq.status === 'pending').length, 'تغيير اسم');
+      if (has(u, 'away')) add(users.filter(x => x.away && x.away.status === 'pending').length, 'انسحاب مؤقت');
+      let oc = 0;
+      for (const b of once) if (b.status === 'open' && (isAdm(u) || b.by === u.id))
+        oc += (b.takers || []).filter(x => x.state === 'review').length;
+      add(oc, 'اعتماد إنجاز مهمة عامة');
+    } else {
+      add(activeTasks.filter(t => t.pending && t.pending.to === u.id).length, 'طلب تسليم ينتظر ردّك');
+      add(activeTasks.filter(t => t.rev && t.rev.status === 'back' && t.chain && t.chain[t.idx] === u.id).length, 'مهمة أعيدت لك للتعديل');
+    }
+
+    let rc = 0;
+    for (const t of tasks) {
+      const crits = critsOf(t);
+      (t.history || []).forEach(e => crits.forEach(c => {
+        const cs = isAdm(u) || (u.role === 'sup' && canRate(c, u, 'staff'));
+        const cp = !cs && u.role === 'member' && e.to === u.id && e.uid !== u.id && canRate(c, u, 'peer');
+        if (cs) {
+          const sv = (e.ratings && e.ratings[c.id]) || (c.id === 'main' ? (e.rating || 0) : 0);
+          if (!(sv > 0)) rc++;
+        } else if (cp) {
+          const pv = (e.pratings && e.pratings[c.id]) || (c.id === 'main' ? (e.prate || 0) : 0);
+          if (!(pv > 0)) rc++;
+        }
+      }));
+    }
+    add(rc, 'تقييم باقي عليك');
+
+    if (parts.length) out.set(u.id, parts.join(' · '));
+  }
+  return out;
 }
