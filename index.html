@@ -517,6 +517,7 @@ async function enableWebPush(silent){
       ua: navigator.userAgent.slice(0, 160),
       updatedAt: Date.now()
     }, { merge: true });
+    try{storeSet('pushOn_'+me.id,'1')}catch(e){}
     if(!silent) toast('تم تفعيل إشعارات الدفع لهذا الجهاز ✓');
     return true;
   }catch(err){
@@ -574,6 +575,7 @@ const awayRangeLabel = aw => {
 function remindCheck(){
   const mins=+(cfg.remindMin??60);
   if(!(mins>0)||!me||me.status==='pending')return;
+  if(storeGet('pushOn_'+me.id))return; // الجهاز مفعّل عليه إشعارات الدفع: التذكير يجي من السيرفر
   const parts=[];let n=0;
   try{const P=pendingList();if(P.length){n+=P.length;parts.push(P.length+' طلب ينتظر موافقتك أو مراجعتك')}}catch(e){}
   try{const R=pendingRatings();if(R.length){n+=R.length;parts.push(R.length+' تقييم باقي عليك')}}catch(e){}
