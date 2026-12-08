@@ -461,7 +461,7 @@ function avg(uid){
   return r.length?(r.reduce((a,b)=>a+b,0)/r.length).toFixed(1)+' / 5 ('+r.length+')':'—';
 }
 
-let polls=[],pushLogs=[],pushLogSub=null,boSub={},pImg={},honors=[],hnState={},shImg='',bounties=[],appeals=[],penlog=[],plOpen=new Set(),audits=[],auditUnsub=null,feedbacks=[],fbUnsub=null,fbImg='',pcPer='m',audCat='all',audSup='all',audMax=60,shCat='all';
+let polls=[],pushLogs=[],pushLogSub=null,blogs=[],blogSub=null,lgF={who:'all',cat:'all',per:'7d',q:'',lim:100},boSub={},pImg={},honors=[],hnState={},shImg='',bounties=[],appeals=[],penlog=[],plOpen=new Set(),audits=[],auditUnsub=null,feedbacks=[],fbUnsub=null,fbImg='',pcPer='m',audCat='all',audSup='all',audMax=60,shCat='all';
 let seen=new Set(),seenFor=null,actx;const actv=new Set();
 const doneTs=t=>t.doneAt||((t.history||[]).slice(-1)[0]||{}).end||t.createdAt||Date.now();
 const loadSeen=()=>{if(!me||seenFor===me.id)return;seenFor=me.id;try{seen=new Set(JSON.parse(storeGet('seen_'+me.id)||'[]'))}catch(e){seen=new Set()}};
@@ -527,6 +527,32 @@ async function enableWebPush(silent){
   }
 }
 
+async function budLog(uid,amt,reason){try{if(!uid)return;await db.collection('blog').add({uid,amt:Math.round(+amt||0),reason:String(reason||'').slice(0,200),kind:'budget',by:me?me.id:'',at:Date.now()})}catch(e){}}
+const LG_KIND={manual:'تعديل يدوي',stage:'إنجاز مرحلة',late:'خصم تأخير',streak:'مكافأة التزام',award:'جائزة',swap:'رسوم تبديل',away:'رسوم انسحاب',self_skip:'حذف من الدورة',purchase:'شراء',gift_out:'تحويل صادر',gift_in:'تحويل وارد',gift_fee:'رسوم تحويل',once:'مهمة عامة',budget:'رصيد توزيع'};
+function ledgerEntries(){
+  const a=pts.map(p=>({...p,src:'pts'})).concat(blogs.map(b=>({...b,src:'bud'})));
+  const per={'24h':864e5,'7d':7*864e5,'30d':30*864e5}[lgF.per]||0,now=Date.now(),q=(lgF.q||'').trim().toLowerCase();
+  return a.filter(e=>{
+    if(per&&now-(e.at||0)>per)return false;
+    if(lgF.who!=='all'&&e.uid!==lgF.who)return false;
+    const c=lgF.cat;
+    if(c==='add'&&!(e.src==='pts'&&e.amt>0))return false;
+    if(c==='ded'&&!(e.src==='pts'&&e.amt<0))return false;
+    if(c==='gift'&&!String(e.kind||'').startsWith('gift'))return false;
+    if(c==='buy'&&e.kind!=='purchase')return false;
+    if(c==='pen'&&!String(e.reason||'').startsWith('عقوبة'))return false;
+    if(c==='bud'&&e.src!=='bud')return false;
+    if(q&&!((e.reason||'')+' '+nm(e.uid)+' '+nm(e.by)).toLowerCase().includes(q))return false;
+    return true;
+  }).sort((x,y)=>(y.at||0)-(x.at||0));
+}
+function ledgerHTML(){
+  const all=ledgerEntries(),l=all.slice(0,lgF.lim);
+  const pl=all.filter(e=>e.src==='pts'),add=pl.filter(e=>e.amt>0).reduce((s,e)=>s+e.amt,0),ded=pl.filter(e=>e.amt<0).reduce((s,e)=>s+e.amt,0);
+  const sum=`<div class="card"><div class="top"><b>${all.length} حركة</b></div><div class="mu">إضافات النقاط: <span class="ok">+${add}</span> · خصومات: <span class="rd">${ded}</span> · الصافي: ${add+ded}</div></div>`;
+  if(!all.length)return sum+'<div class="mu">لا توجد حركات بهذه الفلاتر</div>';
+  return sum+l.map(e=>{const bud=e.src==='bud';return `<div class="card"><div class="top"><b>${esc(nm(e.uid))}</b><span class="${e.amt>=0?'ok':'rd'}">${e.amt>0?'+':''}${e.amt}${bud?' (رصيد توزيع)':''}</span></div><div style="white-space:pre-wrap">${esc(e.reason||'')}</div><div class="mu">${esc(LG_KIND[e.kind]||e.kind||'')}${e.by?' · بواسطة '+esc(nm(e.by)):' · تلقائي'} · ${when(e.at)}</div></div>`}).join('')+(all.length>l.length?'<div class="row"><button data-a="ledMore">عرض المزيد</button></div>':'');
+}
 const audLabel=l=>({all:'الجميع',members:'الأعضاء',sups:'المشرفون',user:'أشخاص محددون',custom:'أشخاص محددون'})[l]||l;
 function pushTargets(aud,uids){
   const act=users.filter(u=>isAct(u)&&u.id!==me.id);
@@ -1153,7 +1179,7 @@ function ctl(t){
   if(can('reset'))h+=`<button data-a="cyc" data-id="${id}">🔄 ${act?'بدء دورة جديدة':'إعادة تشغيل'}</button>`;
   return h?`<div class="row" style="margin-top:6px">${h}</div>`:'';
 }
-document.addEventListener('input',e=>{const h=e.target.dataset&&e.target.dataset.hn;if(h!==undefined)hnState[h]=e.target.value;const bn=e.target.dataset&&e.target.dataset.bon;if(bn!==undefined)(boSub[bn]=boSub[bn]||{}).note=e.target.value});
+document.addEventListener('input',e=>{if(e.target&&e.target.dataset&&e.target.dataset.lg==='q'){lgF.q=e.target.value;lgF.lim=100;put('#ledgerList',ledgerHTML())}const h=e.target.dataset&&e.target.dataset.hn;if(h!==undefined)hnState[h]=e.target.value;const bn=e.target.dataset&&e.target.dataset.bon;if(bn!==undefined)(boSub[bn]=boSub[bn]||{}).note=e.target.value});
 const foldSt={};
 let layEdit=false;
 let prSel=new Set(),prF={amt:'',text:'',img:''},prEd={},prVn={},prReImg={};
@@ -1314,7 +1340,7 @@ function layApply(arr,saved,kf){
   return arr.map((x,i)=>[x,i]).sort((a,b)=>pos(kf(a[0]))-pos(kf(b[0]))||a[1]-b[1]).map(x=>x[0]);
 }
 function layNavBase(){const st=staff();return (st
-    ? [['home','🏠','الرئيسية'],['tasks','📋','المهام'],['ratings','⭐','التقييمات'],['once','🎯','لمرة واحدة'],['past','🗂️','الماضية'],can('rcrit')?['rating','⚙️','بنود التقييم']:null,['people','👥','الأعضاء'],['points','💰','الأرصدة'],['punish','⚖️','العقوبات'],['shop','🛒','المتجر'],['stats','📊','الإحصائيات'],(me.role==='admin'||can('mperm'))?['settings','🔧','الإعدادات']:null,['fb','💡','اقتراحات ومشاكل'],['notif','🔔','سجل الإشعارات'],['polls','🗳','التصويت'],me.role==='admin'?['audit','🧾','سجل الإدارة']:null]
+    ? [['home','🏠','الرئيسية'],['tasks','📋','المهام'],['ratings','⭐','التقييمات'],['once','🎯','لمرة واحدة'],['past','🗂️','الماضية'],can('rcrit')?['rating','⚙️','بنود التقييم']:null,['people','👥','الأعضاء'],['points','💰','الأرصدة'],(me.role==='admin'||can('pts'))?['ledger','📒','حركة الرصيد']:null,['punish','⚖️','العقوبات'],['shop','🛒','المتجر'],['stats','📊','الإحصائيات'],(me.role==='admin'||can('mperm'))?['settings','🔧','الإعدادات']:null,['fb','💡','اقتراحات ومشاكل'],['notif','🔔','سجل الإشعارات'],['polls','🗳','التصويت'],me.role==='admin'?['audit','🧾','سجل الإدارة']:null]
     : [['home','🏠','الرئيسية'],['tasks','📋','مهامي'],['ratings','⭐','التقييمات'],['once','🎯','لمرة واحدة'],mcan('propose')?['prop','➕','اقتراح']:null,['points','💰','رصيدي'],['punish','⚖️','عقوباتي'],['shop','🛒','المتجر'],mcan('stats')?['stats','📊','الترتيب']:null,['fb','💡','اقتراحات ومشاكل'],['notif','🔔','الإشعارات'],['polls','🗳','التصويت'],['hist','📜','سجلي'],['me','👤','حسابي']]).filter(Boolean)}
 function layNavItems(){return layApply(layNavBase(),layGet().nav,x=>x[0])}
 function buildNav(){return `<nav class="bnav">${layNavItems().map(([k,ic,l])=>`<button class="${tab===k?'on':''}" data-a="tab" data-k="${k}"><i>${ic}</i>${l}${k==='home'?'<span class="nb" id="hb"></span>':''}</button>`).join('')}</nav>`}
@@ -1484,7 +1510,18 @@ service cloud.firestore {
    <div class="row"><span>المدة:</span><select id="plD"><option value="0">مفتوح حتى أغلقه</option><option value="1">ساعة</option><option value="6">6 ساعات</option><option value="24">يوم</option><option value="72">3 أيام</option><option value="168">أسبوع</option></select></div>
    <div class="mu">يوصلهم إشعار بالتصويت، والمالك وصاحب التصويت يشوفون النتيجة دائمًا.</div>
    <div class="row"><button class="p" data-a="pollcreate">إنشاء وإرسال</button></div></div>`;
-  if(tab==='polls'){
+  const ledgerBody=()=>{
+    const ppl=users.filter(u=>isAct(u)&&u.role!=='admin');
+    const o=(v,t,c)=>`<option value="${v}"${c===v?' selected':''}>${t}</option>`;
+    return '<h2>📒 حركة الرصيد</h2><div class="card">'+
+      `<div class="row"><span>الشخص:</span><select data-lg="who">${o('all','الجميع',lgF.who)}${ppl.map(u=>o(esc(u.id),esc(nm(u.id))+(u.role==='sup'?' (مشرف)':''),lgF.who)).join('')}</select></div>`+
+      `<div class="row"><span>النوع:</span><select data-lg="cat">${o('all','كل الحركات',lgF.cat)}${o('add','إضافات',lgF.cat)}${o('ded','خصومات',lgF.cat)}${o('gift','تحويلات وهدايا',lgF.cat)}${o('buy','مشتريات',lgF.cat)}${o('pen','عقوبات',lgF.cat)}${o('bud','رصيد توزيع المشرفين',lgF.cat)}</select></div>`+
+      `<div class="row"><span>الفترة:</span><select data-lg="per">${o('24h','آخر 24 ساعة',lgF.per)}${o('7d','آخر 7 أيام',lgF.per)}${o('30d','آخر 30 يوم',lgF.per)}${o('all','الكل',lgF.per)}</select></div>`+
+      `<div class="row"><input data-lg="q" value="${esc(lgF.q)}" placeholder="بحث في السبب أو الاسم" style="flex:1"></div></div><div id="ledgerList"></div>`;
+  };
+  if(tab==='ledger'&&(me.role==='admin'||can('pts'))){
+    body = ledgerBody();
+  }else if(tab==='polls'){
     body = '<h2>🗳 التصويت</h2>' + (can('push') ? pollForm : '') + '<div id="pollList"></div>';
   }else if(tab==='notif'){
     body = '<h2>🔔 سجل الإشعارات</h2><div id="notifList"></div>';
@@ -2123,7 +2160,7 @@ async function closeBounty(id,status,reason){
     return{status,endedReason:reason,endedAt:Date.now(),refunded:back};
   });
   if(!r)return false;
-  if(back>0&&by){try{await db.tx('users/'+by,u=>(u&&u.role==='sup'&&u.budget!=null)?{budget:(+u.budget||0)+back}:null)}catch(e){}}
+  if(back>0&&by){try{const _ok=await db.tx('users/'+by,u=>(u&&u.role==='sup'&&u.budget!=null)?{budget:(+u.budget||0)+back}:null);if(_ok!==null&&_ok!==false)budLog(by,back,'استرجاع نقاط غير مستخدمة — مهمة عامة «'+((bounties.find(x=>x.id===id)||{}).title||'')+'»')}catch(e){}}
   return true;
 }
 function boSubmitHTML(b,x){
@@ -2550,6 +2587,8 @@ async function autoTopup(){
 }
 function lists(){
   if(me&&!pushLogSub&&(me.role==='admin'||can('push'))){pushLogSub=db.collection('pushLog').onSnapshot(s=>{pushLogs=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.at||0)-(a.at||0));render()},()=>{})}
+  if(me&&!blogSub&&(me.role==='admin'||can('pts'))){blogSub=db.collection('blog').onSnapshot(s=>{blogs=s.docs.map(d=>({id:d.id,...d.data()}));render()},()=>{})}
+  put('#ledgerList',ledgerHTML());
   put('#pushLogList',pushLogHTML());
   put('#pollList',pollListHTML());
   put('#fbList',fbHTML());
@@ -2721,7 +2760,7 @@ function lists(){
   const hb=$('#hb');if(hb){const n=homeCount();hb.textContent=n>9?'9+':(n||'')}
 }
 
-document.addEventListener('change',e=>{if(e.target&&e.target.id==='plA'){const u=$('#plU');if(u)u.style.display=e.target.value==='custom'?'':'none'}if(e.target&&e.target.id==='pushA'){const u=$('#pushU');if(u)u.style.display=e.target.value==='user'?'':'none'}});
+document.addEventListener('change',e=>{if(e.target&&e.target.dataset&&e.target.dataset.lg&&e.target.tagName==='SELECT'){lgF[e.target.dataset.lg]=e.target.value;lgF.lim=100;put('#ledgerList',ledgerHTML())}if(e.target&&e.target.id==='plA'){const u=$('#plU');if(u)u.style.display=e.target.value==='custom'?'':'none'}if(e.target&&e.target.id==='pushA'){const u=$('#pushU');if(u)u.style.display=e.target.value==='user'?'':'none'}});
 document.addEventListener('click',async e=>{
   const b=e.target.closest('[data-a]');if(!b||!db)return;const a=b.dataset.a,d=b.dataset;
   const need={addu:'madd',delu:'mdel',mk:'tcreate',tstart:'tcreate',tmetasave:'tmeta',deltask:'tdelete',rate:'rate',force:'force',addsup:'own',delsup:'own',perm:'own',eok:'approve',eno:'approve',mv:'tedit',rmc:'tedit',addc:'tedit',swsup:'swap',swno:'swap',cfg:'own',saveLatePerCfg:'own',papp:'tprop',pno:'tprop',jok:'mapprove',jno:'mapprove',nrok:'nrname',nrno:'nrname',savenick:'nick',savetag:'nick',savesup:'own',copylink:'own',mpg:'mperm',mpu:'mperm',mpr:'mperm',aok:'away',ano:'away',awend:'away',pen:'punish',pencl:'punish',padj:'pts',saveSwapCost:'own',saveSkipCfg:'shop',addcrit:'rcrit',delcrit:'rcrit',tcadd:'rcrit',tcdel:'rcrit',tq:'tedit',ttimes:'tedit',tahsave:'tedit',saveAutoHandCfg:'own',saveVapidCfg:'own',sendPush:'push',pollcreate:'push',bosave:'once',botsave:'once',botreset:'once',ownerKeep:'own',brandSave:'own',brandNoImg:'own',brandReset:'own',exp:'own',shadd:'shop',shaddq:'shop',shsave:'shop',shvis:'shop',shdel:'shop',shcatadd:'shop',shcatdel:'shop',ook:'orders',ono:'orders',ratedel:d.p==='1'?null:'rate',dfadd:'rcrit',dfdel:'rcrit',tcdef:'rcrit',bgadd:'own',bocreate:'once',bocopy:'once',bgset:'own',bgoff:'own',bgauto:'own',bgautooff:'own',turg:'tedit',trev:'tedit',season:'own',promote:'own',demote:'own',pded:'pts',pausetask:'pause',cyc:'reset',lpsave:'tedit',lppsave:'tedit',lpoff:'tedit',shimgdel:'shop',rvok:'review',rvback:'review',apok:'own',apno:'own',shclr:'shop',audclear:'own'}[a];
@@ -3012,7 +3051,7 @@ document.addEventListener('click',async e=>{
       const myB=me.role==='sup'?(U(me.id)||me).budget:null;
       if(sg>0&&myB!=null&&v>myB)return toast('رصيد التوزيع المتبقي لديك '+myB+' نقطة فقط');
       await db.collection('pts').add({uid:u.id,amt:sg*v,reason:r,kind:'manual',by:me.id,at:Date.now()});
-      if(sg>0&&myB!=null)await db.doc('users/'+me.id).update({budget:myB-v});
+      if(sg>0&&myB!=null){await db.doc('users/'+me.id).update({budget:myB-v});budLog(me.id,-v,'توزيع '+v+' نقطة على '+nm(u.id)+' — '+r)}
       audit('pts',(sg>0?'أضاف ':'خصم ')+v+' نقطة '+(sg>0?'إلى ':'من ')+rnm(u.id)+' — '+r);
       const i1=fi('data-pa',d.id),i2=fi('data-pq',d.id);if(i1)i1.value='';if(i2)i2.value='';
       toast('تم تحديث النقاط');
@@ -3412,6 +3451,7 @@ document.addEventListener('click',async e=>{
       if(a!=='bgoff'&&!(v>0||a==='bgset'))return toast('اكتب الكمية');
       const nb=a==='bgoff'?null:a==='bgadd'?(u.budget||0)+v:v;
       await db.doc('users/'+u.id).update({budget:nb});if(inp)inp.value='';
+      budLog(u.id,nb===null?0:nb-(u.budget||0),a==='bgoff'?'إلغاء حد رصيد التوزيع (أصبح بلا حد)':(a==='bgadd'?'إضافة ':'ضبط ')+'رصيد التوزيع من المالك'+(nb!==null?' (الرصيد الآن '+nb+')':''));
       toast(a==='bgoff'?'أُلغي حد الرصيد':'رصيد التوزيع الآن '+nb);
     }
     else if(a==='bgauto'||a==='bgautooff'){
@@ -3460,7 +3500,7 @@ document.addEventListener('click',async e=>{
       if(bud!=null&&total>bud)return toast('رصيد توزيعك ('+bud+') لا يكفي، المطلوب '+total);
       const needImg=+(($('#boimgm')||{}).value)||0,needTxt=+(($('#botxtm')||{}).value)||0,lateMode=(($('#boltm')||{}).value)||'none',lateVal=Math.max(0,+(($('#boltv')||{}).value)||0);
        await db.collection('once').add({title:title.slice(0,120),desc,slots,pts:pt,durMs,endsAt,needImg,needTxt,lateMode,lateVal,audience:aud,targetUsers,by:me.id,status:'open',takers:[],createdAt:Date.now()});
-      if(bud!=null&&total>0)await db.doc('users/'+me.id).update({budget:bud-total});
+      if(bud!=null&&total>0){await db.doc('users/'+me.id).update({budget:bud-total});budLog(me.id,-total,'نشر مهمة عامة «'+title.slice(0,60)+'»')}
       audit('task','نشر مهمة عامة «'+title+'» ('+pt+' نقطة × '+slots+')'+(endsAt?' · تنتهي '+when(endsAt):'')+(aud==='custom'?' لـ '+targetUsers.length+' أعضاء':''));
       ['bot','bod'].forEach(x=>$('#'+x).value='');
       boSelUsers.clear();
@@ -3498,13 +3538,13 @@ document.addEventListener('click',async e=>{
         if(need>0&&cu&&cu.role==='sup'&&cu.budget!=null){
           const got=await db.tx('users/'+cu.id,u=>(u&&u.budget!=null&&+u.budget>=need)?{budget:+u.budget-need}:null);
           if(!got)return toast('رصيد توزيع '+nm(cu.id)+' ('+(cu.budget||0)+') لا يكفي لإعادة فتح المهمة، المطلوب '+need);
-          reserved=need;cuid=cu.id;
+          reserved=need;cuid=cu.id;budLog(cu.id,-need,'إعادة فتح مهمة عامة «'+b.title+'»');
         }
         upd.status='open';upd.endedReason='';upd.refunded=0;
       }
       const okU=await db.tx('once/'+b.id,x=>{if(!x)return null;if(reopen&&!(x.status==='done'&&x.endedReason==='expired'))return null;return upd});
       if(!okU){
-        if(reserved)await db.tx('users/'+cuid,u=>u?{budget:(+u.budget||0)+reserved}:null).catch(()=>{});
+        if(reserved){await db.tx('users/'+cuid,u=>u?{budget:(+u.budget||0)+reserved}:null).catch(()=>{});budLog(cuid,reserved,'تراجع عن إعادة فتح مهمة عامة «'+b.title+'»')}
         return toast('تغيّرت حالة المهمة من جهة أخرى، حدّث الصفحة وأعد المحاولة');
       }
       audit('task','عدّل وقت نهاية المهمة العامة «'+b.title+'» إلى: '+(newEndsAt?when(newEndsAt):'بدون وقت نهاية'));
@@ -3729,7 +3769,7 @@ document.addEventListener('click',async e=>{
         if(!await askConfirm('هل أنت متأكد من اعتماد إنجاز '+nm(d.u)+' في «'+b.title+'»'+(b.pts?(cut?' ومنحه '+net+' نقطة (خصم '+cut+' للتأخير)':' ومنحه '+b.pts+' نقطة'):'')+'؟'))return;
         if(net>0)await db.doc('pts/once_'+b.id+'_'+d.u).set({uid:d.u,amt:net,reason:'مهمة عامة: '+b.title+(cut?' (خُصم '+cut+' للتأخير)':''),kind:'once',by:me.id,at:Date.now()});
         if(cut>0)tk[i].cut=cut;else delete tk[i].cut;
-        try{const _tu=U(d.u);if(net>0&&cfg.supPtsMerge!==false&&_tu&&_tu.role==='sup'&&_tu.budget!=null)await db.tx('users/'+d.u,x=>x?{budget:(+x.budget||0)+net}:null)}catch(e){}
+        try{const _tu=U(d.u);if(net>0&&cfg.supPtsMerge!==false&&_tu&&_tu.role==='sup'&&_tu.budget!=null)await db.tx('users/'+d.u,x=>x?{budget:(+x.budget||0)+net}:null);budLog(d.u,net,'نقاط مهمة عامة مدموجة مع رصيد التوزيع «'+b.title+'»')}catch(e){}
         tk[i].state='paid';tk[i].paidAt=Date.now();
         if(tk.length>=b.slots&&tk.every(x=>x.state==='paid'))upd.status='done';
       }else if(a==='bono'){
@@ -3866,6 +3906,7 @@ document.addEventListener('click',async e=>{
       document.querySelectorAll('.pushUc').forEach(c=>c.checked=false);
       toast('تمت إضافة الإشعار للإرسال ✓');
     }
+    else if(a==='ledMore'){lgF.lim+=100;put('#ledgerList',ledgerHTML())}
     else if(a==='bedpanel'){ed['be'+d.id]=!ed['be'+d.id]}
     else if(a==='botpanel'){const k='bt'+d.id+':'+d.u;ed[k]=!ed[k]}
     else if(a==='boeclr'){const e=fi('data-boee',d.id);if(e)e.value=''}
@@ -3889,7 +3930,7 @@ document.addEventListener('click',async e=>{
       }
       if(!await askConfirm('حفظ التعديلات على «'+title+'»؟'))return;
       await db.doc('once/'+b.id).update({title,desc,slots,pts:pt,durMs,endsAt:ts>0?ts:0,needImg:+g('i').value||0,needTxt:+g('n').value||0,lateMode:g('l').value||'none',lateVal:Math.max(0,+g('lv').value||0),audience:aud,targetUsers});
-      if(owner&&owner.role==='sup'&&owner.budget!=null&&delta!==0)await db.doc('users/'+owner.id).update({budget:owner.budget-delta});
+      if(owner&&owner.role==='sup'&&owner.budget!=null&&delta!==0){await db.doc('users/'+owner.id).update({budget:owner.budget-delta});budLog(owner.id,-delta,'تعديل مهمة عامة «'+title+'»')}
       audit('task','عدّل المهمة العامة «'+title+'»');
       ed['be'+b.id]=false;toast('تم حفظ التعديلات ✓');
     }
