@@ -565,7 +565,7 @@ function pushTargets(aud,uids){
 async function pushLogAdd(o){try{await db.collection('pushLog').add({...o,by:me.id,at:o.at||Date.now()})}catch(e){}}
 function pushLogHTML(){
   if(!pushLogs.length)return '<div class="mu">لا توجد إشعارات مرسلة بعد</div>';
-  return pushLogs.slice(0,100).map(x=>`<div class="card"><div class="top"><b>${esc(x.title||'')}</b><span class="badge">${audLabel(x.aud)}${x.n?' · '+x.n+' شخص':''}</span></div><div style="white-space:pre-wrap">${esc(x.body||'')}</div><div class="mu">أرسله ${esc(nm(x.by))} · ${when(x.at)}${x.kind==='poll'?' · 🗳 تصويت':''}${x.names?'<br>إلى: '+esc(x.names):''}</div></div>`).join('');
+  return pushLogs.slice(0,100).map(x=>`<div class="card"><div class="top"><b>${esc(x.title||'')}</b><span class="badge">${audLabel(x.aud)}${x.n?' · '+x.n+' شخص':''}</span></div><div style="white-space:pre-wrap">${esc(x.body||'')}</div><div class="mu">أرسله ${esc(nm(x.by))} · ${when(x.at)}${x.kind==='poll'?' · 🗳 تصويت':''}</div>${(x.uids&&x.uids.length)?`<details><summary class="mu">👥 المستلمون (${x.uids.length})</summary><div>${x.uids.map(u=>esc(nm(u))).join('، ')}</div></details>`:(x.names?'<div class="mu">إلى: '+esc(x.names)+'</div>':'')}<div class="row"><button data-a="pushcopy" data-id="${esc(x.id)}">📋 نسخ وتعديل وإعادة إرسال</button></div></div>`).join('');
 }
 // ===== التصويت =====
 const vk=uid=>String(uid).replace(/[.\/]/g,'_');
@@ -658,6 +658,8 @@ function onceAlerts(){
 // ===== المميزات الجديدة (aud: member | sup | admin | all) =====
 let newsAll=false,newsDocs=[],newsEd=null;
 const NEWS=[
+ {id:'n14',at:1796774400000,aud:'admin',t:'🔁 مكافآت الالتزام المتكررة + إعادة إرسال الإشعارات',d:'في الإعدادات صارت مكافآت التسليمات المتتالية تتكرر (مثلاً كل 5 إلى 50 ثم كل 10 إلى 100) وتحدد كل كم وإلى كم والنقاط. وفي سجل الإشعارات المرسلة زر «نسخ وتعديل وإعادة إرسال» وقائمة بمن استلم كل إشعار. والتصويت يقبل حتى 30 خيار.'},
+ {id:'n13',at:1796774400000,aud:'member',t:'🔥 مكافآت الالتزام تتكرر',d:'مكافآت التسليمات المتتالية في الوقت ما تتوقف عند آخر مرحلة، تستمر وتتكرر بعدها، وتشوف في بطاقة التزامك كم باقي للمكافأة الجاية.'},
  {id:'n12',at:1796688000000,aud:'all',t:'🗳 التصويت',d:'لما ينزل تصويت موجّه لك يطلع في أعلى الرئيسية بشكل بارز، وتصوّت منه مباشرة. تلقى كل التصويتات في تبويب «التصويت».'},
  {id:'n11',at:1796688000000,aud:'all',t:'🔔 سجل الإشعارات وتذكير الطلبات',d:'تبويب جديد يحفظ إشعاراتك، وتذكير دوري بأي طلب أو تقييم أو تصويت ينتظرك حتى لو التطبيق مقفل.'},
  {id:'n10',at:1796688000000,aud:'member',t:'🎯 المهام العامة: صورة ووصف عند التسليم',d:'بعض المهام العامة تطلب صورة أو وصف عند «أنجزتها» (اختياري أو إجباري حسب المهمة). ووقتك يتوقف أول ما تسلّم لين المشرف يراجع، فما تتأخر وأنت منتظر.'},
@@ -1121,9 +1123,23 @@ function giftHTML(){
 }
 /* ---- سلسلة الالتزام ---- */
 const streakMs=()=>[[1,5,5],[2,10,15],[3,0,0]].map(([i,n,p])=>({n:+(cfg['streakN'+i]??n),p:+(cfg['streakP'+i]??p)})).filter(m=>m.n>0&&m.p>0).sort((a,b)=>a.n-b.n);
+const streakRules=()=>(Array.isArray(cfg.streakRules)?cfg.streakRules:[]).map(r=>({every:+r.every,upTo:+r.upTo,p:+r.p})).filter(r=>r.every>0&&r.upTo>0&&r.p>0).sort((a,b)=>a.upTo-b.upTo);
+function streakPts(nc){
+  const fx=streakMs(),m=fx.find(x=>x.n===nc);if(m)return m.p;
+  let lo=fx.reduce((a,x)=>Math.max(a,x.n),0);
+  for(const r of streakRules()){if(nc>lo&&nc<=r.upTo&&nc%r.every===0)return r.p;lo=Math.max(lo,r.upTo)}
+  return 0;
+}
+function streakNext(s){
+  let best=null;const cand=(n,p)=>{if(n>s&&(!best||n<best.n))best={n,p}};
+  const fx=streakMs();fx.forEach(m=>cand(m.n,m.p));
+  let lo=fx.reduce((a,x)=>Math.max(a,x.n),0);
+  for(const r of streakRules()){const st=Math.max(s+1,lo+1),n=Math.ceil(st/r.every)*r.every;if(n<=r.upTo)cand(n,r.p);lo=Math.max(lo,r.upTo)}
+  return best;
+}
 function streakHTML(){
   if(!me||me.role!=='member')return '';
-  const s=(me.streak||{}).cur||0,best=(me.streak||{}).best||0,nxt=streakMs().find(m=>m.n>s);
+  const s=(me.streak||{}).cur||0,best=(me.streak||{}).best||0,nxt=streakNext(s);
   return `<div class="card${s>0?' cur':''}"><div class="top"><b>🔥 التزامك المتتالي: ${s}</b><span class="badge">أفضل رقم ${best}</span></div><div class="mu">عدد التسليمات المتتالية في الوقت بلا أي تأخير.${nxt?' باقي '+(nxt.n-s)+' للوصول إلى '+nxt.n+' والحصول على +'+nxt.p+' نقطة.':''}</div></div>`;
 }
 /* ---- المراجعة والاعتماد ---- */
@@ -1521,7 +1537,7 @@ service cloud.firestore {
 
   const onceForm=`<h2>مهمة عامة جديدة (لمرة واحدة)</h2><div class="card">
    <div class="row"><input id="bot" placeholder="عنوان المهمة" style="flex:1"></div>
-   <div class="row"><input id="bod" placeholder="وصف (اختياري)" style="flex:1"></div>
+   <div class="row"><textarea id="bod" rows="3" placeholder="وصف (اختياري)" style="flex:1;width:100%"></textarea></div>
    <div class="row"><span>عدد الأعضاء:</span><input id="bos" type="number" min="1" value="1" style="width:75px"><span>النقاط لكل عضو:</span><input id="bop" type="number" min="0" value="0" style="width:85px"></div>
    <div class="row"><span>مدة التنفيذ لكل عضو:</span><input id="bodur" type="number" min="0" value="0" style="width:75px"><select id="bodu"><option value="60000">دقيقة</option><option value="3600000" selected>ساعة</option><option value="86400000">يوم</option></select><span class="mu">(0 = بدون مدة)</span></div>
    <div class="row"><span>⏰ وقت نهاية المهمة بالكامل:</span><select id="boendm"><option value="none" selected>بدون وقت نهاية</option><option value="dur">مدة معينة من الآن</option><option value="dt">تاريخ ووقت محدد</option></select></div>
@@ -1547,7 +1563,7 @@ service cloud.firestore {
   const plOthers=users.filter(u=>isAct(u)&&u.role!=='admin'&&u.id!==me.id);
   const pollForm=`<div class="card"><h3>إنشاء تصويت</h3>
    <div class="row"><input id="plQ" placeholder="سؤال التصويت" maxlength="200" style="flex:1"></div>
-   <div class="row"><textarea id="plO" rows="4" placeholder="الخيارات: كل خيار في سطر (من 2 إلى 10)" style="flex:1;width:100%"></textarea></div>
+   <div class="row"><textarea id="plO" rows="4" placeholder="الخيارات: كل خيار في سطر (من 2 إلى 30)" style="flex:1;width:100%"></textarea></div>
    <div class="row"><span>النوع:</span><select id="plM"><option value="0">اختيار واحد</option><option value="1">اختيار متعدد</option></select></div>
    <div class="row"><span>يشارك:</span><select id="plA"><option value="all">الأعضاء والمشرفون</option><option value="members">الأعضاء فقط</option><option value="sups">المشرفون فقط</option><option value="custom">أشخاص محددون</option></select></div>
    <div id="plU" class="card" style="display:none;max-height:260px;overflow:auto">${plOthers.filter(u=>u.role==='member').map(plChk).join('')}${plOthers.some(u=>u.role==='sup')?'<div class="mu"><b>المشرفون</b></div>'+plOthers.filter(u=>u.role==='sup').map(plChk).join(''):''}</div>
@@ -1808,7 +1824,7 @@ async function advance(t,type,reason,now,opts){
     if(su&&su.role==='member'){
       const s0=su.streak||{},nc=late?0:(s0.cur||0)+1;
       await db.doc('users/'+cur).update({streak:{cur:nc,best:Math.max(s0.best||0,nc),at:now}});
-      if(!late){const ms=streakMs().find(m=>m.n===nc);if(ms)await db.collection('pts').add({uid:cur,amt:ms.p,reason:'🔥 مكافأة التزام: '+nc+' تسليمات متتالية في الوقت',kind:'streak',by:'',at:now})}
+      if(!late){const sp=streakPts(nc);if(sp)await db.collection('pts').add({uid:cur,amt:sp,reason:'🔥 مكافأة التزام: '+nc+' تسليمات متتالية في الوقت',kind:'streak',by:'',at:now})}
     }
   }
   await db.doc('tasks/'+t.id).update(u);
@@ -2104,6 +2120,9 @@ function pointsPanelHTML(){
     <div class="row"><span style="flex:1">الحد اليومي لما يهديه العضو (0 = بدون حد)</span><input type="number" min="0" data-cfgn="giftDay" value="${cfg.giftDay||0}" style="width:90px"></div>
     <div class="mu" style="margin-top:8px"><b>🔥 مكافآت الالتزام المتتالي</b> (التسليم في الوقت بلا تأخير؛ ضع 0 لإيقاف مكافأة)</div>
     ${[[1,5,5],[2,10,15],[3,0,0]].map(([i,n,p])=>`<div class="row"><span>عند</span><input type="number" min="0" data-cfgn="streakN${i}" value="${cfg['streakN'+i]??n}" style="width:70px"><span>تسليمات متتالية ← نقاط</span><input type="number" min="0" data-cfgn="streakP${i}" value="${cfg['streakP'+i]??p}" style="width:70px"></div>`).join('')}
+    <div class="mu" style="margin-top:6px"><b>🔁 مكافآت متكررة بعد ذلك</b> (مثلاً: كل 5 تسليمات إلى التسليم 50، ثم كل 10 إلى 100). كل مرحلة تبدأ بعد اللي قبلها.</div>
+    ${(Array.isArray(cfg.streakRules)?cfg.streakRules:[]).map((r,i)=>`<div class="row"><span>كل</span><input type="number" min="1" data-sre="${i}" value="${+r.every||''}" style="width:60px"><span>تسليمات إلى رقم</span><input type="number" min="1" data-sru="${i}" value="${+r.upTo||''}" style="width:70px"><span>← نقاط</span><input type="number" min="0" data-srp="${i}" value="${+r.p||0}" style="width:60px"><button class="d" data-a="srdel" data-i="${i}">✖</button></div>`).join('')}
+    <div class="row"><button data-a="sradd">➕ إضافة مرحلة متكررة</button><button class="p" data-a="srsave">حفظ المراحل</button></div>
     <div class="row"><span style="flex:1">أول يوم في الأسبوع (للإحصائيات)</span><select data-cfgn="weekStart">${['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'].map((n,i)=>`<option value="${i}"${(+(cfg.weekStart??6))===i?' selected':''}>${n}</option>`).join('')}</select></div>
     <div class="row"><span style="flex:1">ملاحظة التسليم للي بعدك</span><select data-cfgn="noteMode">${[['0','بدون'],['1','اختيارية'],['2','إجبارية']].map(([v,l])=>`<option value="${v}"${String(cfg.noteMode??1)===v?' selected':''}>${l}</option>`).join('')}</select></div>
     <div class="row"><span style="flex:1">رسوم تحويل النقاط بين الأعضاء % (0 = بدون)</span><input type="number" min="0" data-cfgn="giftFee" value="${cfg.giftFee||0}" style="width:90px"></div>
@@ -2267,7 +2286,7 @@ function bountyCard(b){
     ${hasEnd ? `<div class="row"><button data-a="boendclr" data-id="${id}">إزالة وقت النهاية (مفتوحة بلا حد)</button></div>` : ''}
   </div>` : '';
   return `<div class="card${isOpen?' cur':''}"><div class="top"><b>🎯 ${esc(b.title)}</b>${lab}</div>
-    ${b.desc?`<div class="mu">${esc(b.desc)}</div>`:''}
+    ${b.desc?`<div class="mu" style="white-space:pre-wrap">${esc(b.desc)}</div>`:''}
     <div class="mu">${b.pts} نقطة لكل منفّذ · ${slots} ${slots===1?'شخص':'أشخاص'} · ${b.durMs?'مدة العضو '+dur(b.durMs):'بدون مدة للعضو'}${b.lateMode&&b.lateMode!=='none'&&+b.lateVal>0?' · ⏰ خصم مقترح للتأخير '+b.lateVal+(b.lateMode==='pct'?'%':' نقطة'):''}${+b.needImg?' · 📷 صورة '+(+b.needImg===2?'إجبارية':'اختيارية'):''}${+b.needTxt?' · 📝 وصف '+(+b.needTxt===2?'إجباري':'اختياري'):''} · أنشأها ${esc(nm(b.by))}${b.audience==='custom'?' · 🎯 مخصصة لـ '+((b.targetUsers||[]).map(uid=>esc(nm(uid))).join('، ')||'أشخاص محددين'):b.audience==='everyone'?' · 🎯 للأعضاء والمشرفين':b.audience==='sups'?' · 🎯 للمشرفين فقط':''}</div>
     ${endBadge}
     ${tk.length?`<div>${tk.length>=slots||b.status!=='open'?'أخذها':'أخذها حتى الآن'}: <b>${names}</b></div>`:''}${rows}
@@ -2579,7 +2598,7 @@ function memberHomeHTML(){
       const rem=(+b.slots||1)-(b.takers||[]).length;
       return `<div class="once-spot-item">
         <div class="top"><b>🔥 ${esc(b.title)}</b><span class="badge" style="background:var(--ac);color:var(--act);font-weight:700">${b.pts} نقطة</span></div>
-        ${b.desc?`<div class="mu">${esc(b.desc)}</div>`:''}
+        ${b.desc?`<div class="mu" style="white-space:pre-wrap">${esc(b.desc)}</div>`:''}
         <div class="mu">متاح لـ ${rem} ${rem===1?'عضو':'أعضاء'} · ${b.durMs?'مدة العضو '+dur(b.durMs):'بدون مدة'}${(+b.endsAt>0)?` · تنتهي خلال <span data-cd="${b.endsAt}">${fmtCd(b.endsAt-Date.now())}</span>`:''}</div>
         <div class="row" style="margin-top:6px"><button class="p" data-a="boacc" data-id="${esc(b.id)}">⚡ قبول المهمة الآن</button><button data-go="once">التفاصيل</button></div>
       </div>`;
@@ -3950,11 +3969,30 @@ document.addEventListener('click',async e=>{
       const at=Date.now();
       if(aud==='user'){for(const uid of uids)await db.collection('pushQueue').add({kind:'custom',title:t,body:m,aud:'user',uid,by:me.id,at,status:'pending'})}
       else await db.collection('pushQueue').add({kind:'custom',title:t,body:m,aud,uid:'',by:me.id,at,status:'pending'});
-      {const tg=pushTargets(aud,uids);await pushLogAdd({title:t,body:m,aud,n:tg.length,names:aud==='user'?tg.map(u=>nm(u.id)).join('، ').slice(0,300):'',at})}
+      {const tg=pushTargets(aud,uids);await pushLogAdd({title:t,body:m,aud,n:tg.length,uids:tg.map(u=>u.id),names:aud==='user'?tg.map(u=>nm(u.id)).join('، ').slice(0,300):'',at})}
       audit('push','أرسل إشعارًا: '+t+(aud==='user'?' (إلى '+uids.length+')':''));
       $('#pushT').value='';$('#pushB').value='';
       document.querySelectorAll('.pushUc').forEach(c=>c.checked=false);
       toast('تمت إضافة الإشعار للإرسال ✓');
+    }
+    else if(a==='pushcopy'){
+      const x=pushLogs.find(y=>y.id===d.id);if(!x)return;
+      const T=$('#pushT'),B=$('#pushB'),A=$('#pushA');if(!T||!B||!A)return toast('افتح نموذج إرسال الإشعار أولًا');
+      T.value=x.title||'';B.value=x.body||'';A.value=x.aud||'all';
+      const pu=$('#pushU');if(pu)pu.style.display=A.value==='user'?'':'none';
+      const set=new Set(x.uids||[]);document.querySelectorAll('.pushUc').forEach(c=>c.checked=A.value==='user'&&set.has(c.value));
+      T.scrollIntoView({behavior:'smooth',block:'center'});toast('تم النسخ — عدّل وأرسل ✓');
+    }
+    else if(a==='sradd'){
+      const rs=Array.isArray(cfg.streakRules)?[...cfg.streakRules]:[],l=rs[rs.length-1];
+      rs.push(l?{every:Math.max(1,(+l.every||5)*2),upTo:(+l.upTo||50)*2,p:+l.p||5}:{every:5,upTo:50,p:5});
+      await db.doc('cfg/main').set({streakRules:rs},{merge:true});
+    }
+    else if(a==='srdel'){const rs=(Array.isArray(cfg.streakRules)?cfg.streakRules:[]).filter((_,i)=>i!==+d.i);await db.doc('cfg/main').set({streakRules:rs},{merge:true})}
+    else if(a==='srsave'){
+      const rs=[...document.querySelectorAll('[data-sre]')].map(e=>{const i=e.dataset.sre,g=k=>+((document.querySelector('['+k+'="'+i+'"]')||{}).value)||0;return{every:Math.max(0,Math.round(+e.value||0)),upTo:Math.max(0,Math.round(g('data-sru'))),p:Math.max(0,Math.round(g('data-srp')))}});
+      if(rs.some(r=>r.every<1||r.upTo<1))return toast('اكتب «كل كم» و«إلى كم» لكل مرحلة');
+      await db.doc('cfg/main').set({streakRules:rs},{merge:true});toast('تم حفظ المراحل ✓');
     }
     else if(a==='newsall'){newsAll=!newsAll}
     else if(a==='newsedit'){newsEd=d.id||null}
@@ -4025,7 +4063,7 @@ document.addEventListener('click',async e=>{
       const targetUsers=aud==='custom'?[...document.querySelectorAll('.plUc:checked')].map(c=>c.value):[];
       if(!q)return toast('اكتب سؤال التصويت');
       if(opts.length<2)return toast('اكتب خيارين على الأقل (كل خيار في سطر)');
-      if(opts.length>10)return toast('الحد الأقصى 10 خيارات');
+      if(opts.length>30)return toast('الحد الأقصى 30 خيارًا');
       if(aud==='custom'&&!targetUsers.length)return toast('اختر شخصًا واحدًا على الأقل');
       if(!await askConfirm('إنشاء هذا التصويت وإرساله الآن؟'))return;
       const at=Date.now();
@@ -4033,7 +4071,7 @@ document.addEventListener('click',async e=>{
       const title='🗳 تصويت جديد',bd=q.slice(0,120);
       if(aud==='custom'){for(const uid of targetUsers)await db.collection('pushQueue').add({kind:'custom',title,body:bd,aud:'user',uid,by:me.id,at,status:'pending'})}
       else await db.collection('pushQueue').add({kind:'custom',title,body:bd,aud:aud==='all'?'all':aud,uid:'',by:me.id,at,status:'pending'});
-      {const tg=pushTargets(aud==='custom'?'user':aud,targetUsers);await pushLogAdd({title,body:bd,aud:aud==='custom'?'user':aud,n:tg.length,names:aud==='custom'?tg.map(u=>nm(u.id)).join('، ').slice(0,300):'',kind:'poll',at})}
+      {const tg=pushTargets(aud==='custom'?'user':aud,targetUsers);await pushLogAdd({title,body:bd,aud:aud==='custom'?'user':aud,n:tg.length,uids:tg.map(u=>u.id),names:aud==='custom'?tg.map(u=>nm(u.id)).join('، ').slice(0,300):'',kind:'poll',at})}
       audit('push','أنشأ تصويتًا: '+q);
       $('#plQ').value='';$('#plO').value='';document.querySelectorAll('.plUc').forEach(c=>c.checked=false);
       toast('تم إنشاء التصويت وإرساله ✓');
