@@ -577,6 +577,26 @@ function pollListHTML(){
   const l=polls.filter(canSeePoll).sort((a,b)=>(pollClosed(a)-pollClosed(b))||((b.createdAt||0)-(a.createdAt||0)));
   return l.length?l.map(pollCardHTML).join(''):'<div class="mu">لا توجد تصويتات</div>';
 }
+function onceAlerts(){
+  if(!me||!bounties.length)return;loadSeen();
+  const R=864e5,now=Date.now(),on=(k,m,bad)=>{if(!seen.has(k)){mark(k);ping(m,bad)}};
+  bounties.forEach(b=>{
+    const ex=(+b.endsAt>0)&&now>=b.endsAt,mgr=me.role==='admin'||b.by===me.id;
+    if(b.status==='open'&&!ex&&now-(b.createdAt||0)<R&&canTakeBounty(b,me))on('ob'+b.id,'🎯 مهمة عامة جديدة: '+b.title+(b.pts?' ('+b.pts+' نقطة)':''));
+    (b.takers||[]).forEach(x=>{
+      const k=b.id+':'+x.uid;
+      if(mgr&&x.uid!==me.id){
+        if(x.at&&now-x.at<R)on('ot'+k+':'+x.at,nm(x.uid)+' قبل المهمة العامة «'+b.title+'»');
+        if(x.state==='review'&&x.doneAt&&now-x.doneAt<R)on('od'+k+':'+x.doneAt,nm(x.uid)+' سلّم إنجاز «'+b.title+'» وينتظر اعتمادك');
+      }
+      if(x.uid===me.id){
+        if(x.state==='paid'&&x.paidAt&&now-x.paidAt<R)on('op'+k+':'+x.paidAt,'✅ اعتُمد إنجازك في «'+b.title+'»'+(b.pts?' (+'+b.pts+' نقطة)':''));
+        if(x.state==='taken'&&x.rej&&x.rej.at&&now-x.rej.at<R)on('orj'+k+':'+x.rej.at,'↩️ رُفض إنجازك في «'+b.title+'»'+(x.rej.reason?': '+x.rej.reason:''),1);
+        if(x.state==='taken'&&b.durMs>0&&x.at){const l=x.at+b.durMs-now;if(l<0&&-l<R)on('ol'+k+':'+x.at,'تأخرت في المهمة العامة: '+b.title,1)}
+      }
+    });
+  });
+}
 function pollAlerts(){
   if(!me||!polls.length)return;loadSeen();
   polls.forEach(p=>{if(!pollClosed(p)&&canVotePoll(p,me)&&!myPollVote(p).length&&!seen.has('pl'+p.id)){mark('pl'+p.id);ping('🗳 تصويت جديد: '+p.q)}});
@@ -696,6 +716,7 @@ function check(){
   autoHonor();
   remindCheck();
   pollAlerts();
+  onceAlerts();
   appeals.forEach(a=>{
     if(a.kind==='penfix'){
       if(a.uid===me.id){
@@ -3669,7 +3690,7 @@ document.addEventListener('click',async e=>{
         if(!await askConfirm('هل أنت متأكد من اعتماد إنجاز '+nm(d.u)+' في «'+b.title+'»'+(b.pts?' ومنحه '+b.pts+' نقطة':'')+'؟'))return;
         if(b.pts>0)await db.doc('pts/once_'+b.id+'_'+d.u).set({uid:d.u,amt:b.pts,reason:'مهمة عامة: '+b.title,kind:'once',by:me.id,at:Date.now()});
         try{const _tu=U(d.u);if(b.pts>0&&cfg.supPtsMerge!==false&&_tu&&_tu.role==='sup'&&_tu.budget!=null)await db.tx('users/'+d.u,x=>x?{budget:(+x.budget||0)+(+b.pts)}:null)}catch(e){}
-        tk[i].state='paid';
+        tk[i].state='paid';tk[i].paidAt=Date.now();
         if(tk.length>=b.slots&&tk.every(x=>x.state==='paid'))upd.status='done';
       }else if(a==='bono'){
         const inp=fi('data-r',d.id+'_'+d.u),r=((inp&&inp.value)||'').trim().slice(0,300);
