@@ -552,6 +552,7 @@ function canVotePoll(p,u){
   if(a==='sups')return u.role==='sup';
   return true;
 }
+const lateCut=(b,x)=>{if(!x||!x.late||!(+b.pts>0))return 0;const v=+b.lateVal||0;if(b.lateMode==='pct')return Math.min(+b.pts,Math.round(b.pts*Math.min(100,v)/100));if(b.lateMode==='fix')return Math.min(+b.pts,Math.round(v));return 0};
 const bDur=(b,x)=>(+x.dur>0?+x.dur:(+b.durMs||0));
 function durUnit(ms){return ms>0&&ms%864e5===0?864e5:ms>0&&ms%36e5===0?36e5:ms>0?6e4:36e5}
 function boEditHTML(b){
@@ -570,6 +571,7 @@ function boEditHTML(b){
    <div class="row"><span>نهاية المهمة:</span><input data-boee="${id}" type="datetime-local" value="${dt}"><button data-a="boeclr" data-id="${id}">بدون نهاية</button></div>
    <div class="row"><span>📷 صورة التسليم:</span><select data-boei="${id}">${o(0,'غير مطلوبة',+b.needImg||0)}${o(1,'اختيارية',+b.needImg||0)}${o(2,'إجبارية',+b.needImg||0)}</select></div>
    <div class="row"><span>📝 وصف التسليم:</span><select data-boen="${id}">${o(0,'غير مطلوب',+b.needTxt||0)}${o(1,'اختياري',+b.needTxt||0)}${o(2,'إجباري',+b.needTxt||0)}</select></div>
+   <div class="row"><span>⏰ خصم مقترح للتأخير:</span><select data-boel="${id}">${o('none','بدون اقتراح',b.lateMode||'none')}${o('pct','نسبة %',b.lateMode||'none')}${o('fix','نقاط ثابتة',b.lateMode||'none')}</select><input data-boelv="${id}" type="number" min="0" value="${+b.lateVal||''}" style="width:80px"></div>
    <div class="row"><span>تظهر لمن:</span><select data-boea="${id}">${o('all','جميع الأعضاء',au)}${adm?o('everyone','جميع الأعضاء والمشرفين',au)+o('sups','جميع المشرفين',au)+o('custom','أشخاص محددون',au):o('custom','أعضاء محددون',au)}</select></div>
    <div class="card" style="max-height:220px;overflow:auto">${others.map(chk).join('')||'<span class="mu">لا يوجد</span>'}<div class="mu">القائمة تُستخدم فقط عند اختيار «محددون».</div></div>
    <div class="mu">تغيير المدة يسري على كل المنفّذين الحاليين (إلا من له مدة خاصة). من أخذوا المهمة يبقون عليها حتى لو تغيّرت الفئة.</div>
@@ -619,7 +621,7 @@ function onceAlerts(){
         if(x.state==='review'&&x.doneAt&&now-x.doneAt<R)on('od'+k+':'+x.doneAt,nm(x.uid)+' سلّم إنجاز «'+b.title+'» وينتظر اعتمادك');
       }
       if(x.uid===me.id){
-        if(x.state==='paid'&&x.paidAt&&now-x.paidAt<R)on('op'+k+':'+x.paidAt,'✅ اعتُمد إنجازك في «'+b.title+'»'+(b.pts?' (+'+b.pts+' نقطة)':''));
+        if(x.state==='paid'&&x.paidAt&&now-x.paidAt<R)on('op'+k+':'+x.paidAt,'✅ اعتُمد إنجازك في «'+b.title+'»'+(b.pts?' (+'+(b.pts-(x.cut||0))+' نقطة'+(x.cut?'، خُصم '+x.cut+' للتأخير':'')+')':''));
         if(x.state==='taken'&&x.rej&&x.rej.at&&now-x.rej.at<R)on('orj'+k+':'+x.rej.at,'↩️ رُفض إنجازك في «'+b.title+'»'+(x.rej.reason?': '+x.rej.reason:''),1);
         if(x.state==='taken'&&bDur(b,x)>0&&x.at){const l=x.at+bDur(b,x)-now;if(l<0&&-l<R)on('ol'+k+':'+x.at,'تأخرت في المهمة العامة: '+b.title,1)}
       }
@@ -1455,6 +1457,8 @@ service cloud.firestore {
    <div id="boEndDtBox" class="row" style="display:none"><span>تاريخ ووقت النهاية:</span><input type="datetime-local" id="boenddt"></div>
    <div class="row"><span>📷 صورة التسليم:</span><select id="boimgm"><option value="0" selected>غير مطلوبة</option><option value="1">اختيارية</option><option value="2">إجبارية</option></select></div>
    <div class="row"><span>📝 وصف نصي عند التسليم:</span><select id="botxtm"><option value="0" selected>غير مطلوب</option><option value="1">اختياري</option><option value="2">إجباري</option></select></div>
+   <div class="row"><span>⏰ خصم مقترح لو تأخر العضو:</span><select id="boltm"><option value="none" selected>بدون اقتراح</option><option value="pct">نسبة من النقاط %</option><option value="fix">نقاط ثابتة</option></select><input id="boltv" type="number" min="0" placeholder="القيمة" style="width:80px"></div>
+   <div class="mu">عند الاعتماد لو العضو سلّم متأخر يظهر لك «اعتماد كامل» و«اعتماد مع خصم» والمبلغ المقترح تقدر تعدّله.</div>
    <div class="row"><span>تظهر لمن:</span><select id="boaud"><option value="all" selected>جميع الأعضاء</option>${me&&me.role==='admin'?'<option value="everyone">جميع الأعضاء والمشرفين</option><option value="sups">جميع المشرفين</option><option value="custom">أشخاص محددون (أعضاء ومشرفون)</option>':'<option value="custom">أعضاء محددون فقط</option>'}</select></div>
    <div id="boUsersBox" style="display:none;margin-bottom:8px"></div>
    ${me.role==='sup'&&(U(me.id)||me).budget!=null?`<div class="mu">تُحجز النقاط (النقاط × العدد) من رصيد توزيعك: ${(U(me.id)||me).budget} نقطة، ويرجع غير المصروف منها إذا ألغيت المهمة.</div>`:''}
@@ -2147,11 +2151,12 @@ function bountyCard(b){
     const tm=bDur(b,x)&&x.state==='taken'?(()=>{const l=x.at+bDur(b,x)-Date.now();return `<span class="${l<0?'rd':'wr'}">${l<0?'متأخر '+dur(l):'متبقي '+dur(l)}</span>`})():(bDur(b,x)&&x.state==='review'?`<span class="mu">⏸ الوقت متوقف حتى المراجعة</span>${x.late?' <span class="rd">(سلّم بعد انتهاء وقته)</span>':''}`:'');
     let act='';
     if(x.uid===me.id&&x.state==='taken')act=boSubmitHTML(b,x)+`<button class="p" data-a="bodone" data-id="${id}">أنجزتها</button><button data-a="boleave" data-id="${id}">انسحاب</button>`;
-    if(mgr&&x.state==='review')act+=`<button class="p" data-a="book" data-id="${id}" data-u="${esc(x.uid)}">اعتماد ${b.pts?'+ '+b.pts+' نقطة':''}</button><input data-r="${id}_${esc(x.uid)}" placeholder="سبب الرفض" style="flex:1;min-width:90px"><button class="d" data-a="bono" data-id="${id}" data-u="${esc(x.uid)}">رفض</button>`;
+    if(mgr&&x.state==='review'&&x.late&&+b.pts>0)act+=`<div style="width:100%"><div class="rd">⏰ سلّم متأخرًا${x.lateBy?' بـ '+dur(x.lateBy):''}</div><div class="row"><button class="p" data-a="book" data-id="${id}" data-u="${esc(x.uid)}">اعتماد كامل (+${b.pts})</button></div><div class="row"><span class="mu">خصم:</span><input type="number" min="0" max="${+b.pts}" data-cutv="${id}_${esc(x.uid)}" value="${lateCut(b,x)}" style="width:80px"><button data-a="book" data-cut="1" data-id="${id}" data-u="${esc(x.uid)}">اعتماد مع خصم</button></div></div>`;
+    if(mgr&&x.state==='review')act+=`${x.late&&+b.pts>0?'':`<button class="p" data-a="book" data-id="${id}" data-u="${esc(x.uid)}">اعتماد ${b.pts?'+ '+b.pts+' نقطة':''}</button>`}<input data-r="${id}_${esc(x.uid)}" placeholder="سبب الرفض" style="flex:1;min-width:90px"><button class="d" data-a="bono" data-id="${id}" data-u="${esc(x.uid)}">رفض</button>`;
     if(mgr&&x.state==='taken'&&b.status==='open')act+=`<button data-a="botpanel" data-id="${id}" data-u="${esc(x.uid)}">⏱ مدته</button>`+(ed['bt'+b.id+':'+x.uid]?boTakerEditHTML(b,x):'');
     if(mgr&&x.state!=='paid'&&b.status==='open')act+=`<button class="d" data-a="bokick" data-id="${id}" data-u="${esc(x.uid)}">إزالة</button>`;
     const sub=(x.state==='review'||x.state==='paid')&&(mgr||x.uid===me.id)&&(x.note||x.img)?`<div style="width:100%">${x.note?`<div style="white-space:pre-wrap;margin-top:6px">📝 ${esc(x.note)}</div>`:''}${x.img?`<img src="${esc(x.img)}" style="max-width:100%;border-radius:10px;margin-top:6px">`:''}</div>`:'';
-    return `<div class="st"><b>${esc(nm(x.uid))}</b>${st}${tm}${x.rej&&x.state==='taken'?`<span class="rd">رُفض: ${esc(x.rej.reason||'')}</span>`:''}${sub}${act}</div>`;
+    return `<div class="st"><b>${esc(nm(x.uid))}</b>${st}${tm}${x.rej&&x.state==='taken'?`<span class="rd">رُفض: ${esc(x.rej.reason||'')}</span>`:''}${x.state==='paid'&&x.cut?`<span class="rd">خُصم ${x.cut} نقطة للتأخير</span>`:''}${sub}${act}</div>`;
   }).join('');
   const endBadge = hasEnd ? (
     isExpired
@@ -2177,7 +2182,7 @@ function bountyCard(b){
   </div>` : '';
   return `<div class="card${isOpen?' cur':''}"><div class="top"><b>🎯 ${esc(b.title)}</b>${lab}</div>
     ${b.desc?`<div class="mu">${esc(b.desc)}</div>`:''}
-    <div class="mu">${b.pts} نقطة لكل منفّذ · ${slots} ${slots===1?'شخص':'أشخاص'} · ${b.durMs?'مدة العضو '+dur(b.durMs):'بدون مدة للعضو'}${+b.needImg?' · 📷 صورة '+(+b.needImg===2?'إجبارية':'اختيارية'):''}${+b.needTxt?' · 📝 وصف '+(+b.needTxt===2?'إجباري':'اختياري'):''} · أنشأها ${esc(nm(b.by))}${b.audience==='custom'?' · 🎯 مخصصة لـ '+((b.targetUsers||[]).map(uid=>esc(nm(uid))).join('، ')||'أشخاص محددين'):b.audience==='everyone'?' · 🎯 للأعضاء والمشرفين':b.audience==='sups'?' · 🎯 للمشرفين فقط':''}</div>
+    <div class="mu">${b.pts} نقطة لكل منفّذ · ${slots} ${slots===1?'شخص':'أشخاص'} · ${b.durMs?'مدة العضو '+dur(b.durMs):'بدون مدة للعضو'}${b.lateMode&&b.lateMode!=='none'&&+b.lateVal>0?' · ⏰ خصم مقترح للتأخير '+b.lateVal+(b.lateMode==='pct'?'%':' نقطة'):''}${+b.needImg?' · 📷 صورة '+(+b.needImg===2?'إجبارية':'اختيارية'):''}${+b.needTxt?' · 📝 وصف '+(+b.needTxt===2?'إجباري':'اختياري'):''} · أنشأها ${esc(nm(b.by))}${b.audience==='custom'?' · 🎯 مخصصة لـ '+((b.targetUsers||[]).map(uid=>esc(nm(uid))).join('، ')||'أشخاص محددين'):b.audience==='everyone'?' · 🎯 للأعضاء والمشرفين':b.audience==='sups'?' · 🎯 للمشرفين فقط':''}</div>
     ${endBadge}
     ${tk.length?`<div>${tk.length>=slots||b.status!=='open'?'أخذها':'أخذها حتى الآن'}: <b>${names}</b></div>`:''}${rows}
     ${isOpen&&canTakeBounty(b,me)&&!myT?`<div class="row" style="margin-top:8px"><button class="p" data-a="boacc" data-id="${id}">قبول المهمة</button></div>`:''}
@@ -2366,7 +2371,7 @@ function pendingList(){
   if(me.role==='admin')appeals.filter(a=>!isPrK(a)&&a.status==='pending').forEach(a=>P.push(['📣','اعتراض من '+W(nm(a.uid)),'people#appeals']));
   if(can('punish')||can('pts'))appeals.filter(a=>a.kind==='penfix'&&(a.status==='verify'||(a.status==='open'&&Date.now()>a.fixUntil))).forEach(a=>P.push([a.status==='verify'?'🛠':'⏰',(a.status==='verify'?'طلب تحقق من ':'انتهت مهلة تصحيح ')+W(nm(a.uid)),'punish']));
   if(can('punish')||can('pts'))appeals.filter(a=>a.kind==='penreq'&&a.status==='pending').forEach(a=>P.push(['⚖️','طلب عقوبة من '+W(nm(a.uid))+' على '+esc(prNames(a)),'punish']));
-  bounties.filter(b=>b.status==='open'&&(me.role==='admin'||b.by===me.id)).forEach(b=>(b.takers||[]).filter(x=>x.state==='review').forEach(x=>P.push(['🎯','اعتماد إنجاز «'+esc(b.title)+'» — '+W(nm(x.uid)),'once'])));
+  bounties.filter(b=>(me.role==='admin'||b.by===me.id)).forEach(b=>(b.takers||[]).filter(x=>x.state==='review').forEach(x=>P.push(['🎯','اعتماد إنجاز «'+esc(b.title)+'» — '+W(nm(x.uid)),'once'])));
   return P;
 }
 
@@ -2482,7 +2487,7 @@ function memberHomeHTML(){
   if(nx.length)h+=`<div class="card sum"><div class="sec">قادمة إليّ <span class="cnt z">${nx.length}</span></div>${nx.join('')}</div>`;
   S.next=h;h='';
   const avList=bounties.filter(b=>b.status==='open'&&!((+b.endsAt>0)&&Date.now()>=b.endsAt)&&canTakeBounty(b,me)&&(b.takers||[]).length<(+b.slots||1)&&!(b.takers||[]).some(x=>x.uid===me.id)).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
-  const myb=[];bounties.filter(b=>b.status==='open').forEach(b=>(b.takers||[]).filter(x=>x.uid===me.id&&(x.state==='taken'||x.state==='review')).forEach(x=>{const l=bDur(b,x)&&x.state==='taken'?x.at+bDur(b,x)-Date.now():null;myb.push(`<div class="sr"><b>🎯 ${esc(b.title)}</b>${x.state==='review'?'<span class="wr">بانتظار التحقق</span>':l!==null?`<span class="${l<0?'rd':'wr'}">${l<0?'متأخر '+dur(l):'متبقي '+dur(l)}</span>`:''}</div>`)}));
+  const myb=[];bounties.forEach(b=>(b.takers||[]).filter(x=>x.uid===me.id&&((x.state==='taken'&&b.status==='open')||x.state==='review')).forEach(x=>{const l=bDur(b,x)&&x.state==='taken'?x.at+bDur(b,x)-Date.now():null;myb.push(`<div class="sr"><b>🎯 ${esc(b.title)}</b>${x.state==='review'?'<span class="wr">بانتظار التحقق</span>':l!==null?`<span class="${l<0?'rd':'wr'}">${l<0?'متأخر '+dur(l):'متبقي '+dur(l)}</span>`:''}</div>`)}));
   if(avList.length){
     const spotCards = avList.map(b=>{
       const rem=(+b.slots||1)-(b.takers||[]).length;
@@ -3453,15 +3458,15 @@ document.addEventListener('click',async e=>{
       if((aud==='everyone'||aud==='sups')&&me.role!=='admin')return toast('هذا الخيار للمالك فقط');
       const bud=me.role==='sup'?(U(me.id)||me).budget:null,total=pt*slots;
       if(bud!=null&&total>bud)return toast('رصيد توزيعك ('+bud+') لا يكفي، المطلوب '+total);
-      const needImg=+(($('#boimgm')||{}).value)||0,needTxt=+(($('#botxtm')||{}).value)||0;
-       await db.collection('once').add({title:title.slice(0,120),desc,slots,pts:pt,durMs,endsAt,needImg,needTxt,audience:aud,targetUsers,by:me.id,status:'open',takers:[],createdAt:Date.now()});
+      const needImg=+(($('#boimgm')||{}).value)||0,needTxt=+(($('#botxtm')||{}).value)||0,lateMode=(($('#boltm')||{}).value)||'none',lateVal=Math.max(0,+(($('#boltv')||{}).value)||0);
+       await db.collection('once').add({title:title.slice(0,120),desc,slots,pts:pt,durMs,endsAt,needImg,needTxt,lateMode,lateVal,audience:aud,targetUsers,by:me.id,status:'open',takers:[],createdAt:Date.now()});
       if(bud!=null&&total>0)await db.doc('users/'+me.id).update({budget:bud-total});
       audit('task','نشر مهمة عامة «'+title+'» ('+pt+' نقطة × '+slots+')'+(endsAt?' · تنتهي '+when(endsAt):'')+(aud==='custom'?' لـ '+targetUsers.length+' أعضاء':''));
       ['bot','bod'].forEach(x=>$('#'+x).value='');
       boSelUsers.clear();
       if($('#boaud'))$('#boaud').value='all';
       if($('#boendm'))$('#boendm').value='none';
-      if($('#boimgm'))$('#boimgm').value='0';if($('#botxtm'))$('#botxtm').value='0';
+      if($('#boimgm'))$('#boimgm').value='0';if($('#botxtm'))$('#botxtm').value='0';if($('#boltm'))$('#boltm').value='none';if($('#boltv'))$('#boltv').value='';
       if($('#boenddt'))$('#boenddt').value='';
       renderBoUsersBox();
       toast(aud==='custom'?'تم نشر المهمة للأعضاء المحددين':'تم نشر المهمة للجميع');
@@ -3679,7 +3684,7 @@ document.addEventListener('click',async e=>{
       const ms=+b.durMs||0,u=ms>0&&ms%864e5===0?864e5:ms>0&&ms%36e5===0?36e5:ms>0?6e4:36e5;
       f('bodur').value=ms>0?Math.round(ms/u*100)/100:0;f('bodu').value=String(u);
       f('boaud').value=['custom','everyone','sups'].includes(b.audience)?b.audience:'all';
-      if(f('boimgm'))f('boimgm').value=String(+b.needImg||0);if(f('botxtm'))f('botxtm').value=String(+b.needTxt||0);
+      if(f('boimgm'))f('boimgm').value=String(+b.needImg||0);if(f('botxtm'))f('botxtm').value=String(+b.needTxt||0);if(f('boltm'))f('boltm').value=b.lateMode||'none';if(f('boltv'))f('boltv').value=b.lateVal||'';
       boSelUsers=new Set(b.audience==='custom'?(b.targetUsers||[]).filter(x=>U(x)):[]);
       renderBoUsersBox();
       const fh=[...document.querySelectorAll('h2')].find(h=>h.nextElementSibling&&h.nextElementSibling.contains(f('bot')));
@@ -3702,9 +3707,10 @@ document.addEventListener('click',async e=>{
         const note=(st.note!==undefined?st.note:(tk[i].note||'')).trim().slice(0,1000),img=st.img!==undefined?st.img:(tk[i].img||'');
         if(nt===2&&!note)return toast('اكتب وصف إنجازك أولًا (إجباري)');
         if(ni===2&&!img)return toast('أرفق صورة التسليم أولًا (إجبارية)');
-        if(!await askConfirm('هل أنت متأكد من إرسال إنجازك في «'+b.title+'» للاعتماد؟'))return;
+        const _now0=Date.now(),_late=bDur(b,tk[i])&&_now0>tk[i].at+bDur(b,tk[i]);
+        if(!await askConfirm('هل أنت متأكد من إرسال إنجازك في «'+b.title+'» للاعتماد؟'+(_late?'\n⚠️ انتهت مدتك، وقد يخصم المشرف من نقاطك بسبب التأخير.':'')))return;
         const now=Date.now();
-        tk[i].state='review';tk[i].doneAt=now;tk[i].late=!!(bDur(b,tk[i])&&now>tk[i].at+bDur(b,tk[i]));delete tk[i].rej;
+        tk[i].state='review';tk[i].doneAt=now;tk[i].late=!!(bDur(b,tk[i])&&now>tk[i].at+bDur(b,tk[i]));if(tk[i].late)tk[i].lateBy=now-(tk[i].at+bDur(b,tk[i]));else delete tk[i].lateBy;delete tk[i].rej;
         if(nt)tk[i].note=note;else delete tk[i].note;
         if(ni&&img)tk[i].img=img;else delete tk[i].img;
         delete boSub[b.id];
@@ -3717,9 +3723,13 @@ document.addEventListener('click',async e=>{
       const upd={};
       if(a==='book'){
         if(tk[i].state!=='review')return;
-        if(!await askConfirm('هل أنت متأكد من اعتماد إنجاز '+nm(d.u)+' في «'+b.title+'»'+(b.pts?' ومنحه '+b.pts+' نقطة':'')+'؟'))return;
-        if(b.pts>0)await db.doc('pts/once_'+b.id+'_'+d.u).set({uid:d.u,amt:b.pts,reason:'مهمة عامة: '+b.title,kind:'once',by:me.id,at:Date.now()});
-        try{const _tu=U(d.u);if(b.pts>0&&cfg.supPtsMerge!==false&&_tu&&_tu.role==='sup'&&_tu.budget!=null)await db.tx('users/'+d.u,x=>x?{budget:(+x.budget||0)+(+b.pts)}:null)}catch(e){}
+        let cut=0;
+        if(d.cut==='1'){const ci=fi('data-cutv',d.id+'_'+d.u);cut=Math.max(0,Math.min(+b.pts||0,Math.round(+(ci&&ci.value)||0)))}
+        const net=Math.max(0,(+b.pts||0)-cut);
+        if(!await askConfirm('هل أنت متأكد من اعتماد إنجاز '+nm(d.u)+' في «'+b.title+'»'+(b.pts?(cut?' ومنحه '+net+' نقطة (خصم '+cut+' للتأخير)':' ومنحه '+b.pts+' نقطة'):'')+'؟'))return;
+        if(net>0)await db.doc('pts/once_'+b.id+'_'+d.u).set({uid:d.u,amt:net,reason:'مهمة عامة: '+b.title+(cut?' (خُصم '+cut+' للتأخير)':''),kind:'once',by:me.id,at:Date.now()});
+        if(cut>0)tk[i].cut=cut;else delete tk[i].cut;
+        try{const _tu=U(d.u);if(net>0&&cfg.supPtsMerge!==false&&_tu&&_tu.role==='sup'&&_tu.budget!=null)await db.tx('users/'+d.u,x=>x?{budget:(+x.budget||0)+net}:null)}catch(e){}
         tk[i].state='paid';tk[i].paidAt=Date.now();
         if(tk.length>=b.slots&&tk.every(x=>x.state==='paid'))upd.status='done';
       }else if(a==='bono'){
@@ -3878,7 +3888,7 @@ document.addEventListener('click',async e=>{
         if(delta>owner.budget)return toast('رصيد توزيع '+nm(owner.id)+' ('+owner.budget+') لا يكفي، المطلوب زيادة '+delta);
       }
       if(!await askConfirm('حفظ التعديلات على «'+title+'»؟'))return;
-      await db.doc('once/'+b.id).update({title,desc,slots,pts:pt,durMs,endsAt:ts>0?ts:0,needImg:+g('i').value||0,needTxt:+g('n').value||0,audience:aud,targetUsers});
+      await db.doc('once/'+b.id).update({title,desc,slots,pts:pt,durMs,endsAt:ts>0?ts:0,needImg:+g('i').value||0,needTxt:+g('n').value||0,lateMode:g('l').value||'none',lateVal:Math.max(0,+g('lv').value||0),audience:aud,targetUsers});
       if(owner&&owner.role==='sup'&&owner.budget!=null&&delta!==0)await db.doc('users/'+owner.id).update({budget:owner.budget-delta});
       audit('task','عدّل المهمة العامة «'+title+'»');
       ed['be'+b.id]=false;toast('تم حفظ التعديلات ✓');
