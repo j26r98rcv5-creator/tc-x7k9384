@@ -102,7 +102,7 @@ export function buildEvents(users, tasks, cfg, now, once = []) {
       if (x.state === 'review' && x.doneAt && now - x.doneAt < RECENT)
         for (const m of mgrIds) if (m !== x.uid) push(m, 'od' + tk + ':' + x.doneAt, who + ' سلّم إنجاز «' + title + '» وينتظر اعتمادك', 'od' + tk);
       if (x.state === 'paid' && x.paidAt && now - x.paidAt < RECENT && tu && isAct(tu))
-        push(x.uid, 'op' + tk + ':' + x.paidAt, '✅ اعتُمد إنجازك في «' + title + '»' + (b.pts ? ' (+' + b.pts + ' نقطة)' : ''), 'op' + tk);
+        push(x.uid, 'op' + tk + ':' + x.paidAt, '✅ اعتُمد إنجازك في «' + title + '»' + (b.pts ? ' (+' + (b.pts - (x.cut || 0)) + ' نقطة' + (x.cut ? '، خُصم ' + x.cut + ' للتأخير' : '') + ')' : ''), 'op' + tk);
       if (x.state === 'taken' && x.rej && x.rej.at && now - x.rej.at < RECENT && tu && isAct(tu))
         push(x.uid, 'orj' + tk + ':' + x.rej.at, '↩️ رُفض إنجازك في «' + title + '»' + (x.rej.reason ? ': ' + x.rej.reason : ''), 'orj' + tk);
       const bd = +x.dur > 0 ? +x.dur : (+b.durMs || 0);
@@ -178,7 +178,7 @@ export function buildReminders(users, tasks, once, cfg, now, polls = []) {
       if (has(u, 'nrname')) add(users.filter(x => x.nameReq && x.nameReq.status === 'pending').length, 'تغيير اسم');
       if (has(u, 'away')) add(users.filter(x => x.away && x.away.status === 'pending').length, 'انسحاب مؤقت');
       let oc = 0;
-      for (const b of once) if (b.status === 'open' && (isAdm(u) || b.by === u.id))
+      for (const b of once) if (isAdm(u) || b.by === u.id)
         oc += (b.takers || []).filter(x => x.state === 'review').length;
       add(oc, 'اعتماد إنجاز مهمة عامة');
     } else {
