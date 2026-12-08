@@ -547,10 +547,35 @@ function ledgerEntries(){
     return true;
   }).sort((x,y)=>(y.at||0)-(x.at||0));
 }
+function calcStreak(uid){
+  const seen=new Set(),ev=[];
+  tasks.forEach(t=>(t.history||[]).forEach(e=>{
+    if(e.uid!==uid)return;const k=t.id+':'+e.start;if(seen.has(k))return;seen.add(k);ev.push(e);
+  }));
+  ev.sort((a,b)=>(a.end||0)-(b.end||0));
+  let cur=0,best=0;ev.forEach(e=>{if(e.late)cur=0;else cur++;if(cur>best)best=cur});
+  return {cur,best,n:ev.length};
+}
+let lgDup=false;
+function dupGroups(){
+  const g=[],by=new Map();
+  pts.filter(p=>['stage','streak','late'].includes(p.kind)).sort((a,b)=>(a.at||0)-(b.at||0)).forEach(p=>{
+    const k=p.kind==='streak'?p.uid+'|streak':p.uid+'|'+p.kind+'|'+p.amt+'|'+p.reason,l=by.get(k);
+    if(l&&Math.abs((p.at||0)-l.at)<120000){l.items.push(p)}else{const o={k,at:p.at||0,items:[p]};by.set(k,o);g.push(o)}
+  });
+  return g.filter(x=>x.items.length>1);
+}
+function dupBoxHTML(){
+  if(me.role!=='admin')return '';
+  if(!lgDup)return '<div class="row"><button data-a="dupscan">🧹 فحص النقاط المكررة</button></div>';
+  const g=dupGroups();
+  if(!g.length)return '<div class="card"><b>✅ ما لقيت نقاط مكررة</b><div class="row"><button data-a="dupscan">إخفاء</button></div></div>';
+  return '<div class="card"><b>🧹 نقاط مكررة ('+g.length+')</b><div class="mu">يُحذف المكرر ويبقى الأول فقط. الحذف يخصم النقاط الزائدة من رصيد العضو.</div>'+g.map(x=>`<div class="card"><div class="top"><b>${esc(nm(x.items[0].uid))}</b><span class="rd">${x.items.length} مرات × ${x.items.map(i=>i.amt).join(' + ')}</span></div><div>${x.items.map(i=>esc(i.reason||'')).join('<br>')}</div><div class="mu">${when(x.items[0].at)}</div><div class="row"><button class="d" data-a="dupdel" data-ids="${x.items.slice(1).map(i=>esc(i.id)).join(',')}">حذف ${x.items.length-1} مكرر</button></div></div>`).join('')+'<div class="row"><button data-a="dupscan">إخفاء</button></div></div>';
+}
 function ledgerHTML(){
   const all=ledgerEntries(),l=all.slice(0,lgF.lim);
   const pl=all.filter(e=>e.src==='pts'),add=pl.filter(e=>e.amt>0).reduce((s,e)=>s+e.amt,0),ded=pl.filter(e=>e.amt<0).reduce((s,e)=>s+e.amt,0);
-  const sum=`<div class="card"><div class="top"><b>${all.length} حركة</b></div><div class="mu">إضافات النقاط: <span class="ok">+${add}</span> · خصومات: <span class="rd">${ded}</span> · الصافي: ${add+ded}</div></div>`;
+  const sum=dupBoxHTML()+`<div class="card"><div class="top"><b>${all.length} حركة</b></div><div class="mu">إضافات النقاط: <span class="ok">+${add}</span> · خصومات: <span class="rd">${ded}</span> · الصافي: ${add+ded}</div></div>`;
   if(!all.length)return sum+'<div class="mu">لا توجد حركات بهذه الفلاتر</div>';
   return sum+l.map(e=>{const bud=e.src==='bud';return `<div class="card"><div class="top"><b>${esc(nm(e.uid))}</b><span class="${e.amt>=0?'ok':'rd'}">${e.amt>0?'+':''}${e.amt}${bud?' (رصيد توزيع)':''}</span></div><div style="white-space:pre-wrap">${esc(e.reason||'')}</div><div class="mu">${esc(LG_KIND[e.kind]||e.kind||'')}${e.by?' · بواسطة '+esc(nm(e.by)):' · تلقائي'} · ${when(e.at)}</div></div>`}).join('')+(all.length>l.length?'<div class="row"><button data-a="ledMore">عرض المزيد</button></div>':'');
 }
@@ -1792,6 +1817,7 @@ async function advance(t,type,reason,now,opts){
   let lgs=lg(t,type,cur,r?r.uid:'',reason);
   if(r&&r.skipped.length)lgs=[...lgs,{type:'skip',from:cur,to:'',reason:r.skipped.map(x=>nm(x)).join('، '),at:now}].slice(-50);
   const nextHandoffAt=(r&&t.handoffDay!==undefined&&t.handoffDay!==null)?nextWeekdayAt(t.handoffDay,t.handoffTime,now):0;
+  const post=[]; // أعمال جانبية تُنفَّذ مرة واحدة فقط بعد حجز المرحلة
   const u={history:h,startedAt:now,status:r?'active':'done',doneAt:r?0:now,pending:null,swap:null,early:null,rev:null,pausedAt:0,hnote:'',penUntil:0,penTargetTaskId:'',awayHoldPrompt:false,log:lgs,...(t.handoffDay!==undefined&&t.handoffDay!==null?{handoffAt:nextHandoffAt}:{})};
   if(r){
     u.idx=r.idx;u.chain=r.chain;u.base=r.base;u.skip=r.sk;u.cycleSkip=r.csk;u.nsw=r.nsw;
@@ -1804,30 +1830,34 @@ async function advance(t,type,reason,now,opts){
       u.penTargetTaskId=t.id;
       if(tpn.left>1)tPens[t.id]={...tpn,left:tpn.left-1};
       else delete tPens[t.id];
-      await db.doc('users/'+r.uid).update({taskPens:tPens});
+      post.push(()=>db.doc('users/'+r.uid).update({taskPens:tPens}));
     }else if(pn && pn.left>0 && (!pn.taskId || pn.taskId==='ANY' || pn.taskId===t.id)){
       u.penUntil=now+pn.extraMs;
       u.penTargetTaskId=pn.taskId||'ANY';
-      await db.doc('users/'+r.uid).update({pen:pn.left>1?{...pn,left:pn.left-1}:null});
+      post.push(()=>db.doc('users/'+r.uid).update({pen:pn.left>1?{...pn,left:pn.left-1}:null}));
     }
   }
+  // حجز المرحلة: لو جهاز ثاني سبقك (تسليم تلقائي أو ضغطتين) ما نكرر النقاط ولا الالتزام
+  const claimed=await db.tx('tasks/'+t.id,x=>{if(!x||x.status!=='active'||x.startedAt!==t.startedAt||x.idx!==t.idx)return null;return u});
+  if(!claimed)return;
+  for(const fn of post){try{await fn()}catch(e){}}
+  const pid=k=>k+'_'+t.id+'_'+t.startedAt+'_'+cur;
   if(!opts.noStats){
     const amt=(cfg.ptsStage||0)+(late?0:(cfg.ptsOnTime||0));
-    if(amt>0)await db.collection('pts').add({uid:cur,amt,reason:'إنجاز مرحلة: '+t.title,kind:'stage',by:'',at:now});
+    if(amt>0)await db.doc('pts/'+pid('stg')).set({uid:cur,amt,reason:'إنجاز مرحلة: '+t.title,kind:'stage',by:'',at:now});
     if(late){
       const subTs=(t.rev&&t.rev.subAt)||t.pausedAt||now;
       const lateMs=Math.max(0, subTs-(taskDurationBase(t)+t.durMs));
       const ld=calcLateDeduct(t, lateMs);
-      if(ld.pts>0)await db.collection('pts').add({uid:cur,amt:-ld.pts,reason:'خصم تأخير: '+t.title+(ld.detail?' ('+ld.detail+')':''),kind:'late',by:'',at:now});
+      if(ld.pts>0)await db.doc('pts/'+pid('lt')).set({uid:cur,amt:-ld.pts,reason:'خصم تأخير: '+t.title+(ld.detail?' ('+ld.detail+')':''),kind:'late',by:'',at:now});
     }
     const su=U(cur);
     if(su&&su.role==='member'){
       const s0=su.streak||{},nc=late?0:(s0.cur||0)+1;
       await db.doc('users/'+cur).update({streak:{cur:nc,best:Math.max(s0.best||0,nc),at:now}});
-      if(!late){const sp=streakPts(nc);if(sp)await db.collection('pts').add({uid:cur,amt:sp,reason:'🔥 مكافأة التزام: '+nc+' تسليمات متتالية في الوقت',kind:'streak',by:'',at:now})}
+      if(!late){const sp=streakPts(nc);if(sp)await db.doc('pts/'+pid('sk')).set({uid:cur,amt:sp,reason:'🔥 مكافأة التزام: '+nc+' تسليمات متتالية في الوقت',kind:'streak',by:'',at:now})}
     }
   }
-  await db.doc('tasks/'+t.id).update(u);
 }
 
 async function applySwap(t,markMe,free){
@@ -2680,7 +2710,7 @@ function lists(){
       const mpRow=can('mperm')?`<div class="row"><button data-a="mpx" data-id="${id}">${ed['mp'+u.id]?'إغلاق الصلاحيات':'صلاحيات هذا العضو'}</button></div>`+(ed['mp'+u.id]?Object.keys(MP).map(k=>{const o=u.mp&&u.mp[k],eff=typeof o==='boolean'?o:(cfg.mp||{})[k]!==false;return `<label class="row"><input type="checkbox" data-a="mpu" data-id="${id}" data-k="${k}"${eff?' checked':''}> ${MP[k]}</label>`}).join('')+`<div class="row"><button data-a="mpr" data-id="${id}">إعادة للافتراضي</button></div>`:''):'';
       const nickEdit = can('nick') ? `<div class="row"><input data-nick="${id}" value="${esc(u.nickname||'')}" placeholder="اللقب الظاهر للعضو" style="flex:1"><button data-a="savenick" data-id="${id}">حفظ اللقب</button></div>` : '';
       const tagEdit = can('nick') ? `<div class="row"><input data-tag="${id}" value="${esc(u.tag||'')}" placeholder="🏷️ تسمية خاصة (تظهر للمالك والمشرفين فقط)" maxlength="60" style="flex:1"><button data-a="savetag" data-id="${id}">حفظ التسمية</button></div>` : '';
-      return `<div class="card"><div class="top"><b>${esc(nm(u.id))}</b><span class="mu">التقييم: ${avg(u.id)} · الرصيد: ${bal(u.id)} · 🔥 ${(u.streak||{}).cur||0}</span></div>${lowRun(u)?'<div class="rd">⚠️ آخر 3 تقييمات سيئة (نجمتان أو أقل)</div>':''}${u.away&&u.away.status==='ok'?`<div class="${isUserAwayNow(u)?'wr':'mu'}">⏸ انسحاب مؤقت معتمد (${esc(awayRangeLabel(u.away))}${u.away.fee?' · '+u.away.fee+' نقطة':''})${isUserAwayNow(u)?' — فعّال الآن':''}</div>`:''}${nickEdit}${tagEdit}${pwRow(u)}${mpRow}${me.role==='admin'?`<div class="row"><button data-a="promote" data-id="${id}">⬆️ ترقية إلى مشرف</button></div>`:''}<div class="row"><button data-a="pcx" data-id="${id}">${ed['pc'+u.id]?'إغلاق بطاقة الأداء':'📇 بطاقة الأداء'}</button></div>${ed['pc'+u.id]?perfHTML(u.id):''}${can('mdel')?`<div class="row"><button class="d" data-a="delu" data-id="${id}">حذف العضو</button></div>`:''}</div>`;
+      return `<div class="card"><div class="top"><b>${esc(nm(u.id))}</b><span class="mu">التقييم: ${avg(u.id)} · الرصيد: ${bal(u.id)} · 🔥 ${(u.streak||{}).cur||0}</span></div>${lowRun(u)?'<div class="rd">⚠️ آخر 3 تقييمات سيئة (نجمتان أو أقل)</div>':''}${u.away&&u.away.status==='ok'?`<div class="${isUserAwayNow(u)?'wr':'mu'}">⏸ انسحاب مؤقت معتمد (${esc(awayRangeLabel(u.away))}${u.away.fee?' · '+u.away.fee+' نقطة':''})${isUserAwayNow(u)?' — فعّال الآن':''}</div>`:''}${nickEdit}${tagEdit}${pwRow(u)}${mpRow}${(me.role==='admin'||can('pts'))?(()=>{const c=calcStreak(u.id),cs=(u.streak||{}).cur||0;return `<div class="card"><div class="mu">🔥 الالتزام الحالي: <b>${cs}</b> · المحسوب من سجل التسليمات: <b>${c.cur}</b> (أفضل ${c.best})</div><div class="row"><input type="number" min="0" data-stk="${id}" value="${cs}" style="width:80px"><button data-a="stkset" data-id="${id}">ضبط الرقم</button>${c.cur!==cs?`<button class="p" data-a="stkcalc" data-id="${id}">اعتماد المحسوب (${c.cur})</button>`:''}</div></div>`})():''}${me.role==='admin'?`<div class="row"><button data-a="promote" data-id="${id}">⬆️ ترقية إلى مشرف</button></div>`:''}<div class="row"><button data-a="pcx" data-id="${id}">${ed['pc'+u.id]?'إغلاق بطاقة الأداء':'📇 بطاقة الأداء'}</button></div>${ed['pc'+u.id]?perfHTML(u.id):''}${can('mdel')?`<div class="row"><button class="d" data-a="delu" data-id="${id}">حذف العضو</button></div>`:''}</div>`;
     }).join('')||'<div class="mu">لا يوجد أعضاء</div>');
 
     put('#sups',users.filter(u=>u.role==='sup'||(u.role==='admin'&&u.id===me.id)).map(u=>`<div class="card"><div class="top"><b>${esc(nm(u.id))}</b><span class="badge">${u.role==='admin'?'مالك':'مشرف'}</span></div><div class="row"><input data-sn="${esc(u.id)}" value="${esc(u.name)}" placeholder="الاسم" style="flex:1;min-width:110px"><input data-snk="${esc(u.id)}" value="${esc(u.nickname||'')}" placeholder="اللقب" style="flex:1;min-width:110px"><button class="p" data-a="savesup" data-id="${esc(u.id)}">حفظ الاسم واللقب</button></div>${u.role==='sup'?fsec('sp_'+u.id,'🔐 الصلاحيات',Object.keys(PERMS).map(k=>`<label class="row"><input type="checkbox" data-a="perm" data-id="${esc(u.id)}" data-k="${k}"${effPerm(u,k)?' checked':''}> ${PERMS[k]}</label>`).join('')+`<div class="row"><span class="mu">أقصى نقاط في كل تعديل (0 = بلا حد):</span><input type="number" min="0" data-lim="${esc(u.id)}" value="${(u.perms||{}).ptsMax||0}" style="width:90px"></div>`,false)+fsec('sb_'+u.id,'💰 الرصيد والتعبئة التلقائية',`<div class="row"><span class="mu">رصيد التوزيع المتبقي: <b>${u.budget==null?'بلا حد':u.budget}</b></span><input type="number" min="0" data-bg="${esc(u.id)}" placeholder="الكمية" style="width:90px"><button class="p" data-a="bgadd" data-id="${esc(u.id)}">إضافة للرصيد</button><button data-a="bgset" data-id="${esc(u.id)}">تعيين</button>${u.budget!=null?`<button data-a="bgoff" data-id="${esc(u.id)}">إلغاء الحد</button>`:''}</div>${(()=>{const au=u.auto&&u.auto.amt>0?u.auto:null;return `<div class="row"><span class="mu">🔁 تعبئة تلقائية:</span><input type="number" min="1" data-ba="${esc(u.id)}" value="${au?au.amt:''}" placeholder="نقاط" style="width:75px"><select data-bp="${esc(u.id)}" style="width:105px"><option value="d"${au&&au.per==='d'?' selected':''}>كل يوم</option><option value="w"${au&&au.per!=='m'&&au.per!=='d'||!au?' selected':''}>كل أسبوع</option><option value="m"${au&&au.per==='m'?' selected':''}>كل شهر</option></select><input type="number" min="0" data-bc="${esc(u.id)}" value="${au&&au.cap?au.cap:''}" placeholder="السقف" style="width:75px"><button class="p" data-a="bgauto" data-id="${esc(u.id)}">${au?'تحديث':'تفعيل'}</button>${au?`<button data-a="bgautooff" data-id="${esc(u.id)}">إيقاف</button>`:''}</div><div class="mu">${au?'مفعّلة: +'+au.amt+' '+perL(au.per)+(au.cap?' (لا يتجاوز الرصيد '+au.cap+')':'')+' · الإضافة التالية '+when(nextAuto(au)):'السقف اختياري (فارغ = بلا سقف). تحتاج رصيدًا محددًا للمشرف أولاً، وتقدر تضيف يدويًا بأي وقت بزر «إضافة للرصيد».'}</div>`})()}`,false):'<div class="mu">كل الصلاحيات</div>'}${pwRow(u)}${u.role==='sup'?`<div class="row"><button class="d" data-a="delsup" data-id="${esc(u.id)}">حذف المشرف</button><button data-a="demote" data-id="${esc(u.id)}">⬇️ تخفيض لعضو</button></div>`:''}</div>`).join(''));
@@ -4015,6 +4045,22 @@ document.addEventListener('click',async e=>{
       audit('cfg','حذف ميزة: '+n.t);toast('تم الحذف');
     }
     else if(a==='newsok'){try{storeSet('news_'+me.id,JSON.stringify(newsFor().map(nkey)))}catch(e){}}
+    else if(a==='stkset'||a==='stkcalc'){
+      if(!(me.role==='admin'||can('pts')))return;
+      const u=U(d.id);if(!u)return;const c=calcStreak(u.id);
+      const v=a==='stkcalc'?c.cur:Math.max(0,Math.round(+((fi('data-stk',d.id)||{}).value)||0));
+      const best=a==='stkcalc'?c.best:Math.max(v,Math.min((u.streak||{}).best||0,c.best));
+      if(!await askConfirm('ضبط التزام '+nm(u.id)+' إلى '+v+'؟'))return;
+      await db.doc('users/'+u.id).update({streak:{cur:v,best,at:Date.now()}});
+      audit('pts','ضبط عدّاد التزام '+rnm(u.id)+' إلى '+v);toast('تم ✓');
+    }
+    else if(a==='dupscan'){lgDup=!lgDup;put('#ledgerList',ledgerHTML())}
+    else if(a==='dupdel'){
+      if(me.role!=='admin')return;const ids=(d.ids||'').split(',').filter(Boolean);if(!ids.length)return;
+      if(!await askConfirm('حذف '+ids.length+' حركة مكررة؟ ستُخصم النقاط الزائدة من الرصيد.',{danger:true}))return;
+      for(const id of ids)await db.doc('pts/'+id).delete();
+      audit('pts','حذف '+ids.length+' حركة نقاط مكررة');toast('تم حذف المكرر ✓');put('#ledgerList',ledgerHTML());
+    }
     else if(a==='ledMore'){lgF.lim+=100;put('#ledgerList',ledgerHTML())}
     else if(a==='bedpanel'){ed['be'+d.id]=!ed['be'+d.id]}
     else if(a==='botpanel'){const k='bt'+d.id+':'+d.u;ed[k]=!ed[k]}
