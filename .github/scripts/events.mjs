@@ -105,9 +105,10 @@ export function buildEvents(users, tasks, cfg, now, once = []) {
         push(x.uid, 'op' + tk + ':' + x.paidAt, '✅ اعتُمد إنجازك في «' + title + '»' + (b.pts ? ' (+' + b.pts + ' نقطة)' : ''), 'op' + tk);
       if (x.state === 'taken' && x.rej && x.rej.at && now - x.rej.at < RECENT && tu && isAct(tu))
         push(x.uid, 'orj' + tk + ':' + x.rej.at, '↩️ رُفض إنجازك في «' + title + '»' + (x.rej.reason ? ': ' + x.rej.reason : ''), 'orj' + tk);
-      if (x.state === 'taken' && b.durMs > 0 && x.at && tu && isAct(tu)) {
-        const dl = x.at + b.durMs, left = dl - now;
-        const th = pct2 > 0 ? Math.min(b.durMs / 2, Math.max(600000, b.durMs * pct2 / 100)) : 0;
+      const bd = +x.dur > 0 ? +x.dur : (+b.durMs || 0);
+      if (x.state === 'taken' && bd > 0 && x.at && tu && isAct(tu)) {
+        const dl = x.at + bd, left = dl - now;
+        const th = pct2 > 0 ? Math.min(bd / 2, Math.max(600000, bd * pct2 / 100)) : 0;
         if (th > 0 && left > 0 && left <= th)
           push(x.uid, 'ow' + tk + ':' + x.at, '⏰ باقي ' + dur(left) + ' على انتهاء وقتك في «' + title + '» — لا تنسَ التسليم', 'ow' + tk);
         if (left < 0 && -left < RECENT) {
