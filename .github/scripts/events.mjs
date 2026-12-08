@@ -27,7 +27,27 @@ function leftMs(t, now) {
   return base + t.durMs - frozen;
 }
 
-export function buildEvents(users, tasks, cfg, now) {
+const vk = uid => String(uid).replace(/[./]/g, '_');
+const pollClosed = (p, now) => p.status === 'closed' || (+p.endsAt > 0 && now >= p.endsAt);
+const canVotePoll = (p, u) => {
+  if (!u || !isAct(u) || u.role === 'admin' || p.by === u.id) return false;
+  const a = p.audience || 'all';
+  if (a === 'custom') return Array.isArray(p.targetUsers) && p.targetUsers.includes(u.id);
+  if (a === 'members') return u.role === 'member';
+  if (a === 'sups') return u.role === 'sup';
+  return true;
+};
+const canTakeOnce = (b, u) => {
+  if (!u || !isAct(u) || b.by === u.id || u.role === 'admin') return false;
+  const a = b.audience || 'all';
+  if (a === 'custom') return Array.isArray(b.targetUsers) && b.targetUsers.includes(u.id);
+  if (u.role === 'member') return a === 'all' || a === 'everyone';
+  if (u.role === 'sup') return a === 'everyone' || a === 'sups';
+  return false;
+};
+const RECENT = 24 * 3600e3;
+
+export function buildEvents(users, tasks, cfg, now, once = []) {
   const ev = [];
   const act = users.filter(isAct);
   const byId = new Map(users.map(u => [u.id, u]));
@@ -65,6 +85,38 @@ export function buildEvents(users, tasks, cfg, now) {
     if (t.rev && t.rev.status === 'back' && cur && isAct(cur))
       push(curId, 'rb' + t.id + ':' + t.rev.at, 'أُعيدت إليك «' + t.title + '» للتعديل' + (t.rev.reason ? ': ' + t.rev.reason : ''), 'rb' + t.id);
   }
+
+  // ===== المهام العامة (لمرة واحدة) =====
+  const pct2 = +(cfg.warnPct ?? 20);
+  for (const b of once) {
+    const title = b.title || 'مهمة عامة';
+    const expired = +b.endsAt > 0 && now >= b.endsAt;
+    const mgrIds = [...new Set([...staff.filter(s => s.role === 'admin').map(s => s.id), b.by].filter(id => id && isAct(byId.get(id) || { status: 'x' })))];
+    if (b.status === 'open' && !expired && now - (b.createdAt || 0) < RECENT)
+      for (const u of act) if (canTakeOnce(b, u))
+        push(u.id, 'ob' + b.id, '🎯 مهمة عامة جديدة: ' + title + (b.pts ? ' (' + b.pts + ' نقطة)' : ''), 'ob' + b.id);
+    for (const x of (b.takers || [])) {
+      const tu = byId.get(x.uid), who = nameOf(tu), tk = b.id + ':' + x.uid;
+      if (x.at && now - x.at < RECENT)
+        for (const m of mgrIds) if (m !== x.uid) push(m, 'ot' + tk + ':' + x.at, who + ' قبل المهمة العامة «' + title + '»', 'ot' + tk);
+      if (x.state === 'review' && x.doneAt && now - x.doneAt < RECENT)
+        for (const m of mgrIds) if (m !== x.uid) push(m, 'od' + tk + ':' + x.doneAt, who + ' سلّم إنجاز «' + title + '» وينتظر اعتمادك', 'od' + tk);
+      if (x.state === 'paid' && x.paidAt && now - x.paidAt < RECENT && tu && isAct(tu))
+        push(x.uid, 'op' + tk + ':' + x.paidAt, '✅ اعتُمد إنجازك في «' + title + '»' + (b.pts ? ' (+' + b.pts + ' نقطة)' : ''), 'op' + tk);
+      if (x.state === 'taken' && x.rej && x.rej.at && now - x.rej.at < RECENT && tu && isAct(tu))
+        push(x.uid, 'orj' + tk + ':' + x.rej.at, '↩️ رُفض إنجازك في «' + title + '»' + (x.rej.reason ? ': ' + x.rej.reason : ''), 'orj' + tk);
+      if (x.state === 'taken' && b.durMs > 0 && x.at && tu && isAct(tu)) {
+        const dl = x.at + b.durMs, left = dl - now;
+        const th = pct2 > 0 ? Math.min(b.durMs / 2, Math.max(600000, b.durMs * pct2 / 100)) : 0;
+        if (th > 0 && left > 0 && left <= th)
+          push(x.uid, 'ow' + tk + ':' + x.at, '⏰ باقي ' + dur(left) + ' على انتهاء وقتك في «' + title + '» — لا تنسَ التسليم', 'ow' + tk);
+        if (left < 0 && -left < RECENT) {
+          push(x.uid, 'ol' + tk + ':' + x.at, 'تأخرت في المهمة العامة: ' + title, 'ol' + tk);
+          for (const m of mgrIds) if (m !== x.uid) push(m, 'olm' + tk + ':' + x.at, 'تأخر ' + who + ' في المهمة العامة: ' + title, 'olm' + tk);
+        }
+      }
+    }
+  }
   return ev;
 }
 
@@ -82,7 +134,7 @@ export function resolveAudience(q, users) {
 }
 
 // ===== تذكير دوري بالطلبات المعلّقة (نفس منطق pendingList / pendingRatings في الموقع) =====
-export function buildReminders(users, tasks, once, cfg, now) {
+export function buildReminders(users, tasks, once, cfg, now, polls = []) {
   const out = new Map();
   const isAdm = u => u.role === 'admin';
   const has = (u, k) => isAdm(u) || (u.role === 'sup' && effPerm(u, k));
@@ -149,6 +201,7 @@ export function buildReminders(users, tasks, once, cfg, now) {
       }));
     }
     add(rc, 'تقييم باقي عليك');
+    add(polls.filter(p => !pollClosed(p, now) && canVotePoll(p, u) && !(Array.isArray((p.votes || {})[vk(u.id)]) && p.votes[vk(u.id)].length)).length, 'تصويت ينتظرك');
 
     if (parts.length) out.set(u.id, parts.join(' · '));
   }

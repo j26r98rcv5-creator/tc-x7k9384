@@ -10,7 +10,7 @@ const fcm = admin.messaging();
 const now = Date.now();
 
 const all = async c => (await db.collection(c).get()).docs.map(d => ({ id: d.id, ...d.data() }));
-const [users, tasks, onceList, tokenDocs, cfgSnap] = await Promise.all([all('users'), all('tasks'), all('once'), all('fcmTokens'), db.doc('cfg/main').get()]);
+const [users, tasks, onceList, pollList, tokenDocs, cfgSnap] = await Promise.all([all('users'), all('tasks'), all('once'), all('polls').catch(() => []), all('fcmTokens'), db.doc('cfg/main').get()]);
 const cfg = cfgSnap.exists ? cfgSnap.data() : {};
 
 const tokens = new Map();
@@ -51,7 +51,7 @@ for (const d of queue) {
 }
 
 // 2) الإشعارات التلقائية (مع منع التكرار)
-const events = buildEvents(users, tasks, cfg, now);
+const events = buildEvents(users, tasks, cfg, now, onceList);
 const sid = e => createHash('sha1').update(e.uid + '|' + e.key).digest('hex').slice(0, 40);
 const refs = events.map(e => db.collection('pushSent').doc(sid(e)));
 const exist = new Set();
@@ -72,7 +72,7 @@ console.log('events:', events.length, 'sent:', sentCount, firstRun ? '(أول ت
 // 2b) تذكير دوري بالطلبات المعلّقة (كل cfg.remindMin دقيقة، 0 = إيقاف)
 const remMin = +(cfg.remindMin ?? 60);
 if (remMin > 0 && users.length) {
-  const rem = buildReminders(users, tasks, onceList, cfg, now);
+  const rem = buildReminders(users, tasks, onceList, cfg, now, pollList);
   const states = await db.getAll(...users.map(u => db.collection('pushRemind').doc(u.id)));
   const appTitle = ((cfg.appName || '').trim()) || 'سلسلة المهام';
   let rsent = 0;
