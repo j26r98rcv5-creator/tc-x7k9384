@@ -656,7 +656,7 @@ function onceAlerts(){
   });
 }
 // ===== المميزات الجديدة (aud: member | sup | admin | all) =====
-let newsAll=false;
+let newsAll=false,newsDocs=[],newsEd=null;
 const NEWS=[
  {id:'n12',at:1796688000000,aud:'all',t:'🗳 التصويت',d:'لما ينزل تصويت موجّه لك يطلع في أعلى الرئيسية بشكل بارز، وتصوّت منه مباشرة. تلقى كل التصويتات في تبويب «التصويت».'},
  {id:'n11',at:1796688000000,aud:'all',t:'🔔 سجل الإشعارات وتذكير الطلبات',d:'تبويب جديد يحفظ إشعاراتك، وتذكير دوري بأي طلب أو تقييم أو تصويت ينتظرك حتى لو التطبيق مقفل.'},
@@ -666,14 +666,31 @@ const NEWS=[
  {id:'n7',at:1796688000000,aud:'sup',t:'✅ اعتماد كامل أو مع خصم + تعديل المهام',d:'إذا سلّم عضو متأخر يظهر لك «اعتماد كامل» و«اعتماد مع خصم» والمبلغ المقترح تعدّله. وتقدر تعدّل المهمة العامة (العنوان والنقاط والمدة لكل شخص والفئة) من «✏️ تعديل المهمة».'},
  {id:'n6',at:1796688000000,aud:'admin',t:'📒 حركة الرصيد وسجل الإشعارات المرسلة',d:'تبويب «حركة الرصيد» يعرض كل تغيير في نقاط الأعضاء والمشرفين ورصيد التوزيع مع فلاتر، وتحت إرسال الإشعارات سجل لكل ما أُرسل ومن أرسله.'}
 ];
-const newsFor=()=>NEWS.filter(n=>n.aud==='all'||(me&&me.role==='member'?n.aud==='member':(n.aud==='sup'||(me&&me.role==='admin'&&n.aud==='admin'))));
+const NEWS_AUD={member:'الأعضاء',sup:'المشرفون',admin:'المالك فقط',all:'الجميع'};
+const newsAllList=()=>{
+  const ov=new Map(newsDocs.map(d=>[d.id,d])),out=[];
+  NEWS.forEach(n=>{const o=ov.get(n.id);if(o&&o.deleted)return;out.push(o?{...n,...o,id:n.id,def:true}:{...n,def:true})});
+  newsDocs.forEach(d=>{if(!NEWS.some(n=>n.id===d.id)&&!d.deleted)out.push(d)});
+  return out.sort((a,b)=>(b.at||0)-(a.at||0));
+};
+const nkey=n=>n.id+':'+(n.v||0);
+const newsFor=()=>newsAllList().filter(n=>n.aud==='all'||(me&&me.role==='member'?n.aud==='member':(n.aud==='sup'||(me&&me.role==='admin'&&n.aud==='admin'))));
 const newsSeen=()=>{try{return new Set(JSON.parse(storeGet('news_'+(me?me.id:''))||'[]'))}catch(e){return new Set()}};
 function newsHomeHTML(){
   if(!me)return '';
-  const seen=newsSeen(),all=newsFor(),un=all.filter(n=>!seen.has(n.id)),l=newsAll?all:un;
+  const seen=newsSeen(),all=newsFor(),un=all.filter(n=>!seen.has(nkey(n))),l=newsAll?all:un;
   if(!l.length)return '';
-  const card=n=>`<div class="card"><div class="top"><b>${n.t}</b>${seen.has(n.id)?'':'<span class="badge">جديد</span>'}</div><div>${esc(n.d)}</div><div class="mu">${when(n.at)}</div></div>`;
+  const card=n=>`<div class="card"><div class="top"><b>${esc(n.t)}</b>${seen.has(nkey(n))?'':'<span class="badge">جديد</span>'}</div><div>${esc(n.d)}</div><div class="mu">${when(n.at)}</div></div>`;
   return `<div style="border:2px solid #3b82f6;background:rgba(59,130,246,.10);border-radius:16px;padding:10px;margin-bottom:12px"><div class="sec"><b>🆕 ${newsAll?'كل المميزات الجديدة':'مميزات جديدة لك'}</b> <span class="cnt">${l.length}</span></div>${l.map(card).join('')}<div class="row">${un.length?'<button class="p" data-a="newsok">فهمت ✓</button>':''}${newsAll?'<button data-a="newsall">إخفاء</button>':''}</div></div>`;
+}
+function newsMgrHTML(){
+  const l=newsAllList();
+  const o=(v,t,c)=>`<option value="${v}"${c===v?' selected':''}>${t}</option>`;
+  const aud=c=>['member','sup','admin','all'].map(k=>o(k,NEWS_AUD[k],c)).join('');
+  if(!l.length)return '<div class="mu">لا توجد مميزات</div>';
+  return l.map(n=>{const id=esc(n.id);
+    if(newsEd===n.id)return `<div class="card"><div class="row"><input data-nt="${id}" value="${esc(n.t)}" maxlength="120" style="flex:1" placeholder="العنوان"></div><div class="row"><textarea data-nd="${id}" rows="4" maxlength="600" style="width:100%">${esc(n.d)}</textarea></div><div class="row"><span>موجّهة لـ:</span><select data-na="${id}">${aud(n.aud)}</select></div><div class="row"><button class="p" data-a="newssave" data-id="${id}">حفظ</button><button data-a="newsedit" data-id="">إلغاء</button></div></div>`;
+    return `<div class="card"><div class="top"><b>${esc(n.t)}</b><span class="badge">${NEWS_AUD[n.aud]||n.aud}</span></div><div>${esc(n.d)}</div><div class="mu">${when(n.at)}${n.def?' · من النظام':' · أضافها '+esc(nm(n.by))}</div><div class="row"><button data-a="newsedit" data-id="${id}">✏️ تعديل</button><button class="d" data-a="newsdel" data-id="${id}">🗑 حذف</button></div></div>`}).join('');
 }
 function pollHomeHTML(){
   if(!me)return '';
@@ -888,7 +905,8 @@ const PERMS={
   pause:'إيقاف واستئناف عدّاد المهام مؤقتًا',
   reset:'إعادة تعيين السلسلة وبدء دورة جديدة',
   push:'إرسال إشعارات مخصصة (عنوان ومحتوى) للأعضاء',
-  fbview:'عرض الاقتراحات والمشاكل المرسلة من الأعضاء'
+  fbview:'عرض الاقتراحات والمشاكل المرسلة من الأعضاء',
+  news:'إدارة «المميزات الجديدة» (عرضها ومعرفة الموجّه لهم وإضافتها وتعديلها وحذفها)'
 };
 const LEG={tcreate:'tasks',tmeta:'tasks',tedit:'tasks',tdelete:'tasks',tprop:'tasks',madd:'members',mapprove:'members',nrname:'members',mdel:'members',rcrit:'rate',review:'approve'};
 const effPerm=(u,k)=>{const p=(u&&u.perms)||{};if(p[k]!==undefined)return !!p[k];return LEG[k]?!!p[LEG[k]]:false};
@@ -1368,7 +1386,7 @@ function layApply(arr,saved,kf){
   return arr.map((x,i)=>[x,i]).sort((a,b)=>pos(kf(a[0]))-pos(kf(b[0]))||a[1]-b[1]).map(x=>x[0]);
 }
 function layNavBase(){const st=staff();return (st
-    ? [['home','🏠','الرئيسية'],['tasks','📋','المهام'],['ratings','⭐','التقييمات'],['once','🎯','لمرة واحدة'],['past','🗂️','الماضية'],can('rcrit')?['rating','⚙️','بنود التقييم']:null,['people','👥','الأعضاء'],['points','💰','الأرصدة'],(me.role==='admin'||can('pts'))?['ledger','📒','حركة الرصيد']:null,['punish','⚖️','العقوبات'],['shop','🛒','المتجر'],['stats','📊','الإحصائيات'],(me.role==='admin'||can('mperm'))?['settings','🔧','الإعدادات']:null,['fb','💡','اقتراحات ومشاكل'],['notif','🔔','سجل الإشعارات'],['polls','🗳','التصويت'],me.role==='admin'?['audit','🧾','سجل الإدارة']:null]
+    ? [['home','🏠','الرئيسية'],['tasks','📋','المهام'],['ratings','⭐','التقييمات'],['once','🎯','لمرة واحدة'],['past','🗂️','الماضية'],can('rcrit')?['rating','⚙️','بنود التقييم']:null,['people','👥','الأعضاء'],['points','💰','الأرصدة'],(me.role==='admin'||can('pts'))?['ledger','📒','حركة الرصيد']:null,(me.role==='admin'||can('news'))?['news','🆕','المميزات الجديدة']:null,['punish','⚖️','العقوبات'],['shop','🛒','المتجر'],['stats','📊','الإحصائيات'],(me.role==='admin'||can('mperm'))?['settings','🔧','الإعدادات']:null,['fb','💡','اقتراحات ومشاكل'],['notif','🔔','سجل الإشعارات'],['polls','🗳','التصويت'],me.role==='admin'?['audit','🧾','سجل الإدارة']:null]
     : [['home','🏠','الرئيسية'],['tasks','📋','مهامي'],['ratings','⭐','التقييمات'],['once','🎯','لمرة واحدة'],mcan('propose')?['prop','➕','اقتراح']:null,['points','💰','رصيدي'],['punish','⚖️','عقوباتي'],['shop','🛒','المتجر'],mcan('stats')?['stats','📊','الترتيب']:null,['fb','💡','اقتراحات ومشاكل'],['notif','🔔','الإشعارات'],['polls','🗳','التصويت'],['hist','📜','سجلي'],['me','👤','حسابي']]).filter(Boolean)}
 function layNavItems(){return layApply(layNavBase(),layGet().nav,x=>x[0])}
 function buildNav(){return `<nav class="bnav">${layNavItems().map(([k,ic,l])=>`<button class="${tab===k?'on':''}" data-a="tab" data-k="${k}"><i>${ic}</i>${l}${k==='home'?'<span class="nb" id="hb"></span>':''}</button>`).join('')}</nav>`}
@@ -1547,7 +1565,10 @@ service cloud.firestore {
       `<div class="row"><span>الفترة:</span><select data-lg="per">${o('24h','آخر 24 ساعة',lgF.per)}${o('7d','آخر 7 أيام',lgF.per)}${o('30d','آخر 30 يوم',lgF.per)}${o('all','الكل',lgF.per)}</select></div>`+
       `<div class="row"><input data-lg="q" value="${esc(lgF.q)}" placeholder="بحث في السبب أو الاسم" style="flex:1"></div></div><div id="ledgerList"></div>`;
   };
-  if(tab==='ledger'&&(me.role==='admin'||can('pts'))){
+  if(tab==='news'&&(me.role==='admin'||can('news'))){
+    const oo=(v,t)=>`<option value="${v}">${t}</option>`;
+    body = '<h2>🆕 المميزات الجديدة</h2><div class="mu" style="margin-bottom:6px">هذي المميزات اللي تظهر للأعضاء والمشرفين في الرئيسية. تشوف هنا لمن موجّهة كل ميزة، وتقدر تضيف وتعدّل وتحذف.</div><div class="card"><h3>إضافة ميزة</h3><div class="row"><input id="nwT" placeholder="العنوان" maxlength="120" style="flex:1"></div><div class="row"><textarea id="nwD" rows="3" maxlength="600" placeholder="الوصف" style="width:100%"></textarea></div><div class="row"><span>موجّهة لـ:</span><select id="nwA">'+oo('member','الأعضاء')+oo('sup','المشرفون')+oo('all','الجميع')+oo('admin','المالك فقط')+'</select></div><div class="row"><button class="p" data-a="newsadd">إضافة</button></div></div><div id="newsMgr"></div>';
+  }else if(tab==='ledger'&&(me.role==='admin'||can('pts'))){
     body = ledgerBody();
   }else if(tab==='polls'){
     body = '<h2>🗳 التصويت</h2>' + (can('push') ? pollForm : '') + '<div id="pollList"></div>';
@@ -2617,6 +2638,7 @@ function lists(){
   if(me&&!pushLogSub&&(me.role==='admin'||can('push'))){pushLogSub=db.collection('pushLog').onSnapshot(s=>{pushLogs=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.at||0)-(a.at||0));render()},()=>{})}
   if(me&&!blogSub&&(me.role==='admin'||can('pts'))){blogSub=db.collection('blog').onSnapshot(s=>{blogs=s.docs.map(d=>({id:d.id,...d.data()}));render()},()=>{})}
   put('#ledgerList',ledgerHTML());
+  put('#newsMgr',newsMgrHTML());
   put('#pushLogList',pushLogHTML());
   put('#pollList',pollListHTML());
   put('#fbList',fbHTML());
@@ -2791,7 +2813,7 @@ function lists(){
 document.addEventListener('change',e=>{if(e.target&&e.target.dataset&&e.target.dataset.lg&&e.target.tagName==='SELECT'){lgF[e.target.dataset.lg]=e.target.value;lgF.lim=100;put('#ledgerList',ledgerHTML())}if(e.target&&e.target.id==='plA'){const u=$('#plU');if(u)u.style.display=e.target.value==='custom'?'':'none'}if(e.target&&e.target.id==='pushA'){const u=$('#pushU');if(u)u.style.display=e.target.value==='user'?'':'none'}});
 document.addEventListener('click',async e=>{
   const b=e.target.closest('[data-a]');if(!b||!db)return;const a=b.dataset.a,d=b.dataset;
-  const need={addu:'madd',delu:'mdel',mk:'tcreate',tstart:'tcreate',tmetasave:'tmeta',deltask:'tdelete',rate:'rate',force:'force',addsup:'own',delsup:'own',perm:'own',eok:'approve',eno:'approve',mv:'tedit',rmc:'tedit',addc:'tedit',swsup:'swap',swno:'swap',cfg:'own',saveLatePerCfg:'own',papp:'tprop',pno:'tprop',jok:'mapprove',jno:'mapprove',nrok:'nrname',nrno:'nrname',savenick:'nick',savetag:'nick',savesup:'own',copylink:'own',mpg:'mperm',mpu:'mperm',mpr:'mperm',aok:'away',ano:'away',awend:'away',pen:'punish',pencl:'punish',padj:'pts',saveSwapCost:'own',saveSkipCfg:'shop',addcrit:'rcrit',delcrit:'rcrit',tcadd:'rcrit',tcdel:'rcrit',tq:'tedit',ttimes:'tedit',tahsave:'tedit',saveAutoHandCfg:'own',saveVapidCfg:'own',sendPush:'push',pollcreate:'push',bosave:'once',botsave:'once',botreset:'once',ownerKeep:'own',brandSave:'own',brandNoImg:'own',brandReset:'own',exp:'own',shadd:'shop',shaddq:'shop',shsave:'shop',shvis:'shop',shdel:'shop',shcatadd:'shop',shcatdel:'shop',ook:'orders',ono:'orders',ratedel:d.p==='1'?null:'rate',dfadd:'rcrit',dfdel:'rcrit',tcdef:'rcrit',bgadd:'own',bocreate:'once',bocopy:'once',bgset:'own',bgoff:'own',bgauto:'own',bgautooff:'own',turg:'tedit',trev:'tedit',season:'own',promote:'own',demote:'own',pded:'pts',pausetask:'pause',cyc:'reset',lpsave:'tedit',lppsave:'tedit',lpoff:'tedit',shimgdel:'shop',rvok:'review',rvback:'review',apok:'own',apno:'own',shclr:'shop',audclear:'own'}[a];
+  const need={addu:'madd',delu:'mdel',mk:'tcreate',tstart:'tcreate',tmetasave:'tmeta',deltask:'tdelete',rate:'rate',force:'force',addsup:'own',delsup:'own',perm:'own',eok:'approve',eno:'approve',mv:'tedit',rmc:'tedit',addc:'tedit',swsup:'swap',swno:'swap',cfg:'own',saveLatePerCfg:'own',papp:'tprop',pno:'tprop',jok:'mapprove',jno:'mapprove',nrok:'nrname',nrno:'nrname',savenick:'nick',savetag:'nick',savesup:'own',copylink:'own',mpg:'mperm',mpu:'mperm',mpr:'mperm',aok:'away',ano:'away',awend:'away',pen:'punish',pencl:'punish',padj:'pts',saveSwapCost:'own',saveSkipCfg:'shop',addcrit:'rcrit',delcrit:'rcrit',tcadd:'rcrit',tcdel:'rcrit',tq:'tedit',ttimes:'tedit',tahsave:'tedit',saveAutoHandCfg:'own',saveVapidCfg:'own',sendPush:'push',pollcreate:'push',newsadd:'news',newssave:'news',newsdel:'news',bosave:'once',botsave:'once',botreset:'once',ownerKeep:'own',brandSave:'own',brandNoImg:'own',brandReset:'own',exp:'own',shadd:'shop',shaddq:'shop',shsave:'shop',shvis:'shop',shdel:'shop',shcatadd:'shop',shcatdel:'shop',ook:'orders',ono:'orders',ratedel:d.p==='1'?null:'rate',dfadd:'rcrit',dfdel:'rcrit',tcdef:'rcrit',bgadd:'own',bocreate:'once',bocopy:'once',bgset:'own',bgoff:'own',bgauto:'own',bgautooff:'own',turg:'tedit',trev:'tedit',season:'own',promote:'own',demote:'own',pded:'pts',pausetask:'pause',cyc:'reset',lpsave:'tedit',lppsave:'tedit',lpoff:'tedit',shimgdel:'shop',rvok:'review',rvback:'review',apok:'own',apno:'own',shclr:'shop',audclear:'own'}[a];
   if(need&&!can(need))return toast('ليست لديك صلاحية لهذا الإجراء');
   const mn={propose:'propose',swreq:'swap',early:'early',awayreq:'away',prate:'prate',chpw:'chpw',reqNameChange:'chname',saveMyNick:'chnick',apsend:'appeal',apsendpen:'appeal',prsend:'penreq'}[a];
   if(mn&&!mcan(mn))return toast('هذه الميزة غير متاحة لك');
@@ -3935,7 +3957,26 @@ document.addEventListener('click',async e=>{
       toast('تمت إضافة الإشعار للإرسال ✓');
     }
     else if(a==='newsall'){newsAll=!newsAll}
-    else if(a==='newsok'){try{storeSet('news_'+me.id,JSON.stringify(newsFor().map(n=>n.id)))}catch(e){}}
+    else if(a==='newsedit'){newsEd=d.id||null}
+    else if(a==='newsadd'){
+      const t=(($('#nwT')||{}).value||'').trim().slice(0,120),ds=(($('#nwD')||{}).value||'').trim().slice(0,600),ad=$('#nwA').value;
+      if(!t)return toast('اكتب عنوان الميزة');if(!ds)return toast('اكتب وصف الميزة');
+      const now=Date.now();await db.collection('news').add({t,d:ds,aud:ad,at:now,v:now,by:me.id,custom:true});
+      $('#nwT').value='';$('#nwD').value='';audit('cfg','أضاف ميزة جديدة: '+t);toast('تمت الإضافة ✓');
+    }
+    else if(a==='newssave'){
+      const t=((fi('data-nt',d.id)||{}).value||'').trim().slice(0,120),ds=((fi('data-nd',d.id)||{}).value||'').trim().slice(0,600),ad=(fi('data-na',d.id)||{}).value||'all';
+      if(!t||!ds)return toast('العنوان والوصف مطلوبان');
+      await db.doc('news/'+d.id).set({t,d:ds,aud:ad,v:Date.now(),deleted:false},{merge:true});
+      newsEd=null;audit('cfg','عدّل ميزة: '+t);toast('تم الحفظ ✓');
+    }
+    else if(a==='newsdel'){
+      const n=newsAllList().find(x=>x.id===d.id);if(!n)return;
+      if(!await askConfirm('هل أنت متأكد من حذف «'+n.t+'»؟ ما راح تظهر لأحد.',{danger:true}))return;
+      if(NEWS.some(x=>x.id===d.id))await db.doc('news/'+d.id).set({deleted:true,v:Date.now()},{merge:true});else await db.doc('news/'+d.id).delete();
+      audit('cfg','حذف ميزة: '+n.t);toast('تم الحذف');
+    }
+    else if(a==='newsok'){try{storeSet('news_'+me.id,JSON.stringify(newsFor().map(nkey)))}catch(e){}}
     else if(a==='ledMore'){lgF.lim+=100;put('#ledgerList',ledgerHTML())}
     else if(a==='bedpanel'){ed['be'+d.id]=!ed['be'+d.id]}
     else if(a==='botpanel'){const k='bt'+d.id+':'+d.u;ed[k]=!ed[k]}
@@ -4233,6 +4274,7 @@ service cloud.firestore {
     db.collection('honor').onSnapshot(s=>{honors=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>b.at-a.at);render()},()=>{});
     db.collection('appeals').onSnapshot(s=>{appeals=s.docs.map(d=>({id:d.id,...d.data()}));render()},()=>{});
     db.collection('penlog').onSnapshot(s=>{penlog=s.docs.map(d=>({id:d.id,...d.data()}));render()},()=>{});
+    db.collection('news').onSnapshot(s=>{newsDocs=s.docs.map(d=>({id:d.id,...d.data()}));render()},()=>{});
     db.collection('polls').onSnapshot(s=>{polls=s.docs.map(d=>({id:d.id,...d.data()}));render()},()=>{});
     db.collection('once').onSnapshot(s=>{bounties=s.docs.map(d=>({id:d.id,...d.data()}));render()},er);
     db.collection('orders').onSnapshot(s=>{orders=s.docs.map(d=>({id:d.id,...d.data()}));render()},er);
