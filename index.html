@@ -462,7 +462,7 @@ function avg(uid){
   return r.length?(r.reduce((a,b)=>a+b,0)/r.length).toFixed(1)+' / 5 ('+r.length+')':'—';
 }
 
-let polls=[],pushLogs=[],pushLogSub=null,blogs=[],blogSub=null,lgF={who:'all',cat:'all',per:'7d',q:'',lim:100},boSub={},pImg={},honors=[],hnState={},shImg='',bounties=[],appeals=[],penlog=[],plOpen=new Set(),audits=[],auditUnsub=null,feedbacks=[],fbUnsub=null,fbImg='',pcPer='m',audCat='all',audSup='all',audMax=60,shCat='all';
+let presence={},presSub=null,lastTouch=0,polls=[],pushLogs=[],pushLogSub=null,blogs=[],blogSub=null,lgF={who:'all',cat:'all',per:'7d',q:'',lim:100},boSub={},pImg={},honors=[],hnState={},shImg='',bounties=[],appeals=[],penlog=[],plOpen=new Set(),audits=[],auditUnsub=null,feedbacks=[],fbUnsub=null,fbImg='',pcPer='m',audCat='all',audSup='all',audMax=60,shCat='all';
 let seen=new Set(),seenFor=null,actx;const actv=new Set();
 const doneTs=t=>t.doneAt||((t.history||[]).slice(-1)[0]||{}).end||t.createdAt||Date.now();
 const loadSeen=()=>{if(!me||seenFor===me.id)return;seenFor=me.id;try{seen=new Set(JSON.parse(storeGet('seen_'+me.id)||'[]'))}catch(e){seen=new Set()}};
@@ -702,13 +702,20 @@ const newsAllList=()=>{
 };
 const nkey=n=>n.id+':'+(n.v||0);
 const newsFor=()=>newsAllList().filter(n=>n.aud==='all'||(me&&me.role==='member'?n.aud==='member':(n.aud==='sup'||(me&&me.role==='admin'&&n.aud==='admin'))));
-const newsSeen=()=>{try{return new Set(JSON.parse(storeGet('news_'+(me?me.id:''))||'[]'))}catch(e){return new Set()}};
+const NEWS_SNZ_MS=3*3600e3;
+const newsSeen=()=>{const a=new Set();try{JSON.parse(storeGet('news_'+(me?me.id:''))||'[]').forEach(k=>a.add(k))}catch(e){}((me&&me.newsSeen)||[]).forEach(k=>a.add(k));return a};
+const newsSnz=()=>{let o={};try{o=JSON.parse(storeGet('newsz_'+(me?me.id:''))||'{}')}catch(e){}const m=(me&&me.newsSnz)||{};Object.keys(m).forEach(k=>{if((+m[k]||0)>(+o[k]||0))o[k]=+m[k]});return o};
+async function newsPersist(seenSet,snz){
+  const now=Date.now(),seen=[...seenSet].slice(-80),sz={};Object.keys(snz).forEach(k=>{if(snz[k]>now)sz[k]=snz[k]});
+  try{storeSet('news_'+me.id,JSON.stringify(seen));storeSet('newsz_'+me.id,JSON.stringify(sz))}catch(e){}
+  try{await db.doc('users/'+me.id).update({newsSeen:seen,newsSnz:sz})}catch(e){}
+}
 function newsHomeHTML(){
   if(!me)return '';
-  const seen=newsSeen(),all=newsFor(),un=all.filter(n=>!seen.has(nkey(n))),l=newsAll?all:un;
+  const seen=newsSeen(),snz=newsSnz(),now=Date.now(),all=newsFor(),un=all.filter(n=>!seen.has(nkey(n))),l=newsAll?all:un.filter(n=>!((+snz[nkey(n)]||0)>now));
   if(!l.length)return '';
-  const card=n=>`<div class="card"><div class="top"><b>${esc(n.t)}</b>${seen.has(nkey(n))?'':'<span class="badge">جديد</span>'}</div><div>${esc(n.d)}</div><div class="mu">${when(n.at)}</div></div>`;
-  return `<div style="border:2px solid #3b82f6;background:rgba(59,130,246,.10);border-radius:16px;padding:10px;margin-bottom:12px"><div class="sec"><b>🆕 ${newsAll?'كل المميزات الجديدة':'مميزات جديدة لك'}</b> <span class="cnt">${l.length}</span></div>${l.map(card).join('')}<div class="row">${un.length?'<button class="p" data-a="newsok">فهمت ✓</button>':''}${newsAll?'<button data-a="newsall">إخفاء</button>':''}</div></div>`;
+  const card=n=>`<div class="card"><div class="top"><b>${esc(n.t)}</b>${seen.has(nkey(n))?'':'<span class="badge">جديد</span>'}</div><div style="white-space:pre-wrap">${esc(n.d)}</div><div class="mu">${when(n.at)}</div>${seen.has(nkey(n))?'':`<div class="row"><button class="p" data-a="newsok" data-k="${esc(nkey(n))}">فهمت ✓</button><button data-a="newslater" data-k="${esc(nkey(n))}">⏰ ذكّرني لاحقًا</button></div>`}</div>`;
+  return `<div style="border:2px solid #3b82f6;background:rgba(59,130,246,.10);border-radius:16px;padding:10px;margin-bottom:12px"><div class="sec"><b>🆕 ${newsAll?'كل المميزات الجديدة':'مميزات جديدة لك'}</b> <span class="cnt">${l.length}</span></div>${l.map(card).join('')}<div class="row">${l.filter(n=>!seen.has(nkey(n))).length>1?'<button data-a="newsok" data-k="all">فهمت للكل</button>':''}${newsAll?'<button data-a="newsall">إخفاء</button>':''}</div></div>`;
 }
 function newsMgrHTML(){
   const l=newsAllList();
@@ -725,6 +732,21 @@ function pollHomeHTML(){
   if(!l.length)return '';
   const one=p=>p.multi?`<div class="card"><div class="top"><b>${esc(p.q)}</b></div><div class="mu">اختيار متعدد · أنشأه ${esc(nm(p.by))}${(+p.endsAt>0)?' · ينتهي بعد '+dur(p.endsAt-Date.now()):''}</div><div class="row"><button class="p" data-a="tab" data-k="polls">🗳 افتح التصويت وشارك</button></div></div>`:pollCardHTML(p);
   return `<div style="border:2px solid #e8a317;background:rgba(232,163,23,.13);border-radius:16px;padding:10px;margin-bottom:12px;animation:pollPulse 2s infinite"><div class="sec" style="font-size:1.1em;margin-bottom:6px"><b>🗳 تصويت ينتظرك</b> <span class="cnt">${l.length}</span></div><div class="mu" style="margin-bottom:4px">صوّتك يهمّ، اضغط على اختيارك:</div>${l.map(one).join('')}</div>`;
+}
+function touchSeen(){
+  try{
+    if(!me||document.visibilityState!=='visible')return;
+    const now=Date.now();if(now-lastTouch<10*60e3)return;lastTouch=now;
+    db.doc('presence/'+me.id).update({at:now,role:me.role}).catch(()=>{});
+  }catch(e){}
+}
+function lastSeenHTML(){
+  const l=users.filter(u=>isAct(u)&&u.role!=='admin').map(u=>({u,t:presence[u.id]||0})).sort((a,b)=>a.t-b.t);
+  if(!l.length)return '<div class="mu">لا يوجد أعضاء</div>';
+  const now=Date.now();
+  return '<div class="mu">مرتبين من الأقدم دخولاً إلى الأحدث. يسجَّل الدخول لما يفتح الشخص التطبيق ويكون ظاهر على شاشته (يتحدث كل 10 دقائق تقريباً).</div>'+l.map(({u,t})=>{
+    const ago=t?now-t:0,old=t&&ago>3*864e5;
+    return `<div class="card"><div class="top"><b>${esc(nm(u.id))}</b><span class="badge">${u.role==='sup'?'مشرف':'عضو'}</span></div><div class="${!t||old?'rd':''}">${t?(ago<120000?'🟢 الآن':'🕒 قبل '+dur(ago)):'لم يُسجَّل دخوله بعد'}</div>${t?`<div class="mu">${when(t)}</div>`:''}</div>`}).join('');
 }
 function pollAlerts(){
   if(!me||!polls.length)return;loadSeen();
@@ -844,6 +866,7 @@ function check(){
   runAwards();
   autoHonor();
   remindCheck();
+  touchSeen();
   pollAlerts();
   onceAlerts();
   appeals.forEach(a=>{
@@ -1653,6 +1676,7 @@ service cloud.firestore {
       body = (can('push') ? pushForm : '') + (me.role==='admin' ? fh2('pp_app','الاعتراضات','appeals') : '') + ((can('mapprove')||can('nrname')) ? fh2('pp_join','طلبات الانضمام وتغيير الأسماء','joins') : '') +
              (can('madd') ? '<h2>إضافة عضو</h2>' + addP : '') +
              (can('away') ? fh2('pp_away','طلبات الانسحاب المؤقت','aways') : '') +
+             (me.role==='admin' ? fsec('pp_seen','🕒 آخر دخول للجميع','<div id="lastSeenList"></div>',false) : '') +
              fh2('pp_mem','الأعضاء','members');
     }
   }else if(tab==='home'){
@@ -2686,6 +2710,8 @@ async function autoTopup(){
 function lists(){
   if(me&&!pushLogSub&&(me.role==='admin'||can('push'))){pushLogSub=db.collection('pushLog').onSnapshot(s=>{pushLogs=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.at||0)-(a.at||0));render()},()=>{})}
   if(me&&!blogSub&&(me.role==='admin'||can('pts'))){blogSub=db.collection('blog').onSnapshot(s=>{blogs=s.docs.map(d=>({id:d.id,...d.data()}));render()},()=>{})}
+  if(me&&me.role==='admin'&&!presSub){presSub=db.collection('presence').onSnapshot(s=>{presence={};s.docs.forEach(d=>{presence[d.id]=(d.data()||{}).at||0});put('#lastSeenList',lastSeenHTML())},()=>{})}
+  put('#lastSeenList',lastSeenHTML());
   put('#ledgerList',ledgerHTML());
   put('#newsMgr',newsMgrHTML());
   put('#pushLogList',pushLogHTML());
@@ -4044,7 +4070,8 @@ document.addEventListener('click',async e=>{
       if(NEWS.some(x=>x.id===d.id))await db.doc('news/'+d.id).set({deleted:true,v:Date.now()},{merge:true});else await db.doc('news/'+d.id).delete();
       audit('cfg','حذف ميزة: '+n.t);toast('تم الحذف');
     }
-    else if(a==='newsok'){try{storeSet('news_'+me.id,JSON.stringify(newsFor().map(nkey)))}catch(e){}}
+    else if(a==='newsok'){const sn=newsSeen(),keys=d.k==='all'?newsFor().filter(n=>!((+newsSnz()[nkey(n)]||0)>Date.now())).map(nkey):[d.k];keys.forEach(k=>sn.add(k));await newsPersist(sn,newsSnz())}
+    else if(a==='newslater'){const z=newsSnz();z[d.k]=Date.now()+NEWS_SNZ_MS;await newsPersist(newsSeen(),z);toast('راح تظهر لك بعد 3 ساعات')}
     else if(a==='stkset'||a==='stkcalc'){
       if(!(me.role==='admin'||can('pts')))return;
       const u=U(d.id);if(!u)return;const c=calcStreak(u.id);
