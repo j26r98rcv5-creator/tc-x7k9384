@@ -655,6 +655,26 @@ function onceAlerts(){
     });
   });
 }
+// ===== المميزات الجديدة (aud: member | sup | admin | all) =====
+let newsAll=false;
+const NEWS=[
+ {id:'n12',at:1796688000000,aud:'all',t:'🗳 التصويت',d:'لما ينزل تصويت موجّه لك يطلع في أعلى الرئيسية بشكل بارز، وتصوّت منه مباشرة. تلقى كل التصويتات في تبويب «التصويت».'},
+ {id:'n11',at:1796688000000,aud:'all',t:'🔔 سجل الإشعارات وتذكير الطلبات',d:'تبويب جديد يحفظ إشعاراتك، وتذكير دوري بأي طلب أو تقييم أو تصويت ينتظرك حتى لو التطبيق مقفل.'},
+ {id:'n10',at:1796688000000,aud:'member',t:'🎯 المهام العامة: صورة ووصف عند التسليم',d:'بعض المهام العامة تطلب صورة أو وصف عند «أنجزتها» (اختياري أو إجباري حسب المهمة). ووقتك يتوقف أول ما تسلّم لين المشرف يراجع، فما تتأخر وأنت منتظر.'},
+ {id:'n9',at:1796688000000,aud:'member',t:'⏰ المدة الخاصة وخصم التأخير',d:'المشرف ممكن يعطيك مدة خاصة لمهمة عامة. ولو سلّمت متأخر قد يخصم جزء من نقاطها عند الاعتماد، وتشوف الخصم في سجل نقاطك.'},
+ {id:'n8',at:1796688000000,aud:'sup',t:'🎯 مهام عامة موجّهة لك',d:'المالك يقدر يرسل لك مهام عامة. تقبلها من «لمرة واحدة» أو من الرئيسية وتسلّمها، ولما تُعتمد تنضاف نقاطها لرصيدك الشخصي ولرصيد توزيعك.'},
+ {id:'n7',at:1796688000000,aud:'sup',t:'✅ اعتماد كامل أو مع خصم + تعديل المهام',d:'إذا سلّم عضو متأخر يظهر لك «اعتماد كامل» و«اعتماد مع خصم» والمبلغ المقترح تعدّله. وتقدر تعدّل المهمة العامة (العنوان والنقاط والمدة لكل شخص والفئة) من «✏️ تعديل المهمة».'},
+ {id:'n6',at:1796688000000,aud:'admin',t:'📒 حركة الرصيد وسجل الإشعارات المرسلة',d:'تبويب «حركة الرصيد» يعرض كل تغيير في نقاط الأعضاء والمشرفين ورصيد التوزيع مع فلاتر، وتحت إرسال الإشعارات سجل لكل ما أُرسل ومن أرسله.'}
+];
+const newsFor=()=>NEWS.filter(n=>n.aud==='all'||(me&&me.role==='member'?n.aud==='member':(n.aud==='sup'||(me&&me.role==='admin'&&n.aud==='admin'))));
+const newsSeen=()=>{try{return new Set(JSON.parse(storeGet('news_'+(me?me.id:''))||'[]'))}catch(e){return new Set()}};
+function newsHomeHTML(){
+  if(!me)return '';
+  const seen=newsSeen(),all=newsFor(),un=all.filter(n=>!seen.has(n.id)),l=newsAll?all:un;
+  if(!l.length)return '';
+  const card=n=>`<div class="card"><div class="top"><b>${n.t}</b>${seen.has(n.id)?'':'<span class="badge">جديد</span>'}</div><div>${esc(n.d)}</div><div class="mu">${when(n.at)}</div></div>`;
+  return `<div style="border:2px solid #3b82f6;background:rgba(59,130,246,.10);border-radius:16px;padding:10px;margin-bottom:12px"><div class="sec"><b>🆕 ${newsAll?'كل المميزات الجديدة':'مميزات جديدة لك'}</b> <span class="cnt">${l.length}</span></div>${l.map(card).join('')}<div class="row">${un.length?'<button class="p" data-a="newsok">فهمت ✓</button>':''}${newsAll?'<button data-a="newsall">إخفاء</button>':''}</div></div>`;
+}
 function pollHomeHTML(){
   if(!me)return '';
   const l=polls.filter(p=>!pollClosed(p)&&canVotePoll(p,me)&&!myPollVote(p).length).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
@@ -1367,8 +1387,8 @@ function layPanelHTML(keys,lab){
 function homeAssemble(S,role){
   const lab=HOME_LBL[role],lay=layGet(),fo=lay.fold||{};
   const keys=layApply(Object.keys(lab),lay.home,k=>k);
-  const top=layEdit?layPanelHTML(keys,lab):`<div class="row" style="justify-content:space-between;margin-bottom:12px"><button data-a="layedit">🔀 ترتيب الرئيسية والشريط</button><button class="p" data-a="refreshApp">🔄 تحديث التطبيق</button></div>`;
-  return top+pollHomeHTML()+keys.map(k=>S[k]?`<div class="hs${fo[k]===1?' cl':''}" data-hs="${k}">${S[k]}</div>`:'').join('');
+  const top=layEdit?layPanelHTML(keys,lab):`<div class="row" style="justify-content:space-between;margin-bottom:12px"><button data-a="layedit">🔀 ترتيب الرئيسية والشريط</button><button data-a="newsall">🆕 المميزات</button><button class="p" data-a="refreshApp">🔄 تحديث التطبيق</button></div>`;
+  return top+pollHomeHTML()+newsHomeHTML()+keys.map(k=>S[k]?`<div class="hs${fo[k]===1?' cl':''}" data-hs="${k}">${S[k]}</div>`:'').join('');
 }
 document.addEventListener('click',e=>{
   const h=e.target.closest('.fsec>.fh');
@@ -3914,6 +3934,8 @@ document.addEventListener('click',async e=>{
       document.querySelectorAll('.pushUc').forEach(c=>c.checked=false);
       toast('تمت إضافة الإشعار للإرسال ✓');
     }
+    else if(a==='newsall'){newsAll=!newsAll}
+    else if(a==='newsok'){try{storeSet('news_'+me.id,JSON.stringify(newsFor().map(n=>n.id)))}catch(e){}}
     else if(a==='ledMore'){lgF.lim+=100;put('#ledgerList',ledgerHTML())}
     else if(a==='bedpanel'){ed['be'+d.id]=!ed['be'+d.id]}
     else if(a==='botpanel'){const k='bt'+d.id+':'+d.u;ed[k]=!ed[k]}
