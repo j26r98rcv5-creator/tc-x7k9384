@@ -47,7 +47,14 @@ const canTakeOnce = (b, u) => {
 };
 const RECENT = 24 * 3600e3;
 
-export function buildEvents(users, tasks, cfg, now, once = []) {
+const ratModes = cfg => { const v = cfg && cfg.ratNotif; return Array.isArray(v) ? v : v === undefined ? ['low'] : v === 'off' ? [] : [v]; };
+const ratHit = (x, m) => {
+  if (!m.length || !x.undo) return false;
+  const nv = +x.undo.nv || 0, ov = +x.undo.old || 0;
+  return m.includes('all') || nv === 0 || (m.includes('low') && nv < 5) || (m.includes('drop') && ov > 0 && nv < ov);
+};
+
+export function buildEvents(users, tasks, cfg, now, once = [], audits = []) {
   const ev = [];
   const act = users.filter(isAct);
   const byId = new Map(users.map(u => [u.id, u]));
@@ -116,6 +123,15 @@ export function buildEvents(users, tasks, cfg, now, once = []) {
           for (const m of mgrIds) if (m !== x.uid) push(m, 'olm' + tk + ':' + x.at, 'تأخر ' + who + ' في المهمة العامة: ' + title, 'olm' + tk);
         }
       }
+    }
+  }
+  // ===== تغييرات تقييمات المشرفين (للمالك) =====
+  const rm = ratModes(cfg);
+  if (rm.length) {
+    for (const x of audits) {
+      if (x.cat !== 'rate' || x.rv !== false || !ratHit(x, rm) || !(x.at > 0) || now - x.at >= RECENT) continue;
+      for (const a of act.filter(u => u.role === 'admin'))
+        push(a.id, 'ra' + x.id, '⭐ ' + (x.byName || 'مشرف') + ': ' + (x.text || ''), 'ra' + x.id);
     }
   }
   return ev;

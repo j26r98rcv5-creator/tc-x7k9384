@@ -12,6 +12,7 @@ const now = Date.now();
 const all = async c => (await db.collection(c).get()).docs.map(d => ({ id: d.id, ...d.data() }));
 const [users, tasks, onceList, pollList, tokenDocs, cfgSnap] = await Promise.all([all('users'), all('tasks'), all('once'), all('polls').catch(() => []), all('fcmTokens'), db.doc('cfg/main').get()]);
 const cfg = cfgSnap.exists ? cfgSnap.data() : {};
+const auditList = (await db.collection('audit').where('at', '>', now - 24 * 3600e3).get().catch(() => ({ docs: [] }))).docs.map(d => ({ id: d.id, ...d.data() }));
 
 const tokens = new Map();
 for (const t of tokenDocs) {
@@ -51,7 +52,7 @@ for (const d of queue) {
 }
 
 // 2) الإشعارات التلقائية (مع منع التكرار)
-const events = buildEvents(users, tasks, cfg, now, onceList);
+const events = buildEvents(users, tasks, cfg, now, onceList, auditList);
 const sid = e => createHash('sha1').update(e.uid + '|' + e.key).digest('hex').slice(0, 40);
 const refs = events.map(e => db.collection('pushSent').doc(sid(e)));
 const exist = new Set();
