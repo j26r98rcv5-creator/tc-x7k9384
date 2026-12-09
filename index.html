@@ -894,12 +894,10 @@ function check(){
   touchSeen();
   pollAlerts();
   onceAlerts();
-  if(me.role==='admin'&&(cfg.ratNotif||'low')!=='off'){
-    const rm=cfg.ratNotif||'low';
+  if(me.role==='admin'){
+    const rm=ratModes();
     audits.filter(x=>x.cat==='rate'&&x.rv===false&&x.undo&&x.at>Date.now()-3*864e5).forEach(x=>{
-      const nv=+x.undo.nv||0,ov=+x.undo.old||0;
-      const hit=rm==='all'||nv===0||(rm==='low'&&nv<5)||(rm==='drop'&&ov>0&&nv<ov);
-      if(hit)onc('ra'+x.id,'⭐ '+(x.byName||'مشرف')+': '+x.text,nv<5);
+      if(ratHit(x,rm))onc('ra'+x.id,'⭐ '+(x.byName||'مشرف')+': '+x.text,(+x.undo.nv||0)<5);
     });
   }
   appeals.forEach(a=>{
@@ -1301,6 +1299,8 @@ function fbHTML(){
   if(!arr.length)return '<div class="mu">لا توجد اقتراحات أو مشاكل بعد</div>';
   return arr.map(f=>{const pr=f.type==='problem';return `<div class="card${f.status==='new'?' cur':''}"><b>${pr?'⚠️ مشكلة':'💡 اقتراح'}</b> <span class="mu">· ${esc(nm(f.uid))} · ${when(f.at||0)}${f.status==='seen'?' · ✅ تمت المراجعة':''}</span><div style="white-space:pre-wrap;margin-top:6px">${esc(f.text)}</div>${f.img?`<img src="${esc(f.img)}" style="max-width:100%;border-radius:10px;margin-top:6px">`:''}<div class="row" style="margin-top:6px">${f.status==='seen'?`<button data-a="fbSeen" data-id="${esc(f.id)}" data-s="new">إرجاع كجديد</button>`:`<button class="p" data-a="fbSeen" data-id="${esc(f.id)}" data-s="seen">تمت المراجعة</button>`}${me.role==='admin'?`<button class="d" data-a="fbDel" data-id="${esc(f.id)}">حذف</button>`:''}</div></div>`}).join('');
 }
+const ratModes=()=>{const v=cfg.ratNotif;return Array.isArray(v)?v:v===undefined?['low']:v==='off'?[]:[v]};
+const ratHit=(x,m)=>{if(!m.length||!x.undo)return false;const nv=+x.undo.nv||0,ov=+x.undo.old||0;return m.includes('all')||nv===0||(m.includes('low')&&nv<5)||(m.includes('drop')&&ov>0&&nv<ov)};
 const AUD_GO={rate:'ratings',pts:'points',pen:'punish',task:'tasks',mem:'people',shop:'shop',rev:'tasks',del:'tasks',push:'notif',cfg:'settings'};
 const audBtns=x=>`<div class="row" style="margin-top:6px"><button class="p" data-a="audrv" data-id="${esc(x.id)}">✔ تمت المراجعة</button>${x.undo&&!x.undone?`<button data-a="audundo" data-id="${esc(x.id)}">↩ إرجاع</button>`:''}<button data-go="${AUD_GO[x.cat]||'tasks'}">✏️ تعديل</button></div>`;
 function auditHomeHTML(){
@@ -2406,7 +2406,7 @@ function adminCfgHTML(){
     row('مدة السماح بتعديل التقييم بعد وضعه، بالدقائق (0 = لا تعديل). المالك وحده يعدّل أو يحذف أي تقييم دائمًا:','rateEditMin',cfg.rateEditMin??60)+
     row('مدة بقاء المهام المنتهية في «الماضية» بالأيام (0 = لا تُحذف تلقائيًا):','pastDays',cfg.pastDays??30)+
     row('النقاط الافتراضية المقترحة لقبول الانسحاب المؤقت (قابلة للتعديل عند قبول كل طلب، 0 = مجاني):','awayPrice',cfg.awayPrice||0)+
-    `<div class="mu" style="margin-top:8px">🔔 إشعاري لما مشرف يضع أو يغيّر تقييم عضو:</div><div class="tabs" style="margin:6px 0 10px">${[['off','إيقاف'],['low','لما التقييم ناقص (أقل من 5)'],['drop','لما ينزّل تقييمًا سابقًا'],['all','كل تقييم']].map(([v,l])=>`<button class="${(cfg.ratNotif||'low')===v?'on':''}" data-a="cfg" data-k="ratNotif" data-v="${v}">${l}</button>`).join('')}</div>`+
+    `<div class="mu" style="margin-top:8px">🔔 إشعاري لما مشرف يضع أو يغيّر تقييم عضو:</div><div class="tabs" style="margin:6px 0 4px">${[['low','لما التقييم ناقص (أقل من 5)'],['drop','لما ينزّل تقييمًا سابقًا'],['all','كل تقييم']].map(([v,l])=>`<button class="${ratModes().includes(v)?'on':''}" data-a="ratn" data-v="${v}">${l}</button>`).join('')}</div><div class="mu" style="margin-bottom:10px">تقدر تختار أكثر من خيار. لو ما اخترت شي يتوقف الإشعار.</div>`+
     row('⏰ تذكير دوري بالطلبات المعلّقة (تقييم، مراجعة، موافقة، طلب تسليم) كل كم دقيقة (0 = إيقاف):','remindMin',cfg.remindMin??60)+
     `<hr style="border:0;border-top:1px dashed var(--bd);margin:10px 0">`+
     `<div class="mu"><b>🔔 إعداد إشعارات الدفع (FCM Web Push):</b></div>`+
@@ -3405,6 +3405,7 @@ document.addEventListener('click',async e=>{
     }
     else if(a==='pcx'){ed['pc'+d.id]=!ed['pc'+d.id]}
     else if(a==='pcper'){pcPer=d.k}
+    else if(a==='ratn'){const c=ratModes(),nx=c.includes(d.v)?c.filter(z=>z!==d.v):[...c,d.v];await db.doc('cfg/main').set({ratNotif:nx},{merge:true})}
     else if(a==='audcat'){audCat=d.k;audMax=60}
     else if(a==='audrv'){await db.doc('audit/'+d.id).update({rv:true});toast('تمت المراجعة ✓')}
     else if(a==='audrvall'){for(const x of audits.filter(z=>z.rv===false))await db.doc('audit/'+x.id).update({rv:true});toast('تمت مراجعة الكل ✓')}
