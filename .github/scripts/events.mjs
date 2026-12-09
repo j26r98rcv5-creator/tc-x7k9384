@@ -50,8 +50,8 @@ const RECENT = 24 * 3600e3;
 const ratModes = cfg => { const v = cfg && cfg.ratNotif; return Array.isArray(v) ? v : v === undefined ? ['low'] : v === 'off' ? [] : [v]; };
 const ratHit = (x, m) => {
   if (!m.length || !x.undo) return false;
-  const nv = +x.undo.nv || 0, ov = +x.undo.old || 0;
-  return m.includes('all') || nv === 0 || (m.includes('low') && nv < 5) || (m.includes('drop') && ov > 0 && nv < ov);
+  const u = x.undo, h = u.rn !== undefined, rn = h ? +u.rn : (+u.nv || 0), ro = h ? +u.ro : (+u.old || 0);
+  return m.includes('all') || (m.includes('low') && rn < 5 - 1e-9) || (m.includes('drop') && ro > 0 && rn < ro - 1e-9);
 };
 
 export function buildEvents(users, tasks, cfg, now, once = [], audits = []) {
