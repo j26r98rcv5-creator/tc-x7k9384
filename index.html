@@ -656,6 +656,26 @@ function pollCardHTML(p){
   ${canV&&voted&&!p.multi?'<div class="mu">تقدر تغيّر تصويتك قبل الإغلاق</div>':''}
   ${mgr?`<div class="row">${!closed?`<button data-a="pollclose" data-id="${esc(p.id)}">إغلاق التصويت</button>`:''}<button class="d" data-a="polldel" data-id="${esc(p.id)}">حذف</button></div>`:''}</div>`;
 }
+function pollSummaryHTML(){
+  if(!me)return '';
+  const l=polls.filter(p=>!pollClosed(p)&&canSeePoll(p)).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
+  if(!l.length)return '';
+  const row=p=>{
+    const votes=p.votes||{},opts=p.opts||[],mgr=pollMgr(p),voted=!mgr&&myPollVote(p).length>0;
+    const cast=Object.entries(votes).filter(([k,v])=>Array.isArray(v)&&v.length),tot=cast.length;
+    const elig=users.filter(u=>isAct(u)&&canVotePoll(p,u)).length;
+    const showRes=mgr||((p.showRes||'live')==='live'&&voted);
+    let lead='';
+    if(showRes&&tot){
+      const cnt=opts.map((_,i)=>cast.filter(([k,v])=>v.includes(i)).length),mx=Math.max(...cnt),w=opts.filter((_,i)=>cnt[i]===mx);
+      lead='<div class="mu">'+(w.length>1?'تعادل بين: ':'الأعلى: ')+esc(w.slice(0,3).join('، '))+' · '+mx+' صوت</div>';
+    }
+    const st=mgr?'':(voted?'✅ صوّتّ':'⏳ لم تصوّت بعد');
+    const left=(+p.endsAt>0)?' · ينتهي بعد '+dur(p.endsAt-Date.now()):'';
+    return `<div class="sr" style="flex-direction:column;align-items:stretch"><div><b>${esc(p.q)}</b></div><div class="mu">صوّت ${tot} من ${elig}${st?' · '+st:''}${left}</div>${lead}</div>`;
+  };
+  return `<div class="card sum"><div class="sec">🗳 ملخص التصويتات <span class="cnt">${l.length}</span></div>${l.map(row).join('')}<div class="row"><button data-a="tab" data-k="polls">فتح التصويت</button></div></div>`;
+}
 function pollListHTML(){
   const l=polls.filter(canSeePoll).sort((a,b)=>(pollClosed(a)-pollClosed(b))||((b.createdAt||0)-(a.createdAt||0)));
   return l.length?l.map(pollCardHTML).join(''):'<div class="mu">لا توجد تصويتات</div>';
@@ -1439,8 +1459,8 @@ function penReqStaffHTML(){
 }
 
 const HOME_LBL={
-  staff:{tiles:'الملخص والاختصارات',pend:'طلبات تنتظر موافقتك',rate:'تقييمات باقية عليك',act:'مهام شغّالة الآن',bal:'الأرصدة',att:'تنبيهات',top:'متصدرو الأسبوع',rec:'آخر التسليمات'},
-  member:{once:'🎯 مهام عامة متاحة (لمرة واحدة)',tiles:'الملخص',alerts:'تحتاج انتباهك',rate:'تقييمات باقية عليك',mine:'مهامي الآن',next:'قادمة إليّ',my:'طلباتي المعلّقة'}
+  staff:{polls:'🗳 ملخص التصويتات',tiles:'الملخص والاختصارات',pend:'طلبات تنتظر موافقتك',rate:'تقييمات باقية عليك',act:'مهام شغّالة الآن',bal:'الأرصدة',att:'تنبيهات',top:'متصدرو الأسبوع',rec:'آخر التسليمات'},
+  member:{polls:'🗳 ملخص التصويتات',once:'🎯 مهام عامة متاحة (لمرة واحدة)',tiles:'الملخص',alerts:'تحتاج انتباهك',rate:'تقييمات باقية عليك',mine:'مهامي الآن',next:'قادمة إليّ',my:'طلباتي المعلّقة'}
 };
 function layGet(){try{if(!me)return {};const o=JSON.parse(storeGet('lay'+me.id)||'{}');return o&&typeof o==='object'?o:{}}catch(e){return {}}}
 function laySet(o){try{if(me)storeSet('lay'+me.id,JSON.stringify(o))}catch(e){}}
@@ -1561,13 +1581,13 @@ function shell(v){
   const pushOthers=users.filter(u=>isAct(u)&&u.id!==me.id);
   const pushChk=u=>'<label class="row" style="margin:2px 0"><input type="checkbox" class="pushUc" value="'+esc(u.id)+'"> '+esc(nm(u.id))+(u.role==='admin'?' (المالك)':u.role!=='member'?' (مشرف)':'')+'</label>';
   const pushUsers='<div class="mu">اختر شخصًا أو أكثر:</div>'+(pushOthers.some(u=>u.role==='member')?'<div class="mu"><b>الأعضاء</b></div>'+pushOthers.filter(u=>u.role==='member').map(pushChk).join(''):'')+(pushOthers.some(u=>u.role!=='member')?'<div class="mu"><b>المشرفون</b></div>'+pushOthers.filter(u=>u.role!=='member').map(pushChk).join(''):'')+'<div class="row"><button data-a="pushAllU">تحديد الكل</button><button data-a="pushNoneU">إلغاء التحديد</button></div>';
-  const pushForm=`<h2>📢 إرسال إشعار</h2><div class="card">
+  const pushForm=fsec('push_form','📢 إرسال إشعار',`<div class="card">
    <div class="row"><input id="pushT" placeholder="عنوان الإشعار" maxlength="80" style="flex:1"></div>
    <div class="row"><textarea id="pushB" placeholder="محتوى الإشعار" maxlength="300" rows="3" style="flex:1;width:100%"></textarea></div>
    <div class="row"><span>إلى:</span><select id="pushA"><option value="all">الجميع (أعضاء ومشرفون)</option><option value="members">الأعضاء فقط</option><option value="sups">المشرفون فقط</option><option value="user">أشخاص محددون</option></select></div>
    <div id="pushU" class="card" style="display:none;max-height:260px;overflow:auto">${pushUsers}</div>
    <div class="mu">يصل الإشعار حتى لو كان التطبيق مغلقًا، خلال دقائق قليلة.</div>
-   <div class="row"><button class="p" data-a="sendPush">إرسال</button></div></div><h2>📤 سجل الإشعارات المرسلة</h2><div id="pushLogList"></div>`;
+   <div class="row"><button class="p" data-a="sendPush">إرسال</button></div></div>`,false,true)+fsec('push_log','📤 سجل الإشعارات المرسلة','<div id="pushLogList"></div>',false,true);
   const addP=`<div class="card"><h3>إضافة عضو</h3><div class="row"><input id="un" placeholder="اسم المستخدم"><input id="unick" placeholder="اللقب الظاهر (اختياري)"><input id="up" type="text" placeholder="كلمة السر"><button class="p" data-a="addu">إضافة</button></div></div>`;
   const addS=`<div class="card"><div class="row"><input id="sn" placeholder="الاسم"><input id="sp" type="text" placeholder="كلمة السر"></div><div class="mu">الصلاحيات:</div>${Object.keys(PERMS).map(k=>`<label class="row"><input type="checkbox" data-pk="${k}"${['pw','mperm','punish','pts','shop','orders','nick','tdelete','mdel','rcrit','pause','reset','push','fbview'].includes(k)?'':' checked'}> ${PERMS[k]}</label>`).join('')}<button class="p" data-a="addsup">إضافة المشرف</button></div>`;
   const propForm=`<h2>اقتراح مهمة</h2><div class="card"><div class="row"><input id="qt" placeholder="عنوان المهمة" style="flex:1"></div>
@@ -2595,7 +2615,7 @@ function staffHomeHTML(){
   rec.sort((a,b)=>b[1].end-a[1].end);
   if(rec.length)h+=`<div class="card sum"><div class="sec">🕘 آخر التسليمات</div>${rec.slice(0,5).map(([t,e])=>`<div class="sr">${e.late?'⚠️':'✓'} <span style="flex:1">${W(nm(e.uid))} سلّم «${esc(t.title)}»</span><span class="mu">${when(e.end)}</span></div>`).join('')}</div>`;
   S.rec=h;
-  return homeAssemble(S,'staff');
+  S.polls=pollSummaryHTML();return homeAssemble(S,'staff');
 }
 
 function memberAlerts(){
@@ -2671,7 +2691,7 @@ function memberHomeHTML(){
   appeals.filter(a=>a.uid===me.id&&a.status==='pending').forEach(a=>my.push(a.kind==='penreq'?'⚖️ طلب العقوبة بانتظار القرار':'📣 اعتراضك بانتظار قرار المالك'));
   if(my.length)h+=`<div class="card sum"><div class="sec">طلباتي المعلّقة</div>${my.map(x=>`<div class="sr">${x}</div>`).join('')}</div>`;
   S.my=h;
-  return homeAssemble(S,'member');
+  S.polls=pollSummaryHTML();return homeAssemble(S,'member');
 }
 
 document.addEventListener('click',e=>{
