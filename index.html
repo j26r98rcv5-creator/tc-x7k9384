@@ -331,8 +331,8 @@ function brandFileToData(file){
 }
 applyBrand();
 const AUD_CATS={push:'📢 إشعارات',cfg:'⚙️ إعدادات',del:'🗑 حذف',pts:'💰 رصيد',pen:'⚖️ عقوبات',rate:'⭐ تقييم',mem:'👥 أعضاء',task:'📋 مهام',shop:'🛒 المتجر',rev:'✅ مراجعة واعتماد'};
-function audit(cat,text){
-  if(!me||me.role!=='sup'||!db)return;
+function audit(cat,text,force){
+  if(!me||(me.role!=='sup'&&!(force&&me.role==='admin'))||!db)return;
   try{db.collection('audit').add({by:me.id,byName:me.name,cat,text:String(text).slice(0,400),at:Date.now()}).catch(()=>{})}catch(e){}
 }
 
@@ -4056,19 +4056,19 @@ document.addEventListener('click',async e=>{
       const t=(($('#nwT')||{}).value||'').trim().slice(0,120),ds=(($('#nwD')||{}).value||'').trim().slice(0,600),ad=$('#nwA').value;
       if(!t)return toast('اكتب عنوان الميزة');if(!ds)return toast('اكتب وصف الميزة');
       const now=Date.now();await db.collection('news').add({t,d:ds,aud:ad,at:now,v:now,by:me.id,custom:true});
-      $('#nwT').value='';$('#nwD').value='';audit('cfg','أضاف ميزة جديدة: '+t);toast('تمت الإضافة ✓');
+      $('#nwT').value='';$('#nwD').value='';audit('cfg','أضاف ميزة جديدة: '+t,true);toast('تمت الإضافة ✓');
     }
     else if(a==='newssave'){
       const t=((fi('data-nt',d.id)||{}).value||'').trim().slice(0,120),ds=((fi('data-nd',d.id)||{}).value||'').trim().slice(0,600),ad=(fi('data-na',d.id)||{}).value||'all';
       if(!t||!ds)return toast('العنوان والوصف مطلوبان');
       await db.doc('news/'+d.id).set({t,d:ds,aud:ad,v:Date.now(),deleted:false},{merge:true});
-      newsEd=null;audit('cfg','عدّل ميزة: '+t);toast('تم الحفظ ✓');
+      newsEd=null;audit('cfg','عدّل ميزة: '+t,true);toast('تم الحفظ ✓');
     }
     else if(a==='newsdel'){
       const n=newsAllList().find(x=>x.id===d.id);if(!n)return;
       if(!await askConfirm('هل أنت متأكد من حذف «'+n.t+'»؟ ما راح تظهر لأحد.',{danger:true}))return;
       if(NEWS.some(x=>x.id===d.id))await db.doc('news/'+d.id).set({deleted:true,v:Date.now()},{merge:true});else await db.doc('news/'+d.id).delete();
-      audit('cfg','حذف ميزة: '+n.t);toast('تم الحذف');
+      audit('cfg','حذف ميزة: '+n.t,true);toast('تم الحذف');
     }
     else if(a==='newsok'){const sn=newsSeen(),keys=d.k==='all'?newsFor().filter(n=>!((+newsSnz()[nkey(n)]||0)>Date.now())).map(nkey):[d.k];keys.forEach(k=>sn.add(k));await newsPersist(sn,newsSnz())}
     else if(a==='newslater'){const z=newsSnz();z[d.k]=Date.now()+NEWS_SNZ_MS;await newsPersist(newsSeen(),z);toast('راح تظهر لك بعد 3 ساعات')}
