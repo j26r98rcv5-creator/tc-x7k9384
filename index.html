@@ -900,6 +900,11 @@ function check(){
       if(ratHit(x,rm))onc('ra'+x.id,'⭐ '+(x.byName||'مشرف')+': '+x.text,true);
     });
   }
+  if(me.role==='sup'||me.role==='admin')tasks.forEach(t=>(t.history||[]).forEach((e,i)=>{
+    const r=e.rsn;if(!r)return;
+    if(me.role==='sup'&&r.req&&!r.text&&r.req.sup===me.id)onc('rq'+t.id+':'+i+':'+r.req.at,'📝 المالك يطلب سبب تقييمك لـ '+nm(e.uid)+' في «'+t.title+'»',true);
+    if(me.role==='admin'&&r.text&&!r.appr)onc('rs'+t.id+':'+i+':'+(r.tAt||0),'📝 '+nm(r.tBy)+' كتب سبب تقييم '+nm(e.uid)+' وينتظر اعتمادك',false);
+  }));
   appeals.forEach(a=>{
     if(a.kind==='penfix'){
       if(a.uid===me.id){
@@ -1302,8 +1307,30 @@ function fbHTML(){
 const ratModes=()=>{const v=cfg.ratNotif;return Array.isArray(v)?v:v===undefined?['low']:v==='off'?[]:[v]};
 const ratHit=(x,m)=>{if(!m.length||!x.undo)return false;const u=x.undo,h=u.rn!==undefined,rn=h?+u.rn:(+u.nv||0),ro=h?+u.ro:(+u.old||0);return m.includes('all')||(m.includes('low')&&rn<5-1e-9)||(m.includes('drop')&&ro>0&&rn<ro-1e-9)};
 const r2=v=>Math.round(v*100)/100;
+function rsnHTML(t,e,i,sup,aid){
+  const r=e.rsn,adm=me&&me.role==='admin',stf=adm||(me&&me.role==='sup');
+  if(!stf)return (r&&r.appr&&r.show&&r.text)?`<div class="mu" style="width:100%">📝 سبب التقييم: ${esc(r.text)}</div>`:'';
+  if(!r&&!(adm&&sup))return '';
+  const k=esc(t.id+':'+i),at=`data-t="${esc(t.id)}" data-i="${i}"`;
+  const st=r&&r.appr?(r.show?'✅ معتمد وظاهر للعضو':'✅ معتمد ومخفي عن العضو (للمشرفين والمالك فقط)'):r&&r.text?'⏳ بانتظار اعتماد المالك':r&&r.req?'⏳ طُلب السبب من '+esc(nm(r.req.sup)):'';
+  const mine=r&&r.req&&!r.text&&r.req.sup===me.id;
+  let h=`<div class="card" style="width:100%;margin:6px 0"><div class="mu">📝 سبب التقييم${r&&r.tBy?' — '+esc(nm(r.tBy)):''} <b>${st}</b></div>`;
+  if(adm||mine)h+=`<textarea data-rsn="${k}" rows="2" placeholder="اكتب السبب" style="width:100%">${esc(r&&r.text||'')}</textarea>`;
+  else if(r&&r.text)h+=`<div>${esc(r.text)}</div>`;
+  h+='<div class="row" style="margin-top:6px">';
+  if(mine)h+=`<button class="p" data-a="rsnsend" ${at}>إرسال السبب</button>`;
+  if(adm&&sup&&!(r&&r.req&&!r.text))h+=`<button data-a="rsnreq" ${at} data-s="${esc(sup)}">❓ اطلب السبب من ${esc(nm(sup))}</button>`;
+  if(adm)h+=`<button class="p" data-a="rsnok" ${at} data-show="1" data-aid="${esc(aid||'')}">✔ اعتماد وإظهار للعضو</button><button data-a="rsnok" ${at} data-show="0" data-aid="${esc(aid||'')}">✔ اعتماد بدون إظهار</button>`;
+  return h+'</div></div>';
+}
+function rsnPendHTML(){
+  if(!me||me.role!=='sup')return '';
+  const L=[];tasks.forEach(t=>(t.history||[]).forEach((e,i)=>{const r=e.rsn;if(r&&r.req&&!r.text&&r.req.sup===me.id)L.push(`<div class="mu" style="margin-top:6px">${esc(nm(e.uid))} — «${esc(t.title)}»</div>`+rsnHTML(t,e,i))}));
+  return L.length?`<div class="card sum"><div class="sec">📝 المالك يطلب سبب تقييمك <span class="cnt">${L.length}</span></div>${L.join('')}</div>`:'';
+}
 const AUD_GO={rate:'ratings',pts:'points',pen:'punish',task:'tasks',mem:'people',shop:'shop',rev:'tasks',del:'tasks',push:'notif',cfg:'settings'};
-const audBtns=x=>`<div class="row" style="margin-top:6px"><button class="p" data-a="audrv" data-id="${esc(x.id)}">✔ تمت المراجعة</button>${x.undo&&!x.undone?`<button data-a="audundo" data-id="${esc(x.id)}">↩ إرجاع</button>`:''}<button data-go="${AUD_GO[x.cat]||'tasks'}">✏️ تعديل</button></div>`;
+const audRsn=x=>{const u=x.undo;if(!u||u.k!=='rate'||u.p)return '';const t=tasks.find(z=>z.id===u.t),e=t&&t.history&&t.history[u.i];return e?rsnHTML(t,e,u.i,x.by,x.id):''};
+const audBtns=x=>audRsn(x)+`<div class="row" style="margin-top:6px"><button class="p" data-a="audrv" data-id="${esc(x.id)}">✔ تمت المراجعة</button>${x.undo&&!x.undone?`<button data-a="audundo" data-id="${esc(x.id)}">↩ إرجاع</button>`:''}<button data-go="${AUD_GO[x.cat]||'tasks'}">✏️ تعديل</button></div>`;
 function auditHomeHTML(){
   if(!me||me.role!=='admin')return '';
   const P=audits.filter(x=>x.rv===false);if(!P.length)return '';
@@ -1483,7 +1510,7 @@ function penReqStaffHTML(){
 }
 
 const HOME_LBL={
-  staff:{polls:'🗳 ملخص التصويتات',tiles:'الملخص والاختصارات',aud:'🔎 تغييرات المشرفين للمراجعة',pend:'طلبات تنتظر موافقتك',rate:'تقييمات باقية عليك',act:'مهام شغّالة الآن',bal:'الأرصدة',att:'تنبيهات',top:'متصدرو الأسبوع',rec:'آخر التسليمات'},
+  staff:{polls:'🗳 ملخص التصويتات',tiles:'الملخص والاختصارات',aud:'🔎 تغييرات المشرفين للمراجعة',rq:'📝 طلبات سبب التقييم',pend:'طلبات تنتظر موافقتك',rate:'تقييمات باقية عليك',act:'مهام شغّالة الآن',bal:'الأرصدة',att:'تنبيهات',top:'متصدرو الأسبوع',rec:'آخر التسليمات'},
   member:{polls:'🗳 ملخص التصويتات',once:'🎯 مهام عامة متاحة (لمرة واحدة)',tiles:'الملخص',alerts:'تحتاج انتباهك',rate:'تقييمات باقية عليك',mine:'مهامي الآن',next:'قادمة إليّ',my:'طلباتي المعلّقة'}
 };
 function layGet(){try{if(!me)return {};const o=JSON.parse(storeGet('lay'+me.id)||'{}');return o&&typeof o==='object'?o:{}}catch(e){return {}}}
@@ -2184,7 +2211,7 @@ function taskCard(t){
       : peerVisibleCrits.length
       ? `<div class="mu" style="width:100%">تقييم الزميل${e.pby?' ('+esc(nm(e.pby))+')':''}: ${peerVisibleCrits.map(c=>`${esc(c.name)}: ${(e.pratings&&e.pratings[c.id])||e.prate} ★`).join(' · ')}${e.pnote?' — '+esc(e.pnote):''}</div>`
       : '';
-    return `<div class="st"><b>${esc(nm(e.uid))}</b><span class="mu">${dur(e.end-e.start)}${e.late?' (تأخر)':''}</span><div style="width:100%">${critHtml||'<span class="mu">لا توجد بنود متاحة لصلاحيتك</span>'}</div>${can('rate')?`<input data-n="${id}" data-i="${i}" value="${esc(e.note||'')}" placeholder="ملاحظة" style="flex:1;min-width:120px">`:`<span class="mu">${esc(e.note||'')}</span>`}${peerSummary}</div>`;
+    return `<div class="st"><b>${esc(nm(e.uid))}</b><span class="mu">${dur(e.end-e.start)}${e.late?' (تأخر)':''}</span><div style="width:100%">${critHtml||'<span class="mu">لا توجد بنود متاحة لصلاحيتك</span>'}</div>${rsnHTML(t,e,i)}${can('rate')?`<input data-n="${id}" data-i="${i}" value="${esc(e.note||'')}" placeholder="ملاحظة" style="flex:1;min-width:120px">`:`<span class="mu">${esc(e.note||'')}</span>`}${peerSummary}</div>`;
   }).join('');
   return `<div class="card${t.urgent&&t.status!=='done'?' urg':''}"><div class="top"><b>${t.urgent&&t.status!=='done'?'🔥 ':''}${esc(t.title)}${t.loop?' 🔁':''}</b><span>${act?'<span class="wr">قيد التنفيذ</span>':sch?'<span class="wr">مجدولة</span>':'<span class="ok">مكتملة</span>'} ${canEd?`<button data-a="tedpanel" data-id="${id}">${open?'✖ إغلاق التعديل':'✏️ تعديل'}</button>`:''} ${can('tdelete')?`<button class="d" data-a="deltask" data-id="${id}">حذف</button>`:''}</span></div>${t.desc?`<div class="mu">${esc(t.desc)}</div>`:''}<div class="mu">مدة كل عضو: ${dur(t.durMs)}${(t.handoffDay!==undefined&&t.handoffDay!==null||t.handoffAt)?' · التسليم متاح '+(t.handoffDay!==undefined&&t.handoffDay!==null?weekLabel(t.handoffDay,t.handoffTime):when(t.handoffAt)):t.minMs?' · أقل مدة قبل التسليم: '+dur(t.minMs):''}${t.loop?' · تتكرر بلا نهاية':''}${t.review?' · تحتاج مراجعة المشرف':''}</div><div>${t.chain.map((c,i)=>`<span class="chip${act&&i===t.idx?' cur':''}">${esc(nm(c))}</span>`).join('')}</div>${(t.nsw||[]).map(w=>`<span class="mu"> 🔁 ${w.cover?((+w.in||1)>1?'بعد '+(+w.in)+' دورات':'الدورة القادمة')+': '+esc(nm(w.hold))+' يأخذ دوره ودور '+esc(nm(w.take)):'تبديل مجدول للدورة القادمة: '+esc(nm(w.a))+' ⇄ '+esc(nm(w.b))+(w.perm?' (دائم)':'')}</span>`).join('')}${Object.keys(t.cycleSkip||{}).filter(k=>t.cycleSkip[k]).map(k=>`<span class="mu"> 🎟️ محذوف من الدورة الحالية: ${esc(nm(k))}</span>`).join('')}${Object.entries(t.skip||{}).filter(([k,v])=>v>0).map(([k,v])=>`<span class="mu"> ⏸ ${esc(nm(k))} (${v})</span>`).join('')}${open&&canEd?`<div class="card" style="margin:8px 0"><div class="mu"><b>✏️ تعديل المهمة</b></div>${can('tmeta')?`<div class="row" style="margin-top:6px"><input data-ttitle="${id}" value="${esc(t.title)}" placeholder="اسم المهمة" style="flex:1;min-width:130px"><input data-tdesc="${id}" value="${esc(t.desc||'')}" placeholder="وصف المهمة" style="flex:1;min-width:150px"><button class="p" data-a="tmetasave" data-id="${id}">حفظ الاسم والوصف</button></div>`:''}${(act||sch)&&can('tedit')?`<div class="mu" style="margin-top:6px"><b>⏱ الأوقات</b></div><div class="row"><span class="mu">طريقة فتح التسليم:</span><select data-tmode="${id}"><option value="duration"${(t.handoffAt||t.handoffDay!==undefined&&t.handoffDay!==null)?'':' selected'}>بعد حد أدنى بالمدة</option><option value="datetime"${(t.handoffAt||t.handoffDay!==undefined&&t.handoffDay!==null)?' selected':''}>في يوم وساعة محددين</option></select></div><div class="row" data-tminrow="${id}" style="${(t.handoffAt||t.handoffDay!==undefined&&t.handoffDay!==null)?'display:none':''}"><span class="mu">أقل مدة قبل التسليم:</span><input type="number" min="0" step="any" data-tmv="${id}" value="${tv(t.minMs)[0]}" style="width:70px"><select data-tmu="${id}">${unitOpts(tv(t.minMs)[1])}</select></div><div class="row" data-tdaterow="${id}" style="${(t.handoffAt||t.handoffDay!==undefined&&t.handoffDay!==null)?'':'display:none'}"><span class="mu">السماح بالتسليم يوم:</span><select data-thday="${id}">${weekOpts(t.handoffDay!==undefined&&t.handoffDay!==null?t.handoffDay:(t.handoffAt?new Date(t.handoffAt).getDay():new Date().getDay()))}</select><span class="mu">الساعة:</span><input type="time" data-thtime="${id}" value="${t.handoffTime||(t.handoffAt?localDT(t.handoffAt).slice(11,16):'09:00')}"><span class="mu">يتكرر أسبوعيًا لكل عضو</span></div><div class="row"><span class="mu">مدة كل عضو (بعدها يُعتبر متأخر):</span><input type="number" min="0" step="any" data-tdv="${id}" value="${tv(t.durMs)[0]}" style="width:70px"><select data-tdu="${id}">${unitOpts(tv(t.durMs)[1])}</select></div><div class="row"><button class="p" data-a="ttimes" data-id="${id}">حفظ الأوقات</button></div><div class="mu">في وضع اليوم والساعة، يتاح زر التسليم عند الموعد المحدد، ويقوم العضو بالتسليم بنفسه. مدة كل عضو تبقى كما هي.</div>
 <div class="mu" style="margin-top:6px"><b>⏩ التسليم التلقائي عند عدم قبول التالي</b></div>
@@ -2641,7 +2668,7 @@ function staffHomeHTML(){
   rec.sort((a,b)=>b[1].end-a[1].end);
   if(rec.length)h+=`<div class="card sum"><div class="sec">🕘 آخر التسليمات</div>${rec.slice(0,5).map(([t,e])=>`<div class="sr">${e.late?'⚠️':'✓'} <span style="flex:1">${W(nm(e.uid))} سلّم «${esc(t.title)}»</span><span class="mu">${when(e.end)}</span></div>`).join('')}</div>`;
   S.rec=h;
-  S.aud=auditHomeHTML();S.polls=pollSummaryHTML();return homeAssemble(S,'staff');
+  S.aud=auditHomeHTML();S.rq=rsnPendHTML();S.polls=pollSummaryHTML();return homeAssemble(S,'staff');
 }
 
 function memberAlerts(){
@@ -3406,6 +3433,17 @@ document.addEventListener('click',async e=>{
     }
     else if(a==='pcx'){ed['pc'+d.id]=!ed['pc'+d.id]}
     else if(a==='pcper'){pcPer=d.k}
+    else if(a==='rsnreq'||a==='rsnsend'||a==='rsnok'){
+      const t=tasks.find(z=>z.id===d.t);if(!t)return;const h=t.history.map(z=>({...z})),ix=+d.i,o=h[ix].rsn||{};
+      if(a==='rsnreq'){h[ix].rsn={...o,req:{by:me.id,sup:d.s,at:Date.now()}}}
+      else{
+        const el=document.querySelector('[data-rsn="'+d.t+':'+ix+'"]'),tx=(el?el.value:'').trim().slice(0,400);
+        if(tx.length<2)return toast('اكتب السبب');
+        h[ix].rsn=a==='rsnsend'?{...o,text:tx,tBy:me.id,tAt:Date.now()}:{...o,text:tx,tBy:o.tBy||me.id,tAt:o.tAt||Date.now(),appr:true,show:d.show==='1',aAt:Date.now()};
+        if(a==='rsnok'&&d.aid)await db.doc('audit/'+d.aid).update({rv:true}).catch(()=>{});
+      }
+      await db.doc('tasks/'+t.id).update({history:h});
+      toast(a==='rsnreq'?'أُرسل الطلب للمشرف':a==='rsnsend'?'أُرسل السبب للمالك':'تم الاعتماد ✓')}
     else if(a==='ratn'){const c=ratModes(),nx=c.includes(d.v)?c.filter(z=>z!==d.v):[...c,d.v];await db.doc('cfg/main').set({ratNotif:nx},{merge:true})}
     else if(a==='audcat'){audCat=d.k;audMax=60}
     else if(a==='audrv'){await db.doc('audit/'+d.id).update({rv:true});toast('تمت المراجعة ✓')}
