@@ -125,6 +125,17 @@ export function buildEvents(users, tasks, cfg, now, once = [], audits = []) {
       }
     }
   }
+  // ===== طلب سبب التقييم (من المالك للمشرف) وجواب المشرف =====
+  for (const t of tasks) (t.history || []).forEach((e, i) => {
+    const r = e.rsn; if (!r) return;
+    const sup = r.req && byId.get(r.req.sup);
+    if (r.req && !r.text && sup && isAct(sup) && now - (r.req.at || 0) < RECENT)
+      push(sup.id, 'rq' + t.id + ':' + i + ':' + r.req.at, '📝 المالك يطلب سبب تقييمك لـ ' + nameOf(byId.get(e.uid)) + ' في «' + t.title + '»', 'rq' + t.id + i);
+    if (r.text && !r.appr && r.tAt && now - r.tAt < RECENT)
+      for (const a of act.filter(u => u.role === 'admin'))
+        push(a.id, 'rs' + t.id + ':' + i + ':' + r.tAt, '📝 ' + nameOf(byId.get(r.tBy)) + ' كتب سبب تقييم ' + nameOf(byId.get(e.uid)) + ' وينتظر اعتمادك', 'rs' + t.id + i);
+  });
+
   // ===== تغييرات تقييمات المشرفين (للمالك) =====
   const rm = ratModes(cfg);
   if (rm.length) {
