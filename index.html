@@ -534,6 +534,7 @@ function ledgerEntries(){
   const a=pts.map(p=>({...p,src:'pts'})).concat(blogs.map(b=>({...b,src:'bud'})));
   const per={'24h':864e5,'7d':7*864e5,'30d':30*864e5}[lgF.per]||0,now=Date.now(),q=(lgF.q||'').trim().toLowerCase();
   return a.filter(e=>{
+    if(e.src==='bud'&&String(e.reason||'').includes('مدموجة')){const _u=U(e.uid);if(!_u||_u.role!=='sup'||_u.budget==null)return false}
     if(per&&now-(e.at||0)>per)return false;
     if(lgF.who!=='all'&&e.uid!==lgF.who)return false;
     const c=lgF.cat;
@@ -543,6 +544,7 @@ function ledgerEntries(){
     if(c==='buy'&&e.kind!=='purchase')return false;
     if(c==='pen'&&!String(e.reason||'').startsWith('عقوبة'))return false;
     if(c==='bud'&&e.src!=='bud')return false;
+    if(c==='once'&&!(e.kind==='once'||(e.src==='bud'&&String(e.reason||'').includes('مدموجة'))))return false;
     if(q&&!((e.reason||'')+' '+nm(e.uid)+' '+nm(e.by)).toLowerCase().includes(q))return false;
     return true;
   }).sort((x,y)=>(y.at||0)-(x.at||0));
@@ -668,7 +670,7 @@ function pollSummaryHTML(){
     let lead='';
     if(showRes&&tot){
       const cnt=opts.map((_,i)=>cast.filter(([k,v])=>v.includes(i)).length),mx=Math.max(...cnt),w=opts.filter((_,i)=>cnt[i]===mx);
-      lead='<div class="mu">'+(w.length>1?'تعادل بين: ':'الأعلى: ')+esc(w.slice(0,3).join('، '))+' · '+mx+' صوت</div>';
+      lead='<div class="mu">'+(w.length>1?'تعادل بين: ':'الأعلى: ')+esc(w.join('، '))+' · '+mx+' صوت</div>';
     }
     const st=mgr?'':(voted?'✅ صوّتّ':'⏳ لم تصوّت بعد');
     const left=(+p.endsAt>0)?' · ينتهي بعد '+dur(p.endsAt-Date.now()):'';
@@ -1696,7 +1698,7 @@ service cloud.firestore {
     const o=(v,t,c)=>`<option value="${v}"${c===v?' selected':''}>${t}</option>`;
     return '<h2>📒 حركة الرصيد</h2><div class="card">'+
       `<div class="row"><span>الشخص:</span><select data-lg="who">${o('all','الجميع',lgF.who)}${ppl.map(u=>o(esc(u.id),esc(nm(u.id))+(u.role==='sup'?' (مشرف)':''),lgF.who)).join('')}</select></div>`+
-      `<div class="row"><span>النوع:</span><select data-lg="cat">${o('all','كل الحركات',lgF.cat)}${o('add','إضافات',lgF.cat)}${o('ded','خصومات',lgF.cat)}${o('gift','تحويلات وهدايا',lgF.cat)}${o('buy','مشتريات',lgF.cat)}${o('pen','عقوبات',lgF.cat)}${o('bud','رصيد توزيع المشرفين',lgF.cat)}</select></div>`+
+      `<div class="row"><span>النوع:</span><select data-lg="cat">${o('all','كل الحركات',lgF.cat)}${o('add','إضافات',lgF.cat)}${o('ded','خصومات',lgF.cat)}${o('gift','تحويلات وهدايا',lgF.cat)}${o('buy','مشتريات',lgF.cat)}${o('pen','عقوبات',lgF.cat)}${o('bud','رصيد توزيع المشرفين',lgF.cat)}${o('once','مهام عامة (رصيد + توزيع)',lgF.cat)}</select></div>`+
       `<div class="row"><span>الفترة:</span><select data-lg="per">${o('24h','آخر 24 ساعة',lgF.per)}${o('7d','آخر 7 أيام',lgF.per)}${o('30d','آخر 30 يوم',lgF.per)}${o('all','الكل',lgF.per)}</select></div>`+
       `<div class="row"><input data-lg="q" value="${esc(lgF.q)}" placeholder="بحث في السبب أو الاسم" style="flex:1"></div></div><div id="ledgerList"></div>`;
   };
@@ -3992,7 +3994,7 @@ document.addEventListener('click',async e=>{
         if(!await askConfirm('هل أنت متأكد من اعتماد إنجاز '+nm(d.u)+' في «'+b.title+'»'+(b.pts?(cut?' ومنحه '+net+' نقطة (خصم '+cut+' للتأخير)':' ومنحه '+b.pts+' نقطة'):'')+'؟'))return;
         if(net>0)await db.doc('pts/once_'+b.id+'_'+d.u).set({uid:d.u,amt:net,reason:'مهمة عامة: '+b.title+(cut?' (خُصم '+cut+' للتأخير)':''),kind:'once',by:me.id,at:Date.now()});
         if(cut>0)tk[i].cut=cut;else delete tk[i].cut;
-        try{const _tu=U(d.u);if(net>0&&cfg.supPtsMerge!==false&&_tu&&_tu.role==='sup'&&_tu.budget!=null)await db.tx('users/'+d.u,x=>x?{budget:(+x.budget||0)+net}:null);budLog(d.u,net,'نقاط مهمة عامة مدموجة مع رصيد التوزيع «'+b.title+'»')}catch(e){}
+        try{const _tu=U(d.u);if(net>0&&cfg.supPtsMerge!==false&&_tu&&_tu.role==='sup'&&_tu.budget!=null){await db.tx('users/'+d.u,x=>x?{budget:(+x.budget||0)+net}:null);budLog(d.u,net,'نقاط مهمة عامة مدموجة مع رصيد التوزيع «'+b.title+'»')}}catch(e){}
         tk[i].state='paid';tk[i].paidAt=Date.now();
         if(tk.length>=b.slots&&tk.every(x=>x.state==='paid'))upd.status='done';
       }else if(a==='bono'){
