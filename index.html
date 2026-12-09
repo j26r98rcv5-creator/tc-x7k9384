@@ -897,7 +897,7 @@ function check(){
   if(me.role==='admin'){
     const rm=ratModes();
     audits.filter(x=>x.cat==='rate'&&x.rv===false&&x.undo&&x.at>Date.now()-3*864e5).forEach(x=>{
-      if(ratHit(x,rm))onc('ra'+x.id,'⭐ '+(x.byName||'مشرف')+': '+x.text,(+x.undo.nv||0)<5);
+      if(ratHit(x,rm))onc('ra'+x.id,'⭐ '+(x.byName||'مشرف')+': '+x.text,true);
     });
   }
   appeals.forEach(a=>{
@@ -1300,7 +1300,8 @@ function fbHTML(){
   return arr.map(f=>{const pr=f.type==='problem';return `<div class="card${f.status==='new'?' cur':''}"><b>${pr?'⚠️ مشكلة':'💡 اقتراح'}</b> <span class="mu">· ${esc(nm(f.uid))} · ${when(f.at||0)}${f.status==='seen'?' · ✅ تمت المراجعة':''}</span><div style="white-space:pre-wrap;margin-top:6px">${esc(f.text)}</div>${f.img?`<img src="${esc(f.img)}" style="max-width:100%;border-radius:10px;margin-top:6px">`:''}<div class="row" style="margin-top:6px">${f.status==='seen'?`<button data-a="fbSeen" data-id="${esc(f.id)}" data-s="new">إرجاع كجديد</button>`:`<button class="p" data-a="fbSeen" data-id="${esc(f.id)}" data-s="seen">تمت المراجعة</button>`}${me.role==='admin'?`<button class="d" data-a="fbDel" data-id="${esc(f.id)}">حذف</button>`:''}</div></div>`}).join('');
 }
 const ratModes=()=>{const v=cfg.ratNotif;return Array.isArray(v)?v:v===undefined?['low']:v==='off'?[]:[v]};
-const ratHit=(x,m)=>{if(!m.length||!x.undo)return false;const nv=+x.undo.nv||0,ov=+x.undo.old||0;return m.includes('all')||nv===0||(m.includes('low')&&nv<5)||(m.includes('drop')&&ov>0&&nv<ov)};
+const ratHit=(x,m)=>{if(!m.length||!x.undo)return false;const u=x.undo,h=u.rn!==undefined,rn=h?+u.rn:(+u.nv||0),ro=h?+u.ro:(+u.old||0);return m.includes('all')||(m.includes('low')&&rn<5-1e-9)||(m.includes('drop')&&ro>0&&rn<ro-1e-9)};
+const r2=v=>Math.round(v*100)/100;
 const AUD_GO={rate:'ratings',pts:'points',pen:'punish',task:'tasks',mem:'people',shop:'shop',rev:'tasks',del:'tasks',push:'notif',cfg:'settings'};
 const audBtns=x=>`<div class="row" style="margin-top:6px"><button class="p" data-a="audrv" data-id="${esc(x.id)}">✔ تمت المراجعة</button>${x.undo&&!x.undone?`<button data-a="audundo" data-id="${esc(x.id)}">↩ إرجاع</button>`:''}<button data-go="${AUD_GO[x.cat]||'tasks'}">✏️ تعديل</button></div>`;
 function auditHomeHTML(){
@@ -3505,13 +3506,13 @@ document.addEventListener('click',async e=>{
       if(peer && me.role!=='admin' && !(me.role==='sup' && can('rate')) && !(me.role==='member' && (e.to===me.id || mcan('prate'))))return toast('ليس لديك صلاحية حذف هذا التقييم');
       if(!await askConfirm('هل أنت متأكد من حذف هذا التقييم؟',{danger:true}))return;
       const k=peer?'pratings':'ratings',kt=peer?'prAt':'rAt',kr=peer?'prate':'rating';
-      const oldDel=+((e[k]&&e[k][cid])||(cid==='main'?e[kr]:0))||0;
+      const oldDel=+((e[k]&&e[k][cid])||(cid==='main'?e[kr]:0))||0,roDel=peer?0:entryRating(e,t);
       e[k]={...(e[k]||{})};delete e[k][cid];
       if(e[kt]){e[kt]={...e[kt]};delete e[kt][cid]}
       if(!peer&&e.rBy){e.rBy={...e.rBy};delete e.rBy[cid]}
       e[kr]=0;e[kr]=Math.round(peer?entryPeerRating(e,t):entryRating(e,t));
       await db.doc('tasks/'+t.id).update({history:h});
-      audit('rate','حذف تقييم '+rnm(e.uid)+(peer?' (تقييم زميل)':'')+' في «'+t.title+'»'+(oldDel?' كان '+oldDel+' ★':''),false,{k:'rate',t:t.id,i:+d.i,c:cid,old:oldDel,nv:0,p:peer});
+      audit('rate','حذف تقييم '+rnm(e.uid)+(peer?' (تقييم زميل)':'')+' في «'+t.title+'»'+(oldDel?' كان '+oldDel+' ★':'')+' — إجمالي التقييم '+r2(entryRating(e,t))+' ★',false,{k:'rate',t:t.id,i:+d.i,c:cid,old:oldDel,nv:0,ro:roDel,rn:entryRating(e,t),p:peer});
       toast('تم حذف التقييم');
     }
     else if(a==='ted'){ed[d.id]=!ed[d.id]}
@@ -4315,14 +4316,14 @@ document.addEventListener('click',async e=>{
       const critObj=getTaskCriteria(t).find(c=>c.id===critId);
       if(me.role!=='admin' && critObj && !canRateCrit(critObj,me,'staff'))return toast('ليس لديك صلاحية التقييم بهذا البند');
       if(ratingLocked(h[ix],critId,false))return toast('انتهت مدة تعديل هذا التقييم، التعديل للمالك فقط');
-      const oldV=(h[ix].ratings&&h[ix].ratings[critId])||(critId==='main'?h[ix].rating:0)||0,had=oldV>0;
+      const oldV=(h[ix].ratings&&h[ix].ratings[critId])||(critId==='main'?h[ix].rating:0)||0,had=oldV>0,roAll=entryRating(t.history[ix],t);
       h[ix].ratings={...(h[ix].ratings||{}),[critId]:+d.v};
       h[ix].rAt={...(h[ix].rAt||{})};if(!had||!h[ix].rAt[critId])h[ix].rAt[critId]=Date.now();
       h[ix].rBy={...(h[ix].rBy||{})};if(!had||!h[ix].rBy[critId])h[ix].rBy[critId]=me.id;
       if(critId==='main')h[ix].rating=+d.v;
       else h[ix].rating=Math.round(entryRating(h[ix],t));
       await db.doc('tasks/'+t.id).update({history:h});
-      audit('rate',(had?'غيّر':'وضع')+' تقييم '+rnm(h[ix].uid)+' في «'+t.title+'» (بند '+(critObj?critObj.name:critId)+'): '+(had?oldV+' ← ':'')+d.v+' ★',false,{k:'rate',t:t.id,i:ix,c:critId,old:oldV,nv:+d.v,p:false});
+      audit('rate',(had?'غيّر':'وضع')+' تقييم '+rnm(h[ix].uid)+' في «'+t.title+'» (بند '+(critObj?critObj.name:critId)+'): '+(had?oldV+' ← ':'')+d.v+' ★ — إجمالي التقييم '+r2(entryRating(h[ix],t))+' ★',false,{k:'rate',t:t.id,i:ix,c:critId,old:oldV,nv:+d.v,ro:roAll,rn:entryRating(h[ix],t),p:false});
     }
     render();
   }catch(err){handleDbErr(err)}
