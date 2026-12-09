@@ -989,6 +989,7 @@ const PERMS={
   shop:'إدارة المتجر (إضافة وتعديل وإخفاء المنتجات)',
   orders:'الموافقة على طلبات الشراء',
   once:'إنشاء المهام العامة (لمرة واحدة) واعتماد إنجازها',
+  obonus:'إضافة نقاط زيادة على نقاط المهمة العامة عند الاعتماد',
   review:'مراجعة واعتماد التسليم (للمهام المفعّلة عليها المراجعة) وإعادته للتعديل',
   pause:'إيقاف واستئناف عدّاد المهام مؤقتًا',
   reset:'إعادة تعيين السلسلة وبدء دورة جديدة',
@@ -2418,6 +2419,7 @@ function bountyCard(b){
     let act='';
     if(x.uid===me.id&&x.state==='taken')act=boSubmitHTML(b,x)+`<button class="p" data-a="bodone" data-id="${id}">أنجزتها</button><button data-a="boleave" data-id="${id}">انسحاب</button>`;
     if(mgr&&x.state==='review'&&x.late&&+b.pts>0)act+=`<div style="width:100%"><div class="rd">⏰ سلّم متأخرًا${x.lateBy?' بـ '+dur(x.lateBy):''}</div><div class="row"><button class="p" data-a="book" data-id="${id}" data-u="${esc(x.uid)}">اعتماد كامل (+${b.pts})</button></div><div class="row"><span class="mu">خصم:</span><input type="number" min="0" max="${+b.pts}" data-cutv="${id}_${esc(x.uid)}" value="${lateCut(b,x)}" style="width:80px"><button data-a="book" data-cut="1" data-id="${id}" data-u="${esc(x.uid)}">اعتماد مع خصم</button></div></div>`;
+    if(mgr&&x.state==='review'&&can('obonus'))act+=`<div style="width:100%"><div class="row"><span class="mu">زيادة على النقاط:</span><input type="number" min="1" data-bonv="${id}_${esc(x.uid)}" placeholder="مثلاً 5" style="width:80px"><button class="p" data-a="book" data-bon="1" data-id="${id}" data-u="${esc(x.uid)}">اعتماد مع زيادة</button></div></div>`;
     if(mgr&&x.state==='review')act+=`${x.late&&+b.pts>0?'':`<button class="p" data-a="book" data-id="${id}" data-u="${esc(x.uid)}">اعتماد ${b.pts?'+ '+b.pts+' نقطة':''}</button>`}<input data-r="${id}_${esc(x.uid)}" placeholder="سبب الرفض" style="flex:1;min-width:90px"><button class="d" data-a="bono" data-id="${id}" data-u="${esc(x.uid)}">رفض</button>`;
     if(mgr&&x.state==='taken'&&b.status==='open')act+=`<button data-a="botpanel" data-id="${id}" data-u="${esc(x.uid)}">⏱ مدته</button>`+(ed['bt'+b.id+':'+x.uid]?boTakerEditHTML(b,x):'');
     if(mgr&&x.state!=='paid'&&b.status==='open')act+=`<button class="d" data-a="bokick" data-id="${id}" data-u="${esc(x.uid)}">إزالة</button>`;
@@ -4024,14 +4026,24 @@ document.addEventListener('click',async e=>{
     else if(a==='book'||a==='bono'||a==='bokick'){
       const b=bounties.find(x=>x.id===d.id);if(!b||!(me.role==='admin'||(staff()&&b.by===me.id)))return;
       let tk=(b.takers||[]).map(x=>({...x}));const i=tk.findIndex(x=>x.uid===d.u);if(i<0)return;
-      const upd={};
+      const upd={};let bonus=0;
       if(a==='book'){
         if(tk[i].state!=='review')return;
         let cut=0;
         if(d.cut==='1'){const ci=fi('data-cutv',d.id+'_'+d.u);cut=Math.max(0,Math.min(+b.pts||0,Math.round(+(ci&&ci.value)||0)))}
-        const net=Math.max(0,(+b.pts||0)-cut);
-        if(!await askConfirm('هل أنت متأكد من اعتماد إنجاز '+nm(d.u)+' في «'+b.title+'»'+(b.pts?(cut?' ومنحه '+net+' نقطة (خصم '+cut+' للتأخير)':' ومنحه '+b.pts+' نقطة'):'')+'؟'))return;
-        if(net>0)await db.doc('pts/once_'+b.id+'_'+d.u).set({uid:d.u,amt:net,reason:'مهمة عامة: '+b.title+(cut?' (خُصم '+cut+' للتأخير)':''),kind:'once',by:me.id,at:Date.now()});
+        if(d.bon==='1'){
+          if(!can('obonus'))return toast('ما عندك صلاحية الزيادة على النقاط');
+          const bi=fi('data-bonv',d.id+'_'+d.u);bonus=Math.max(0,Math.round(+(bi&&bi.value)||0));
+          if(!bonus)return toast('اكتب مقدار الزيادة');
+          if(me.role==='sup'){
+            const mx=+((me.perms||{}).ptsMax)||0;if(mx>0&&bonus>mx)return toast('أقصى زيادة مسموحة لك '+mx+' نقطة');
+            const mb=(U(me.id)||me).budget;if(mb!=null&&bonus>mb)return toast('رصيد التوزيع المتبقي لديك '+mb+' نقطة فقط');
+          }
+        }
+        const base=Math.max(0,(+b.pts||0)-cut),net=base+bonus;
+        if(!await askConfirm('هل أنت متأكد من اعتماد إنجاز '+nm(d.u)+' في «'+b.title+'»'+(net?(bonus?' ومنحه '+net+' نقطة ('+base+' + زيادة '+bonus+')':(cut?' ومنحه '+net+' نقطة (خصم '+cut+' للتأخير)':' ومنحه '+b.pts+' نقطة')):'')+'؟'))return;
+        if(bonus>0&&me.role==='sup'){const mb=(U(me.id)||me).budget;if(mb!=null){const got=await db.tx('users/'+me.id,x=>(x&&x.budget!=null&&+x.budget>=bonus)?{budget:+x.budget-bonus}:null);if(!got)return toast('رصيد التوزيع لا يكفي للزيادة');budLog(me.id,-bonus,'زيادة نقاط على اعتماد مهمة عامة «'+b.title+'» لـ '+nm(d.u))}}
+        if(net>0)await db.doc('pts/once_'+b.id+'_'+d.u).set({uid:d.u,amt:net,reason:'مهمة عامة: '+b.title+(cut?' (خُصم '+cut+' للتأخير)':'')+(bonus?' (+ زيادة '+bonus+' من '+nm(me.id)+')':''),kind:'once',by:me.id,at:Date.now()});
         if(cut>0)tk[i].cut=cut;else delete tk[i].cut;
         try{const _tu=U(d.u);if(net>0&&cfg.supPtsMerge!==false&&_tu&&_tu.role==='sup'&&_tu.budget!=null){await db.tx('users/'+d.u,x=>x?{budget:(+x.budget||0)+net}:null);budLog(d.u,net,'نقاط مهمة عامة مدموجة مع رصيد التوزيع «'+b.title+'»')}}catch(e){}
         tk[i].state='paid';tk[i].paidAt=Date.now();
@@ -4046,7 +4058,7 @@ document.addEventListener('click',async e=>{
         tk.splice(i,1);
       }
       upd.takers=tk;await db.doc('once/'+b.id).update(upd);
-      audit('rev',(a==='book'?'اعتمد إنجاز ':a==='bono'?'رفض إنجاز ':'أزال ')+rnm(d.u)+' في المهمة العامة «'+b.title+'»'+(a==='book'&&b.pts?' (+'+b.pts+' نقطة)':''));
+      audit('rev',(a==='book'?'اعتمد إنجاز ':a==='bono'?'رفض إنجاز ':'أزال ')+rnm(d.u)+' في المهمة العامة «'+b.title+'»'+(a==='book'&&b.pts?' (+'+b.pts+' نقطة)':'')+(a==='book'&&bonus?' مع زيادة '+bonus+' نقطة':''));
     }
     else if(a==='brandSave'){
       if(me.role!=='admin')return;
