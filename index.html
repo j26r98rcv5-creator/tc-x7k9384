@@ -635,8 +635,8 @@ function boTakerEditHTML(b,x){
    <div class="row"><input data-btv="${key}" type="number" min="0" step="any" value="${cur?cur/u:''}" style="width:90px"><select data-btun="${key}"><option value="60000"${u===6e4?' selected':''}>دقيقة</option><option value="3600000"${u===36e5?' selected':''}>ساعة</option><option value="86400000"${u===864e5?' selected':''}>يوم</option></select>
    <button class="p" data-a="botsave" data-id="${esc(b.id)}" data-u="${esc(x.uid)}">حفظ</button>${+x.dur>0?`<button data-a="botreset" data-id="${esc(b.id)}" data-u="${esc(x.uid)}">رجوع للمدة العامة</button>`:''}</div></div>`;
 }
-const canSeePoll=p=>pollMgr(p)||canVotePoll(p,me);
-const myPollVote=p=>(p.votes||{})[vk(me.id)]||[];
+const canSeePoll=p=>!!me&&(me.role==='admin'||me.role==='sup'||p.by===me.id||canVotePoll(p,me));
+const myPollVote=p=>(p.votes&&Array.isArray(p.votes[vk(me.id)]))?p.votes[vk(me.id)]:[];
 function pollCardHTML(p){
   const votes=p.votes||{},closed=pollClosed(p),mgr=pollMgr(p),elig=users.filter(u=>isAct(u)&&canVotePoll(p,u)),opts=p.opts||[];
   const cast=Object.entries(votes).filter(([k,v])=>Array.isArray(v)&&v.length);
@@ -4251,7 +4251,11 @@ document.addEventListener('click',async e=>{
       const p=polls.find(x=>x.id===d.id);if(!p||pollClosed(p)||!canVotePoll(p,me))return toast('التصويت غير متاح');
       const i=+d.i;let cur=myPollVote(p);
       if(p.multi)cur=cur.includes(i)?cur.filter(x=>x!==i):[...cur,i].sort((x,y)=>x-y);else cur=[i];
-      await db.doc('polls/'+p.id).update({['votes.'+vk(me.id)]:cur});toast('تم تسجيل تصويتك ✓');
+      const nextVotes={...(p.votes||{}),[vk(me.id)]:cur};
+      p.votes=nextVotes;
+      render();
+      await db.doc('polls/'+p.id).set({votes:nextVotes},{merge:true});
+      toast('تم تسجيل تصويتك ✓');
     }
     else if(a==='pollclose'){const p=polls.find(x=>x.id===d.id);if(!p||!pollMgr(p))return;if(!await askConfirm('إغلاق هذا التصويت؟'))return;await db.doc('polls/'+p.id).update({status:'closed'})}
     else if(a==='polldel'){const p=polls.find(x=>x.id===d.id);if(!p||!pollMgr(p))return;if(!await askConfirm('هل أنت متأكد من حذف هذا التصويت؟',{danger:true}))return;await db.doc('polls/'+p.id).delete()}
@@ -4484,7 +4488,7 @@ service cloud.firestore {
     db.collection('appeals').onSnapshot(s=>{appeals=s.docs.map(d=>({id:d.id,...d.data()}));render()},()=>{});
     db.collection('penlog').onSnapshot(s=>{penlog=s.docs.map(d=>({id:d.id,...d.data()}));render()},()=>{});
     db.collection('news').onSnapshot(s=>{newsDocs=s.docs.map(d=>({id:d.id,...d.data()}));render()},()=>{});
-    db.collection('polls').onSnapshot(s=>{polls=s.docs.map(d=>({id:d.id,...d.data()}));render()},()=>{});
+    db.collection('polls').onSnapshot(s=>{polls=s.docs.map(d=>({id:d.id,...d.data()}));render()},err=>{console.error('Polls snapshot error:',err);toast('تعذّر تحميل التصويتات: تحقق من صلاحيات Firestore')});
     db.collection('once').onSnapshot(s=>{bounties=s.docs.map(d=>({id:d.id,...d.data()}));render()},er);
     db.collection('orders').onSnapshot(s=>{orders=s.docs.map(d=>({id:d.id,...d.data()}));render()},er);
     db.collection('shop').onSnapshot(s=>{shop=s.docs.map(d=>({id:d.id,...d.data()}));render()},er);
