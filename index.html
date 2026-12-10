@@ -705,6 +705,7 @@ function onceAlerts(){
 // ===== المميزات الجديدة (aud: member | sup | admin | all) =====
 let newsAll=false,newsDocs=[],newsEd=null;
 const NEWS=[
+ {id:'n28',at:1796900000010,aud:'all',t:'🖼 مشاركة الترتيب كصورة',d:'زر المشاركة في الإحصائيات صار ينشئ صورة جاهزة بأعلى 5 في الترتيب. تظهر لك قائمة المشاركة في الجوال لإرسالها مباشرة للقروب، وإذا ما انفتحت تُحفظ الصورة في جهازك.'},
  {id:'n27',at:1796900000009,aud:'admin',t:'⚙️ احتساب المهام العامة في ترتيب الإحصائيات',d:'في إعدادات الإحصائيات خيار «احتساب المهام العامة في الترتيب» مطفي افتراضيًا. لو فعّلته تُحسب كل مهمة عامة معتمدة بنقطة أداء واحدة. وفي «تحليلات الإدارة» قائمة الأكثر إنجازًا للمهام العامة.'},
  {id:'n26',at:1796900000008,aud:'sup',t:'🎯 الأكثر إنجازًا للمهام العامة',d:'في «تحليلات الإدارة» داخل الإحصائيات صار فيه قائمة بأكثر الأعضاء إنجازًا للمهام العامة في الفترة المحددة.'},
  {id:'n25',at:1796900000007,aud:'all',t:'🎯 المهام العامة في الإحصائيات',d:'تظهر في بطاقتك بالإحصائيات «مهام عامة: عدد» للمهام العامة المعتمدة لك في الأسبوع أو الشهر. هي للعرض فقط ولا تدخل في نقاط الأداء إلا إذا فعّلها المالك.'},
@@ -2179,7 +2180,7 @@ function statsHTML(){
   const cf=me&&me.role==='admin'?`<div class="card"><div class="mu">مصدر التقييم في الإحصائيات:</div><div class="tabs" style="margin:6px 0 10px"><button class="${cfg.statsSrc==='peer'?'':'on'}" data-a="cfg" data-k="statsSrc" data-v="sup">تقييم المشرفين</button><button class="${cfg.statsSrc==='peer'?'on':''}" data-a="cfg" data-k="statsSrc" data-v="peer">تقييم الزملاء</button></div><div class="mu" style="margin-top:6px">طريقة الترتيب:</div><div class="tabs" style="margin:6px 0"><button class="${cfg.statsSort==='avg'?'':'on'}" data-a="cfg" data-k="statsSort" data-v="pts">نقاط الأداء</button><button class="${cfg.statsSort==='avg'?'on':''}" data-a="cfg" data-k="statsSort" data-v="avg">متوسط التقييم</button></div><div class="mu">أقل عدد تقييمات لدخول الترتيب:</div><div class="tabs" style="margin:6px 0 10px">${[0,2,3,5].map(n=>`<button class="${(+cfg.statsMin||0)===n?'on':''}" data-a="cfg" data-k="statsMin" data-v="${n}">${n||'بلا حد'}</button>`).join('')}</div><label class="row"><input type="checkbox" data-a="cfg" data-k="statsOnce"${cfg.statsOnce?' checked':''}> احتساب المهام العامة في الترتيب (كل مهمة معتمدة = نقطة أداء)</label><label class="row"><input type="checkbox" data-a="cfg" data-k="swapApproval"${cfg.swapApproval!==false?' checked':''}> التبديل بين الأعضاء يحتاج موافقة مشرف</label></div>`:'';
   const arr=x=>{if(!prm||!x.n)return '';if(!prA.has(x.u.id))return ' 🆕';const d=prm[x.u.id]-pr;return d>0?' <span class="ok">▲'+d+'</span>':d<0?' <span class="rd">▼'+(-d)+'</span>':' ＝'};
   const t3=me&&me.role==='member'?(top3Counts(12)[me.id]||0):null,t3c=t3===null?'':`<div class="card"><div class="mu">🏅 دخلت المراكز الثلاثة <b>${t3}</b> ${t3===1?'مرة':'مرات'} في آخر 12 أسبوع</div></div>`;
-  const shareBtn='<div class="row" style="margin-bottom:10px"><button data-a="statshare">📤 نسخ الترتيب للمشاركة</button></div>';
+  const shareBtn='<div class="row" style="margin-bottom:10px"><button data-a="statshare">📤 مشاركة الترتيب كصورة</button></div>';
   return cf+statsInsightsHTML()+t3c+shareBtn+`<div class="tabs" style="margin-bottom:12px">${['w','m','all'].map(k=>`<button class="${per===k?'on':''}" data-a="per" data-k="${k}">${lab[k]}</button>`).join('')}</div><div class="mu" style="margin:0 2px 10px">⭐ نقاط الأداء = مجموع نجوم التقييم + عدد التسليمات في الوقت. هي للترتيب فقط، وليست رصيدك في المتجر والنقاط.</div>`+
   (rows.map((x,i)=>{const k=x.pts+'|'+x.avg.toFixed(2)+'|'+x.n;if(k!==pk){pr++;pk=k}
     return `<div class="card${me&&x.u.id===me.id?' cur':''}"><div class="top"><b>${medal[pr-1]||pr+'.'} ${esc(nm(x.u.id))}${arr(x)}</b>${staff()||(me&&x.u.id===me.id)?`<span class="badge">⭐ ${x.pts} نقطة أداء</span>`:''}</div><div class="mu">مراحل مكتملة: ${x.n} · في الوقت: ${x.pct}%${x.lt?' · متأخرة: '+x.lt+' ('+x.ltp+'%)':''}${x.oc?' · 🎯 مهام عامة: '+x.oc:''} · متوسط النجوم: ${x.r?x.avg.toFixed(1)+' ★ ('+x.r+' تقييم)':'—'}${(x.u.streak&&x.u.streak.cur)?' · 🔥 '+x.u.streak.cur:''}</div></div>`}).join('')||'<div class="mu">لا يوجد أعضاء</div>');
@@ -3544,10 +3545,31 @@ document.addEventListener('click',async e=>{
       await db.doc('users/'+u.id).update({role:'member',perms:null});toast('تم التخفيض');
     }
     else if(a==='statshare'){
-      const lab={w:'هذا الأسبوع',m:'هذا الشهر',all:'لوحة الشرف'},md=['🥇','🥈','🥉'],rs=stats(per).filter(x=>x.n>0).slice(0,5);
+      const lab={w:'هذا الأسبوع',m:'هذا الشهر',all:'لوحة الشرف'}[per]||'',rs=stats(per).filter(x=>x.n>0).slice(0,5);
       if(!rs.length)return toast('ما فيه ترتيب للمشاركة');
-      const rk=rankMap(rs),txt='🏆 ترتيب '+lab[per]+'\n'+rs.map(x=>(md[rk[x.u.id]-1]||rk[x.u.id]+'.')+' '+nm(x.u.id)+(staff()?' — '+x.pts+' نقطة':'')).join('\n');
-      try{await navigator.clipboard.writeText(txt);toast('تم نسخ الترتيب ✓')}catch(err){const ta=document.createElement('textarea');ta.value=txt;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');toast('تم نسخ الترتيب ✓')}catch(e2){toast('تعذّر النسخ')}ta.remove()}
+      const rk=rankMap(rs),W=1080,RH=150,H=330+rs.length*RH+130,cv=document.createElement('canvas');cv.width=W;cv.height=H;
+      const c=cv.getContext('2d'),FN='Tahoma,Arial,"Noto Naskh Arabic",sans-serif',col=['#f5c542','#c0c7d1','#cd7f32'];
+      const g=c.createLinearGradient(0,0,0,H);g.addColorStop(0,'#1f2a44');g.addColorStop(1,'#0f1626');c.fillStyle=g;c.fillRect(0,0,W,H);
+      c.direction='rtl';c.textBaseline='middle';c.textAlign='center';
+      c.fillStyle='#f5c542';c.font='bold 90px '+FN;c.fillText('🏆',W/2,95);
+      c.fillStyle='#fff';c.font='bold 70px '+FN;c.fillText('ترتيب '+lab,W/2,205);
+      c.fillStyle='#9fb0d0';c.font='34px '+FN;c.fillText(new Date().toLocaleDateString('ar'),W/2,265);
+      rs.forEach((x,k)=>{
+        const y=320+k*RH,r=rk[x.u.id],cc=col[r-1]||'#5b6b8c';
+        c.fillStyle='rgba(255,255,255,0.07)';c.beginPath();c.roundRect?c.roundRect(50,y,W-100,RH-24,28):c.rect(50,y,W-100,RH-24);c.fill();
+        c.fillStyle=cc;c.beginPath();c.arc(W-130,y+(RH-24)/2,42,0,Math.PI*2);c.fill();
+        c.fillStyle=r<=3?'#1a1a1a':'#fff';c.textAlign='center';c.font='bold 46px '+FN;c.fillText(String(r),W-130,y+(RH-24)/2+2);
+        let nmx=nm(x.u.id);c.font='bold 46px '+FN;c.textAlign='right';c.fillStyle='#fff';
+        const mw=staff()?560:760;while(nmx.length>1&&c.measureText(nmx).width>mw)nmx=nmx.slice(0,-1);
+        c.fillText(nmx,W-200,y+(RH-24)/2+2);
+        if(staff()){c.textAlign='left';c.fillStyle=cc;c.font='bold 44px '+FN;c.fillText(x.pts+' نقطة',90,y+(RH-24)/2+2)}
+      });
+      c.textAlign='center';c.fillStyle='#6f80a3';c.font='30px '+FN;c.fillText(document.title||'',W/2,H-55);
+      const blob=await new Promise(rv=>cv.toBlob(rv,'image/png'));
+      if(!blob)return toast('تعذّر إنشاء الصورة');
+      const f=new File([blob],'ranking.png',{type:'image/png'});
+      try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:'ترتيب '+lab});return}}catch(err){if(err&&err.name==='AbortError')return}
+      const url=URL.createObjectURL(blob),lk=document.createElement('a');lk.href=url;lk.download='ranking.png';document.body.appendChild(lk);lk.click();lk.remove();setTimeout(()=>URL.revokeObjectURL(url),4000);toast('تم حفظ صورة الترتيب ✓');
     }
     else if(a==='season'){
       if(!await askConfirm('هل أنت متأكد من إنهاء الموسم الحالي وحفظ أبطال المراكز الثلاثة وبدء ترتيب جديد من الصفر؟ (رصيد المتجر لا يتأثر)',{danger:true}))return;
