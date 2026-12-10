@@ -705,6 +705,8 @@ function onceAlerts(){
 // ===== المميزات الجديدة (aud: member | sup | admin | all) =====
 let newsAll=false,newsDocs=[],newsEd=null;
 const NEWS=[
+ {id:'n38',at:1796900000020,aud:'all',t:'⏩ إصلاح في التسليم التلقائي',d:'إذا سلّم صاحب الدور في وقته ولم يقبل التالي، ثم تم التسليم التلقائي بعد انتهاء المهلة، لا تُحسب على المسلِّم تأخيرًا بسبب فترة الانتظار. وأيضًا لا يتم التسليم التلقائي لو ألغي طلب التسليم أو تغيّر قبل لحظة التنفيذ.'},
+ {id:'n37',at:1796900000019,aud:'all',t:'🗂 سجل الأحداث والتقييم مطويان في المهام',d:'في بطاقة كل مهمة صار «سجل الأحداث» و«التقييم» مطويين افتراضيًا، تفتحهما بالضغط على العنوان.'},
  {id:'n36',at:1796900000018,aud:'admin',t:'🔒 تحديد من يقدر يشارك الترتيب',d:'في إعدادات الإحصائيات خيار مستقل «من يقدر يشارك الترتيب»: الجميع، أو المشرفون والمالك، أو أنت فقط. وهو منفصل عن خيار من يرى الترتيب، فتقدر تخلي الكل يشوفه وأنت وحدك تشاركه.'},
  {id:'n35',at:1796900000017,aud:'admin',t:'🏅 اختيار عدد المراكز في الترتيب المعروض والمشارك',d:'في إعدادات الإحصائيات تختار لبطاقة الترتيب الماضي وبطاقة الرئيسية والمشاركة: أول 3 أو 5 أو 10 مراكز أو الكل. العدد يُحسب بالمراكز، فلو تعادل أكثر من واحد على نفس المركز يظهرون كلهم.'},
  {id:'n34',at:1796900000016,aud:'admin',t:'🗓 ترتيب الأسبوع والشهر الماضي في الرئيسية + إعدادات قابلة للطي',d:'إذا انتهى الأسبوع أو الشهر تظهر لك فقط في الرئيسية بطاقة بأعلى 3 مع أزرار «مشاركة» و«عرض الترتيب» و«إخفاء». وإعدادات الإحصائيات وتحليلات الإدارة صارت قابلة للطي وتبقى على حالتها وأنت تغيّر الإعدادات.'},
@@ -1929,7 +1931,8 @@ const swapIn=(c,a,b)=>{c=[...c];const i=c.indexOf(a),j=c.indexOf(b);if(i<0||j<0)
 async function advance(t,type,reason,now,opts){
   opts=opts||{};
   now=now||Date.now();
-  const r=route(t),cur=t.chain[t.idx],late=((t.rev&&t.rev.subAt)||t.pausedAt||now)>taskDurationBase(t)+t.durMs;
+  const subBase=(t.rev&&t.rev.subAt)||t.pausedAt||(type==='autohand'&&t.pending&&t.pending.at)||now;
+  const r=route(t),cur=t.chain[t.idx],late=subBase>taskDurationBase(t)+t.durMs;
   const h=opts.noStats?[...(t.history||[])]:[...(t.history||[]),{uid:cur,to:r?r.uid:'',start:t.startedAt,end:now,late,...(t.hnote?{hnote:t.hnote}:{})}].slice(-250);
   let lgs=lg(t,type,cur,r?r.uid:'',reason);
   if(r&&r.skipped.length)lgs=[...lgs,{type:'skip',from:cur,to:'',reason:r.skipped.map(x=>nm(x)).join('، '),at:now}].slice(-50);
@@ -1955,7 +1958,7 @@ async function advance(t,type,reason,now,opts){
     }
   }
   // حجز المرحلة: لو جهاز ثاني سبقك (تسليم تلقائي أو ضغطتين) ما نكرر النقاط ولا الالتزام
-  const claimed=await db.tx('tasks/'+t.id,x=>{if(!x||x.status!=='active'||x.startedAt!==t.startedAt||x.idx!==t.idx)return null;return u});
+  const claimed=await db.tx('tasks/'+t.id,x=>{if(!x||x.status!=='active'||x.startedAt!==t.startedAt||x.idx!==t.idx)return null;if(type==='autohand'&&(!x.pending||x.pending.at!==(t.pending&&t.pending.at)||x.pausedAt))return null;return u});
   if(!claimed)return;
   for(const fn of post){try{await fn()}catch(e){}}
   const pid=k=>k+'_'+t.id+'_'+t.startedAt+'_'+cur;
@@ -1963,7 +1966,7 @@ async function advance(t,type,reason,now,opts){
     const amt=(cfg.ptsStage||0)+(late?0:(cfg.ptsOnTime||0));
     if(amt>0)await db.doc('pts/'+pid('stg')).set({uid:cur,amt,reason:'إنجاز مرحلة: '+t.title,kind:'stage',by:'',at:now});
     if(late){
-      const subTs=(t.rev&&t.rev.subAt)||t.pausedAt||now;
+      const subTs=subBase;
       const lateMs=Math.max(0, subTs-(taskDurationBase(t)+t.durMs));
       const ld=calcLateDeduct(t, lateMs);
       if(ld.pts>0)await db.doc('pts/'+pid('lt')).set({uid:cur,amt:-ld.pts,reason:'خصم تأخير: '+t.title+(ld.detail?' ('+ld.detail+')':''),kind:'late',by:'',at:now});
@@ -2313,7 +2316,7 @@ function taskCard(t){
   <input type="number" min="1" step="any" data-tahv="${id}" value="${tv(typeof t.autoHandMs==='number'&&t.autoHandMs>0?t.autoHandMs:(cfg.autoHandMs||3600000))[0]}" style="width:70px">
   <select data-tahu="${id}">${unitOpts(tv(typeof t.autoHandMs==='number'&&t.autoHandMs>0?t.autoHandMs:(cfg.autoHandMs||3600000))[1])}</select>
   <button class="p" data-a="tahsave" data-id="${id}">حفظ</button>
-</div>`:''}${can('tedit')?`<div class="row" style="margin-top:6px"><button data-a="tq" data-id="${id}">${t.noQ?'إظهار ترتيب الانتظار للأعضاء':'إيقاف ترتيب الانتظار للأعضاء'}</button><button data-a="turg" data-id="${id}">${t.urgent?'إلغاء العاجلة':'🔥 تمييزها كعاجلة'}</button><button data-a="trev" data-id="${id}">${t.review?'إلغاء المراجعة':'✅ تفعيل المراجعة والاعتماد'}</button></div><div class="row"><span class="mu">خصم التأخير (نقاط ثابتة):</span><input type="number" min="0" data-lp="${id}" value="${t.latePts??''}" placeholder="الافتراضي" style="width:85px"><button data-a="lpsave" data-id="${id}">حفظ</button><button data-a="lpoff" data-id="${id}">${t.lateOff?'تشغيل الخصم':'إيقاف الخصم'}</button></div><div class="row"><span class="mu">أو كل مدة:</span><input type="number" min="0" data-lpp="${id}" value="${t.latePerPts??''}" placeholder="نقاط" style="width:70px"><span class="mu">كل</span><input type="number" min="0" data-lpd="${id}" value="${t.latePerVal??''}" placeholder="مدة" style="width:70px"><select data-lpu="${id}"><option value="60000"${(t.latePerUnit||3600000)==60000?' selected':''}>د</option><option value="3600000"${(t.latePerUnit||3600000)==3600000?' selected':''}>س</option><option value="86400000"${(t.latePerUnit||3600000)==86400000?' selected':''}>ي</option></select><button data-a="lppsave" data-id="${id}">حفظ المدة</button></div>`:''}${edit}</div>`:''}${cur}${nswBox}${ctl(t)}${lg2?'<div class="mu" style="margin-top:8px"><b>سجل الأحداث</b></div>'+lg2:''}${hs?'<div class="mu" style="margin-top:8px"><b>التقييم</b></div>'+hs:''}</div>`;
+</div>`:''}${can('tedit')?`<div class="row" style="margin-top:6px"><button data-a="tq" data-id="${id}">${t.noQ?'إظهار ترتيب الانتظار للأعضاء':'إيقاف ترتيب الانتظار للأعضاء'}</button><button data-a="turg" data-id="${id}">${t.urgent?'إلغاء العاجلة':'🔥 تمييزها كعاجلة'}</button><button data-a="trev" data-id="${id}">${t.review?'إلغاء المراجعة':'✅ تفعيل المراجعة والاعتماد'}</button></div><div class="row"><span class="mu">خصم التأخير (نقاط ثابتة):</span><input type="number" min="0" data-lp="${id}" value="${t.latePts??''}" placeholder="الافتراضي" style="width:85px"><button data-a="lpsave" data-id="${id}">حفظ</button><button data-a="lpoff" data-id="${id}">${t.lateOff?'تشغيل الخصم':'إيقاف الخصم'}</button></div><div class="row"><span class="mu">أو كل مدة:</span><input type="number" min="0" data-lpp="${id}" value="${t.latePerPts??''}" placeholder="نقاط" style="width:70px"><span class="mu">كل</span><input type="number" min="0" data-lpd="${id}" value="${t.latePerVal??''}" placeholder="مدة" style="width:70px"><select data-lpu="${id}"><option value="60000"${(t.latePerUnit||3600000)==60000?' selected':''}>د</option><option value="3600000"${(t.latePerUnit||3600000)==3600000?' selected':''}>س</option><option value="86400000"${(t.latePerUnit||3600000)==86400000?' selected':''}>ي</option></select><button data-a="lppsave" data-id="${id}">حفظ المدة</button></div>`:''}${edit}</div>`:''}${cur}${nswBox}${ctl(t)}${lg2?fsec('tlog','سجل الأحداث',lg2,false):''}${hs?fsec('trate','التقييم',hs,false):''}</div>`;
 }
 
 function pointsPanelHTML(){
