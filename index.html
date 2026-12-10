@@ -708,6 +708,7 @@ function onceAlerts(){
 // ===== المميزات الجديدة (aud: member | sup | admin | all) =====
 let newsAll=false,newsDocs=[],newsEd=null;
 const NEWS=[
+ {id:'n46',at:1796900000028,aud:'admin',t:'🧹 تنظيف بيانات الحسابات المحذوفة',d:'في الرئيسية قسم مطوي «بيانات الحسابات المحذوفة»: يفحص ويعرض لك كل حساب محذوف لا تزال له بيانات (نقاط، عقوبات، اعتراضات، طلبات، رصيد توزيع، أجهزة إشعارات) مع نشاطه وآخر سبب نقاط والمهام اللي ظهر فيها، وتزيل العلامة عمّن تبي تُبقيه، ثم تحذف المحدد بعد تأكيد.'},
  {id:'n45',at:1796900000027,aud:'admin',t:'⚡ تحكم بسرعة إشعارات الدفع',d:'في الإعدادات العامة خياران: سرعة الإشعارات الفورية (طلب تسليم، مراجعة، مهمة جديدة...) وسرعة الإشعارات الزمنية (قرب انتهاء الوقت والتأخر والتذكيرات)، كلٌ بالدقائق، مع تقدير لاستهلاك القراءات اليومي. تعمل مع نسخة المرسل الجديدة الموفّرة للقراءات.'},
  {id:'n44',at:1796900000026,aud:'admin',t:'📈 عدّاد قراءات الجلسة',d:'في قسم «حجم البيانات المحمّلة» بالرئيسية صار يظهر عدد القراءات التي استلمها جهازك منذ فتحت الموقع، ومعدلها في الدقيقة، وأعلى المجموعات قراءة، لتعرف إن كان فيه مصدر يقرأ باستمرار.'},
  {id:'n43',at:1796900000025,aud:'admin',t:'⚡ تخزين محلي لتقليل قراءات Firebase',d:'فُعّل التخزين المحلي في المتصفح: إذا أعاد العضو فتح الموقع خلال حوالي 30 دقيقة، يقرأ من قاعدة البيانات فقط ما تغيّر بدل إعادة قراءة كل شيء. ويوفر هذا جزءًا كبيرًا من القراءات لمن يفتحون الموقع كثيرًا.'},
@@ -2735,13 +2736,40 @@ function dataSizeCard(){
   const sess=`<div class="sec" style="margin-top:8px">📈 قراءات هذه الجلسة (جهازك فقط)</div><div class="mu">${R.tot} قراءة خلال ${mins} دقيقة ≈ ${Math.round(R.tot/mins*10)/10} في الدقيقة</div>${top.map(([k,v])=>`<div class="sr"><b>${esc(k)}</b><span class="badge" style="margin-inline-start:auto">${v}</span></div>`).join('')}`;
   return `<details class="card"><summary><b>📦 حجم البيانات المحمّلة</b> <span class="mu">(${tot} مستند)</span></summary><div class="mu" style="margin:6px 0">كل مستند = قراءة واحدة من الحصة عند كل فتح للموقع. العضو العادي ≈ ${mem} قراءة في الفتحة، وأنت كمالك ≈ ${tot} (لأن سجلات المالك تُحمَّل لك فقط).</div>${rows.map(x=>`<div class="sr"><b>${x[1]}</b> <span class="mu">(${x[0]})</span><span class="badge" style="margin-inline-start:auto">${x[2]}</span></div>`).join('')}${sess}</details>`;
 }
+var orphOpenS=false,orph=null;
+function orphanScan(){
+  const ex=u=>u&&U(u),items={};
+  const get=u=>items[u]||(items[u]={u,pts:0,net:0,pen:0,ap:0,ord:0,bl:0,tok:[],first:0,last:0,why:'',whyAt:0,tasks:[]});
+  const seen=(o,at)=>{if(at){if(!o.first||at<o.first)o.first=at;if(at>o.last)o.last=at}};
+  (typeof pts!=='undefined'?pts:[]).forEach(x=>{if(!x.uid||ex(x.uid))return;const o=get(x.uid);o.pts++;o.net+=+x.amt||0;seen(o,x.at);if((x.at||0)>=o.whyAt){o.whyAt=x.at||0;o.why=x.reason||''}});
+  (typeof penlog!=='undefined'?penlog:[]).forEach(x=>{if(!x.uid||ex(x.uid))return;const o=get(x.uid);o.pen++;seen(o,x.at)});
+  (typeof appeals!=='undefined'?appeals:[]).forEach(x=>{if(!x.uid||ex(x.uid))return;const o=get(x.uid);o.ap++;seen(o,x.at)});
+  (typeof orders!=='undefined'?orders:[]).forEach(x=>{if(!x.uid||ex(x.uid))return;const o=get(x.uid);o.ord++;seen(o,x.at)});
+  (typeof blogs!=='undefined'?blogs:[]).forEach(x=>{if(!x.uid||ex(x.uid))return;const o=get(x.uid);o.bl++;seen(o,x.at)});
+  Object.keys(items).forEach(u=>{items[u].tasks=tasks.filter(t=>(t.chain||[]).includes(u)||(t.history||[]).some(e=>e.uid===u||e.to===u)).map(t=>t.title).slice(0,2)});
+  return items;
+}
+function orphanCard(){
+  if(!me||me.role!=='admin')return '';
+  const body=(()=>{
+    if(!orph)return '<div class="mu" style="margin:6px 0">يبحث عن بيانات (نقاط، عقوبات، اعتراضات، طلبات، رصيد توزيع، أجهزة إشعارات) تخص حسابات لم تعد موجودة، ويعرضها لك لتختار ما يُحذف وما يبقى. ما يحذف شيئًا قبل تأكيدك.</div><div class="row"><button class="p" data-a="orphscan">🔍 فحص الحسابات المحذوفة</button></div>';
+    const ks=Object.keys(orph.items);
+    if(!ks.length)return '<div class="mu" style="margin:6px 0">لا توجد بيانات تخص حسابات محذوفة ✅</div><div class="row"><button data-a="orphscan">🔄 إعادة الفحص</button></div>';
+    const nsel=ks.filter(u=>orph.sel[u]).length;
+    return `<div class="mu" style="margin:6px 0">وجدت ${ks.length} حسابًا محذوفًا لها بيانات. أزل العلامة عمّن تبي تُبقي بياناته:</div>`+ks.map(u=>{const o=orph.items[u],ds=t=>t?new Date(t).toLocaleDateString('ar'):'';
+      const parts=[o.pts?`نقاط ${o.pts} (صافي ${Math.round(o.net*10)/10})`:'',o.pen?'عقوبات '+o.pen:'',o.ap?'اعتراضات '+o.ap:'',o.ord?'طلبات '+o.ord:'',o.bl?'رصيد توزيع '+o.bl:'',o.tok.length?'أجهزة إشعارات '+o.tok.length:''].filter(Boolean).join(' · ');
+      return `<label class="row" style="align-items:flex-start"><input type="checkbox" data-a="orphtog" data-u="${esc(u)}"${orph.sel[u]?' checked':''}><span style="flex:1"><b>حساب محذوف</b> <span class="mu" style="direction:ltr;display:inline-block">${esc(u.slice(0,8))}…</span><div class="mu">${parts||'بيانات أخرى'}</div>${o.last?`<div class="mu">النشاط: ${ds(o.first)} ← ${ds(o.last)}</div>`:''}${o.why?`<div class="mu">آخر سبب نقاط: ${esc(String(o.why).slice(0,50))}</div>`:''}${o.tasks.length?`<div class="mu">ظهر في: ${o.tasks.map(esc).join('، ')}</div>`:''}</span></label>`}).join('')+
+      `<div class="row" style="margin-top:8px"><button data-a="orphall" data-v="1">تحديد الكل</button><button data-a="orphall" data-v="0">إلغاء التحديد</button><button data-a="orphscan">🔄 إعادة الفحص</button></div><div class="row"><button class="d" data-a="orphdel"${nsel?'':' disabled'}>🗑 حذف المحدد (${nsel})</button></div>`;
+  })();
+  return `<details class="card"${orphOpenS?' open':''} ontoggle="orphOpenS=this.open"><summary><b>🧹 بيانات الحسابات المحذوفة</b></summary>${body}</details>`;
+}
 function staffHomeHTML(){
   const act=tasks.filter(t=>t.status==='active'),sch=tasks.filter(t=>t.status==='scheduled'),P=pendingList();
   const late=act.filter(t=>!t.pausedAt&&!revWait(t)&&left(t)<0),mem=users.filter(u=>u.role==='member'&&isAct(u));
   const openOnce=bounties.filter(b=>b.status==='open');
   const rdy=act.filter(t=>!handIdle(t)&&canHand(t)).length,lck=act.filter(t=>!handIdle(t)&&!canHand(t)).length;
   const S={};
-  let h=ownerRankCards()+dataSizeCard()+`<div class="sg">${tile(P.length,'طلبات معلّقة','#sumPend',P.length)}${tile(act.length,'مهام شغّالة','#sumAct')}${tile(late.length,'متأخرة','#sumAct',late.length)}${tile(mem.length,'أعضاء','people')}${tile(openOnce.length,'مهام عامة','once')}${tile(pendingRatings().length,'تقييمات باقية','ratings',pendingRatings().length)}</div>`;
+  let h=ownerRankCards()+dataSizeCard()+orphanCard()+`<div class="sg">${tile(P.length,'طلبات معلّقة','#sumPend',P.length)}${tile(act.length,'مهام شغّالة','#sumAct')}${tile(late.length,'متأخرة','#sumAct',late.length)}${tile(mem.length,'أعضاء','people')}${tile(openOnce.length,'مهام عامة','once')}${tile(pendingRatings().length,'تقييمات باقية','ratings',pendingRatings().length)}</div>`;
 
   const qa=[can('tcreate')?['➕ مهمة جديدة','tasks']:null,can('once')?['🎯 مهمة عامة','once']:null,can('push')?['📢 إرسال إشعار','people#pushT']:null,['⭐ التقييمات','ratings'],['📊 الإحصائيات','stats'],['💰 الأرصدة','points']].filter(Boolean);
   h+=`<div class="qa">${qa.map(q=>`<button data-go="${q[1]}">${q[0]}</button>`).join('')}</div>`;
@@ -3668,6 +3696,31 @@ document.addEventListener('click',async e=>{
     }
     else if(a==='exp'){doExport()}
     else if(a==='copylink'){const l=linkOf();try{await navigator.clipboard.writeText(l);toast('تم نسخ رابط الأعضاء')}catch(e){window.prompt('انسخ الرابط',l)}}
+    else if(a==='orphscan'){
+      const items=orphanScan();
+      try{const tk=await db.collection('fcmTokens').get();tk.docs.forEach(d=>{const x=d.data(),u=x.uid;if(!u||U(u))return;(items[u]||(items[u]={u,pts:0,net:0,pen:0,ap:0,ord:0,bl:0,tok:[],first:0,last:0,why:'',whyAt:0,tasks:[]})).tok.push(d.id)})}catch(e){}
+      const sel={};Object.keys(items).forEach(u=>{sel[u]=true});
+      orph={items,sel};orphOpenS=true;
+    }
+    else if(a==='orphtog'){if(orph)orph.sel[d.u]=!!b.checked}
+    else if(a==='orphall'){if(orph)Object.keys(orph.items).forEach(u=>{orph.sel[u]=d.v==='1'})}
+    else if(a==='orphdel'){
+      if(!orph||me.role!=='admin')return;
+      const us=Object.keys(orph.sel).filter(u=>orph.sel[u]&&!U(u));
+      if(!us.length)return toast('ما اخترت أي حساب');
+      const tot=us.reduce((n,u)=>{const o=orph.items[u];return n+o.pts+o.pen+o.ap+o.ord+o.bl+o.tok.length},0);
+      if(!await askConfirm('سيتم حذف '+tot+' سجلًا تخص '+us.length+' حسابًا محذوفًا نهائيًا، ولا يمكن التراجع. متأكد؟',{danger:true,okText:'احذف'}))return;
+      const del=[];
+      us.forEach(u=>{
+        [['pts',pts],['penlog',penlog],['appeals',appeals],['orders',orders],['blog',blogs]].forEach(([c,arr])=>(arr||[]).forEach(x=>{if(x.uid===u)del.push(c+'/'+x.id)}));
+        orph.items[u].tok.forEach(id=>del.push('fcmTokens/'+id));
+        if(typeof presence!=='undefined'&&presence[u]!==undefined)del.push('presence/'+u);
+      });
+      let ok=0;
+      for(let i=0;i<del.length;i+=20){const r=await Promise.all(del.slice(i,i+20).map(p=>db.doc(p).delete().then(()=>1).catch(()=>0)));ok+=r.reduce((a,b)=>a+b,0)}
+      audit('del','تنظيف بيانات '+us.length+' حساب محذوف: حُذف '+ok+' من '+del.length+' سجل',false);
+      orph=null;toast('تم حذف '+ok+' سجلًا'+(ok<del.length?' (تعذّر '+(del.length-ok)+')':''));
+    }
     else if(a==='per'){per=d.k;if(d.go){tab=d.go}}
     else if(a==='rkhide'){storeSet(d.k,'1')}
     else if(a==='cfg'){const val=(d.k==='statsSrc'||d.k==='statsSort'||d.k==='statsMin'||d.k==='statsVisCur'||d.k==='statsVisPrev'||d.k==='shTop'||d.k==='cardTop'||d.k==='homeTop'||d.k==='shWho'||d.k==='penReqImg'||d.k==='ratNotif')?(['statsMin','shTop','cardTop','homeTop'].includes(d.k)?(+d.v||0):d.v):d.v!==undefined?(d.v==='1'||d.v==='true'):b.checked;await db.doc('cfg/main').set({[d.k]:val},{merge:true})}
