@@ -61,7 +61,8 @@ export function buildEvents(users, tasks, cfg, now, once = [], audits = []) {
   const staff = act.filter(u => u.role === 'admin' || u.role === 'sup');
   const isStaff = u => u && (u.role === 'admin' || u.role === 'sup');
   const appTitle = ((cfg && cfg.appName) || '').trim() || 'سلسلة المهام';
-  const push = (uid, key, body, tag) => ev.push({ uid, key, title: appTitle, body, tag });
+  // lane: 'instant' (أحداث فورية) أو 'time' (قرب انتهاء الوقت / التأخر) — لكلٍّ سرعة فحص مستقلة من إعدادات الموقع
+  const push = (uid, key, body, tag, lane = 'instant') => ev.push({ uid, key, title: appTitle, body, tag, lane });
 
   for (const t of tasks) {
     if (t.status !== 'active' || !Array.isArray(t.chain)) continue;
@@ -75,11 +76,11 @@ export function buildEvents(users, tasks, cfg, now, once = [], audits = []) {
     if (cur && isAct(cur) && !isStaff(cur)) {
       if (t.urgent) push(curId, 'ug' + sid, '⚠️ مهمة عاجلة: ' + t.title, 'ug' + t.id);
       if (l !== null && !t.pausedAt && !revWait(t) && th > 0 && l > 0 && l <= th)
-        push(curId, 'wn' + sid, '⏰ باقي ' + dur(l) + ' على انتهاء وقتك في «' + t.title + '» — لا تنسَ التسليم', 'wn' + t.id);
+        push(curId, 'wn' + sid, '⏰ باقي ' + dur(l) + ' على انتهاء وقتك في «' + t.title + '» — لا تنسَ التسليم', 'wn' + t.id, 'time');
       push(curId, 'r' + sid, 'وصلتك مهمة: ' + t.title + ' (المدة ' + dur(t.durMs) + ')', 'r' + t.id);
-      if (l !== null && !revWait(t) && l < 0) push(curId, 'o' + sid, 'تأخرت في مهمة: ' + t.title, 'o' + t.id);
+      if (l !== null && !revWait(t) && l < 0) push(curId, 'o' + sid, 'تأخرت في مهمة: ' + t.title, 'o' + t.id, 'time');
     } else if (l !== null && !revWait(t) && l < 0) {
-      for (const s of staff) push(s.id, 'o' + sid, 'تأخر ' + nameOf(cur) + ' في مهمة: ' + t.title, 'o' + t.id);
+      for (const s of staff) push(s.id, 'o' + sid, 'تأخر ' + nameOf(cur) + ' في مهمة: ' + t.title, 'o' + t.id, 'time');
     }
 
     if (t.pending && t.pending.to && isAct(byId.get(t.pending.to) || {}))
@@ -117,10 +118,10 @@ export function buildEvents(users, tasks, cfg, now, once = [], audits = []) {
         const dl = x.at + bd, left = dl - now;
         const th = pct2 > 0 ? Math.min(bd / 2, Math.max(600000, bd * pct2 / 100)) : 0;
         if (th > 0 && left > 0 && left <= th)
-          push(x.uid, 'ow' + tk + ':' + x.at, '⏰ باقي ' + dur(left) + ' على انتهاء وقتك في «' + title + '» — لا تنسَ التسليم', 'ow' + tk);
+          push(x.uid, 'ow' + tk + ':' + x.at, '⏰ باقي ' + dur(left) + ' على انتهاء وقتك في «' + title + '» — لا تنسَ التسليم', 'ow' + tk, 'time');
         if (left < 0 && -left < RECENT) {
-          push(x.uid, 'ol' + tk + ':' + x.at, 'تأخرت في المهمة العامة: ' + title, 'ol' + tk);
-          for (const m of mgrIds) if (m !== x.uid) push(m, 'olm' + tk + ':' + x.at, 'تأخر ' + who + ' في المهمة العامة: ' + title, 'olm' + tk);
+          push(x.uid, 'ol' + tk + ':' + x.at, 'تأخرت في المهمة العامة: ' + title, 'ol' + tk, 'time');
+          for (const m of mgrIds) if (m !== x.uid) push(m, 'olm' + tk + ':' + x.at, 'تأخر ' + who + ' في المهمة العامة: ' + title, 'olm' + tk, 'time');
         }
       }
     }

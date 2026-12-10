@@ -2,28 +2,74 @@ import admin from 'firebase-admin';
 import { createHash } from 'node:crypto';
 import { buildEvents, buildReminders, resolveAudience } from './events.mjs';
 
+// نسخة موفّرة للقراءات: تشغيلة "فارغة" تكلّف ~3 قراءات فقط، والتشغيلة الكاملة ~25.
+// السرعة تتحكم بها من الموقع: cfg.pushInstant (فورية) و cfg.pushTime (زمنية) بالدقائق.
+
 const raw = process.env.FIREBASE_SERVICE_ACCOUNT;
 if (!raw) { console.error('FIREBASE_SERVICE_ACCOUNT غير موجود في Secrets'); process.exit(1); }
 admin.initializeApp({ credential: admin.credential.cert(JSON.parse(raw)) });
 const db = admin.firestore();
 const fcm = admin.messaging();
 const now = Date.now();
-
+const MIN = 60000, SLACK = 20000;
 const all = async c => (await db.collection(c).get()).docs.map(d => ({ id: d.id, ...d.data() }));
-const [users, tasks, onceList, pollList, tokenDocs, cfgSnap] = await Promise.all([all('users'), all('tasks'), all('once'), all('polls').catch(() => []), all('fcmTokens'), db.doc('cfg/main').get()]);
+
+// 1) قراءات رخيصة: الحالة + الإعدادات + طابور الإشعارات اليدوية
+const [stSnap, cfgSnap, queueSnap] = await Promise.all([
+  db.doc('pushState/main').get(),
+  db.doc('cfg/main').get(),
+  db.collection('pushQueue').where('status', '==', 'pending').get()
+]);
 const cfg = cfgSnap.exists ? cfgSnap.data() : {};
-const auditList = (await db.collection('audit').where('at', '>', now - 24 * 3600e3).get().catch(() => ({ docs: [] }))).docs.map(d => ({ id: d.id, ...d.data() }));
+const queue = queueSnap.docs;
 
-const tokens = new Map();
-for (const t of tokenDocs) {
-  if (!t.token || !t.uid) continue;
-  if (!tokens.has(t.uid)) tokens.set(t.uid, []);
-  tokens.get(t.uid).push({ id: t.id, token: t.token });
+let sent = {}, remind = {}, last = {}, firstRun = false, migrated = false;
+if (stSnap.exists) {
+  const s = stSnap.data();
+  try { sent = JSON.parse(s.sentJson || '{}'); } catch { sent = {}; }
+  try { remind = JSON.parse(s.remindJson || '{}'); } catch { remind = {}; }
+  last = s.last || {};
+} else {
+  // ترحيل لمرة واحدة من مجموعة pushSent القديمة (حتى لا يتكرر إرسال ما أُرسل سابقًا)
+  const old = await db.collection('pushSent').get();
+  firstRun = old.empty;
+  old.docs.forEach(d => { sent[d.id] = (d.data().at || now); });
+  migrated = true;
 }
-const stale = new Set();
 
+const iv = Math.max(1, +(cfg.pushInstant ?? 2));
+const tv = Math.max(1, +(cfg.pushTime ?? 5));
+const due = {
+  instant: migrated || !last.instant || now - last.instant >= iv * MIN - SLACK,
+  time: migrated || !last.time || now - last.time >= tv * MIN - SLACK
+};
+if (!queue.length && !due.instant && !due.time) { console.log('لا شيء مستحق الآن'); process.exit(0); }
+
+// 2) بيانات التشغيلة
+const users = await all('users');
+let tasks = [], onceList = [], pollList = [], auditList = [];
+const needEvents = due.instant || due.time;
+if (needEvents) {
+  [tasks, onceList, pollList] = await Promise.all([all('tasks'), all('once'), all('polls').catch(() => [])]);
+  const since = Math.max(now - 24 * 3600e3, (last.instant || 0) - 10 * MIN);
+  auditList = (await db.collection('audit').where('at', '>', since).get().catch(() => ({ docs: [] }))).docs.map(d => ({ id: d.id, ...d.data() }));
+}
+
+// التوكنات تُقرأ فقط عند وجود شيء يُرسل فعلًا
+let tokens = null;
+const stale = new Set();
+async function loadTokens() {
+  if (tokens) return tokens;
+  tokens = new Map();
+  for (const t of await all('fcmTokens')) {
+    if (!t.token || !t.uid) continue;
+    if (!tokens.has(t.uid)) tokens.set(t.uid, []);
+    tokens.get(t.uid).push({ id: t.id, token: t.token });
+  }
+  return tokens;
+}
 async function deliver(uid, m) {
-  const list = tokens.get(uid) || [];
+  const list = (await loadTokens()).get(uid) || [];
   if (!list.length) return 0;
   const res = await fcm.sendEachForMulticast({
     tokens: list.map(x => x.token),
@@ -38,61 +84,70 @@ async function deliver(uid, m) {
   return ok;
 }
 
-// 1) الإشعارات اليدوية من الطابور
-const queue = (await db.collection('pushQueue').where('status', '==', 'pending').get()).docs;
+// 3) الإشعارات اليدوية (دائمًا، كل تشغيلة)
 for (const d of queue) {
   const q = d.data();
   if (now - (q.at || 0) > 24 * 3600e3) { await d.ref.update({ status: 'expired' }); continue; }
   const uids = resolveAudience(q, users);
   if (!uids) { await d.ref.update({ status: 'rejected', note: 'المرسل غير مخوّل' }); continue; }
-  let sent = 0;
-  for (const uid of uids) sent += await deliver(uid, { title: q.title, body: q.body, key: 'cu' + d.id, tag: 'cu' + d.id });
-  await d.ref.update({ status: 'sent', sentAt: Date.now(), devices: sent });
-  console.log('custom', d.id, '->', sent, 'devices');
+  let n = 0;
+  for (const uid of uids) n += await deliver(uid, { title: q.title, body: q.body, key: 'cu' + d.id, tag: 'cu' + d.id });
+  await d.ref.update({ status: 'sent', sentAt: Date.now(), devices: n });
+  console.log('custom', d.id, '->', n, 'devices');
 }
 
-// 2) الإشعارات التلقائية (مع منع التكرار)
-const events = buildEvents(users, tasks, cfg, now, onceList, auditList);
-const sid = e => createHash('sha1').update(e.uid + '|' + e.key).digest('hex').slice(0, 40);
-const refs = events.map(e => db.collection('pushSent').doc(sid(e)));
-const exist = new Set();
-for (let i = 0; i < refs.length; i += 300) {
-  const part = refs.slice(i, i + 300);
-  (await db.getAll(...part)).forEach(s => { if (s.exists) exist.add(s.id); });
-}
-const firstRun = (await db.collection('pushSent').limit(1).get()).empty;
-let sentCount = 0;
-for (const e of events) {
-  const id = sid(e);
-  if (exist.has(id) || !(tokens.get(e.uid) || []).length) continue;
-  if (!firstRun) { await deliver(e.uid, e); sentCount++; }
-  await db.collection('pushSent').doc(id).set({ uid: e.uid, key: e.key, at: Date.now() });
-}
-console.log('events:', events.length, 'sent:', sentCount, firstRun ? '(أول تشغيل: تسجيل الحالة الحالية فقط)' : '');
-
-// 2b) تذكير دوري بالطلبات المعلّقة (كل cfg.remindMin دقيقة، 0 = إيقاف)
-const remMin = +(cfg.remindMin ?? 60);
-if (remMin > 0 && users.length) {
-  const rem = buildReminders(users, tasks, onceList, cfg, now, pollList);
-  const states = await db.getAll(...users.map(u => db.collection('pushRemind').doc(u.id)));
-  const appTitle = ((cfg.appName || '').trim()) || 'سلسلة المهام';
-  let rsent = 0;
-  for (let i = 0; i < users.length; i++) {
-    const u = users[i], st = states[i], last = st.exists ? (st.data().lastAt || 0) : 0, text = rem.get(u.id);
-    if (!text) { if (last) await st.ref.set({ lastAt: 0 }); continue; }
-    if (!last) { await st.ref.set({ lastAt: now }); continue; }
-    if (now - last < remMin * 60000 - 60000) continue;
-    if (!(tokens.get(u.id) || []).length) continue;
-    await deliver(u.id, { title: appTitle, body: '🔔 تذكير: ' + text, key: 'rm' + u.id + ':' + now, tag: 'rm' + u.id });
-    await st.ref.set({ lastAt: now });
-    rsent++;
+// 4) الإشعارات التلقائية للمسارات المستحقة فقط
+let changed = false;
+if (needEvents) {
+  const events = buildEvents(users, tasks, cfg, now, onceList, auditList).filter(e => due[e.lane || 'instant']);
+  const sid = e => createHash('sha1').update(e.uid + '|' + e.key).digest('hex').slice(0, 40);
+  let sentCount = 0;
+  for (const e of events) {
+    const id = sid(e);
+    if (sent[id]) continue;
+    if (!(await hasTokens(e.uid))) continue;
+    if (!firstRun) { await deliver(e.uid, e); sentCount++; }
+    sent[id] = Date.now();
+    changed = true;
   }
-  console.log('reminders sent:', rsent);
-}
+  console.log('events:', events.length, 'sent:', sentCount, firstRun ? '(أول تشغيل: تسجيل الحالة الحالية فقط)' : '');
 
-// 3) تنظيف
-for (const id of stale) await db.collection('fcmTokens').doc(id).delete().catch(() => {});
-const old = await db.collection('pushSent').where('at', '<', now - 30 * 864e5).limit(400).get();
-await Promise.all(old.docs.map(d => d.ref.delete()));
-const oldQ = await db.collection('pushQueue').where('at', '<', now - 7 * 864e5).limit(200).get();
-await Promise.all(oldQ.docs.map(d => d.ref.delete()));
+  // تذكير دوري بالطلبات المعلّقة (ضمن المسار الزمني)
+  const remMin = +(cfg.remindMin ?? 60);
+  if (due.time && remMin > 0 && users.length) {
+    const rem = buildReminders(users, tasks, onceList, cfg, now, pollList);
+    const appTitle = ((cfg.appName || '').trim()) || 'سلسلة المهام';
+    let rsent = 0;
+    for (const u of users) {
+      const lastAt = remind[u.id] || 0, text = rem.get(u.id);
+      if (!text) { if (lastAt) { delete remind[u.id]; changed = true; } continue; }
+      if (!lastAt) { remind[u.id] = now; changed = true; continue; }
+      if (now - lastAt < remMin * MIN - 60000) continue;
+      if (!(await hasTokens(u.id))) continue;
+      await deliver(u.id, { title: appTitle, body: '🔔 تذكير: ' + text, key: 'rm' + u.id + ':' + now, tag: 'rm' + u.id });
+      remind[u.id] = now; changed = true; rsent++;
+    }
+    console.log('reminders sent:', rsent);
+  }
+  if (due.instant) last.instant = now;
+  if (due.time) last.time = now;
+  changed = true;
+}
+async function hasTokens(uid) { return ((await loadTokens()).get(uid) || []).length > 0; }
+
+// 5) تنظيف دوري (كل 6 ساعات فقط) + حفظ الحالة
+if (stale.size || !last.clean || now - last.clean > 6 * 3600e3) {
+  for (const id of stale) await db.collection('fcmTokens').doc(id).delete().catch(() => {});
+  if (!last.clean || now - last.clean > 6 * 3600e3) {
+    const cut = now - 30 * 864e5;
+    for (const k of Object.keys(sent)) if ((sent[k] || 0) < cut) delete sent[k];
+    const old = await db.collection('pushSent').where('at', '<', cut).limit(400).get();
+    await Promise.all(old.docs.map(d => d.ref.delete()));
+    const oldQ = await db.collection('pushQueue').where('at', '<', now - 7 * 864e5).limit(200).get();
+    await Promise.all(oldQ.docs.map(d => d.ref.delete()));
+    last.clean = now; changed = true;
+  }
+}
+if (changed) {
+  await db.doc('pushState/main').set({ sentJson: JSON.stringify(sent), remindJson: JSON.stringify(remind), last, v: 2, updatedAt: now });
+}
