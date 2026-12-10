@@ -138,6 +138,12 @@ button.sr:active{background:color-mix(in srgb,var(--ac) 10%,transparent)}
 .cmod button{min-width:96px;font-weight:600}
 @keyframes fadeIn{from{opacity:0}to{opacity:1}}
 @keyframes pollPulse{0%,100%{box-shadow:0 0 0 0 rgba(232,163,23,.55)}50%{box-shadow:0 0 0 9px rgba(232,163,23,0)}}
+.msheet{position:fixed;inset:0;z-index:80;display:flex;flex-direction:column}.mbk{flex:1;background:#0007}
+.mbody{max-height:78vh;overflow-y:auto;background:var(--bg);border-radius:20px 20px 0 0;padding:14px 14px calc(84px + env(safe-area-inset-bottom,0px));box-shadow:0 -8px 30px #0004}
+.mg{font-size:14px;color:var(--mu);font-weight:700;margin:14px 2px 6px}.mgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.mt{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:78px;padding:10px 4px;border-radius:14px;background:var(--card);border:1px solid var(--bd);font-size:13px;line-height:1.3;text-align:center}
+.mt i{font-style:normal;font-size:24px}.mt.on{border-color:var(--ac);color:var(--ac);font-weight:700}
+.card.sf>h3{cursor:pointer;display:flex;justify-content:space-between;align-items:center}.card.sf>h3::after{content:'▾';color:var(--mu)}.card.sf.scl>h3::after{content:'◂'}.card.sf.scl>h3{margin-bottom:0}.card.sf.scl>*:not(h3){display:none}
 </style>
 </head>
 <body>
@@ -726,6 +732,8 @@ function onceAlerts(){
 // ===== المميزات الجديدة (aud: member | sup | admin | all) =====
 let newsAll=false,newsDocs=[],newsEd=null;
 const NEWS=[
+ {id:'n51',at:1796900000033,aud:'admin',t:'🔎 بحث وتنظيم في الإعدادات',d:'بطاقات الإعدادات صارت مطوية بعناوينها، تفتح البطاقة بلمسة على عنوانها، وفوقها خانة بحث تفتح البطاقات المطابقة وتخفي الباقي. ونموذج «تصويت جديد» صار خلف زر مطوي حتى لا تطول صفحة التصويت.'},
+ {id:'n50',at:1796900000032,aud:'all',t:'☰ شريط سفلي أخف وزر «المزيد»',d:'الشريط السفلي صار فيه 4 تبويبات أساسية فقط وزر «المزيد» يفتح شبكة بباقي الأقسام مجمّعة وفيها بحث. والرئيسية صارت ترتّب ما يحتاج انتباهك أولًا وتطوي الأقسام الثانوية (مثل المتصدرين وآخر التسليمات)، وتقدر تفتحها بلمسة. وإذا رتبت الشريط بنفسك من «ترتيب الرئيسية والشريط» فأول 4 عناصر عندك هي الأساسية.'},
  {id:'n49',at:1796900000031,aud:'admin',t:'✏️ تعديل التصويت بعد إنشائه',d:'في بطاقة كل تصويت زر «تعديل» تغيّر منه السؤال، وتعدّل نص الخيارات أو تحذف خيارًا أو تضيف خيارات جديدة، وتغيّر وقت إظهار النتيجة والمدة (وتقدر تعيد فتح تصويت مغلق). النوع وسرّية التصويت تتغير فقط قبل أول صوت، وحذف خيار يحذف الأصوات عليه.'},
  {id:'n48',at:1796900000030,aud:'sup',t:'✏️ تعديل التصويت بعد إنشائه',d:'في بطاقة التصويت اللي أنشأته زر «تعديل» تغيّر منه السؤال، وتعدّل الخيارات أو تحذف أو تضيف، وتغيّر وقت إظهار النتيجة والمدة. النوع وسرّية التصويت تتغير فقط قبل أول صوت، وحذف خيار يحذف الأصوات عليه.'},
  {id:'n47',at:1796900000029,aud:'all',t:'🖼 صورة الترتيب بتاريخ الفترة وتصميم أجمل',d:'عند مشاركة الترتيب كصورة صار التاريخ المكتوب هو تاريخ الفترة نفسها (مثل «٣ – ٩ ديسمبر ٢٠٢٦» للأسبوع أو الشهر) بدل تاريخ اليوم. وحُسّن شكل الصورة: خلفية متدرجة، شارة للتاريخ، بطاقات أوضح للمراكز الثلاثة الأولى، وشارات للنقاط.'},
@@ -1015,7 +1023,7 @@ function check(){
 function render(){
   const v=!(ready.u&&ready.t)?'load':!users.length?(storeGet('ownerSet')==='1'?'noconn':'setup'):!me?'login'+lmode:me.role+tab+(me.role==='sup'?JSON.stringify(me.perms||{}):'')+(me.role==='member'?JSON.stringify([me.mp||0,cfg.mp||0]):'')+'_'+(showRealNames?1:0);
   if(v!==view){view=v;shell(v)}
-  if(me){ensureAudit();ensureFb();picks();lists();check();foldify()}
+  if(me){ensureAudit();ensureFb();picks();lists();check();foldify();settingsEnhance()}
 }
 
 const PERMS={
@@ -1565,9 +1573,10 @@ function penReqStaffHTML(){
   return cfgBox + fsec('pr_list','📣 طلبات العقوبة من الأعضاء ('+pend.length+')',body,pend.length>0||waitImg.length>0);
 }
 
+const DEF_CL={bal:1,top:1,rec:1,next:1,my:1};
 const HOME_LBL={
-  staff:{polls:'🗳 ملخص التصويتات',tiles:'الملخص والاختصارات',aud:'🔎 تغييرات المشرفين للمراجعة',rq:'📝 طلبات سبب التقييم',pend:'طلبات تنتظر موافقتك',rate:'تقييمات باقية عليك',act:'مهام شغّالة الآن',bal:'الأرصدة',att:'تنبيهات',top:'متصدرو الأسبوع',rec:'آخر التسليمات'},
-  member:{polls:'🗳 ملخص التصويتات',once:'🎯 مهام عامة متاحة (لمرة واحدة)',tiles:'الملخص',alerts:'تحتاج انتباهك',rate:'تقييمات باقية عليك',mine:'مهامي الآن',next:'قادمة إليّ',my:'طلباتي المعلّقة'}
+  staff:{tiles:'الملخص والاختصارات',pend:'طلبات تنتظر موافقتك',aud:'🔎 تغييرات المشرفين للمراجعة',rq:'📝 طلبات سبب التقييم',att:'تنبيهات',rate:'تقييمات باقية عليك',act:'مهام شغّالة الآن',polls:'🗳 ملخص التصويتات',bal:'الأرصدة',top:'متصدرو الأسبوع',rec:'آخر التسليمات'},
+  member:{alerts:'تحتاج انتباهك',tiles:'الملخص',rate:'تقييمات باقية عليك',mine:'مهامي الآن',once:'🎯 مهام عامة متاحة (لمرة واحدة)',next:'قادمة إليّ',my:'طلباتي المعلّقة',polls:'🗳 ملخص التصويتات'}
 };
 function layGet(){try{if(!me)return {};const o=JSON.parse(storeGet('lay'+me.id)||'{}');return o&&typeof o==='object'?o:{}}catch(e){return {}}}
 function laySet(o){try{if(me)storeSet('lay'+me.id,JSON.stringify(o))}catch(e){}}
@@ -1577,10 +1586,34 @@ function layApply(arr,saved,kf){
   return arr.map((x,i)=>[x,i]).sort((a,b)=>pos(kf(a[0]))-pos(kf(b[0]))||a[1]-b[1]).map(x=>x[0]);
 }
 function layNavBase(){const st=staff();return (st
-    ? [['home','🏠','الرئيسية'],['tasks','📋','المهام'],['ratings','⭐','التقييمات'],['once','🎯','لمرة واحدة'],['past','🗂️','الماضية'],can('rcrit')?['rating','⚙️','بنود التقييم']:null,['people','👥','الأعضاء'],['points','💰','الأرصدة'],(me.role==='admin'||can('pts'))?['ledger','📒','حركة الرصيد']:null,(me.role==='admin'||can('news'))?['news','🆕','المميزات الجديدة']:null,['punish','⚖️','العقوبات'],['shop','🛒','المتجر'],['stats','📊','الإحصائيات'],(me.role==='admin'||can('mperm'))?['settings','🔧','الإعدادات']:null,['fb','💡','اقتراحات ومشاكل'],['notif','🔔','سجل الإشعارات'],['polls','🗳','التصويت'],me.role==='admin'?['audit','🧾','سجل الإدارة']:null]
-    : [['home','🏠','الرئيسية'],['tasks','📋','مهامي'],['ratings','⭐','التقييمات'],['once','🎯','لمرة واحدة'],mcan('propose')?['prop','➕','اقتراح']:null,['points','💰','رصيدي'],['punish','⚖️','عقوباتي'],['shop','🛒','المتجر'],mcan('stats')?['stats','📊','الترتيب']:null,['fb','💡','اقتراحات ومشاكل'],['notif','🔔','الإشعارات'],['polls','🗳','التصويت'],['hist','📜','سجلي'],['me','👤','حسابي']]).filter(Boolean)}
+    ? [['home','🏠','الرئيسية'],['tasks','📋','المهام'],['ratings','⭐','التقييمات'],['stats','📊','الإحصائيات'],['once','🎯','لمرة واحدة'],['past','🗂️','الماضية'],can('rcrit')?['rating','⚙️','بنود التقييم']:null,['people','👥','الأعضاء'],['points','💰','الأرصدة'],(me.role==='admin'||can('pts'))?['ledger','📒','حركة الرصيد']:null,(me.role==='admin'||can('news'))?['news','🆕','المميزات الجديدة']:null,['punish','⚖️','العقوبات'],['shop','🛒','المتجر'],(me.role==='admin'||can('mperm'))?['settings','🔧','الإعدادات']:null,['fb','💡','اقتراحات ومشاكل'],['notif','🔔','سجل الإشعارات'],['polls','🗳','التصويت'],me.role==='admin'?['audit','🧾','سجل الإدارة']:null]
+    : [['home','🏠','الرئيسية'],['tasks','📋','مهامي'],['ratings','⭐','التقييمات'],['points','💰','رصيدي'],['once','🎯','لمرة واحدة'],mcan('propose')?['prop','➕','اقتراح']:null,['punish','⚖️','عقوباتي'],['shop','🛒','المتجر'],mcan('stats')?['stats','📊','الترتيب']:null,['fb','💡','اقتراحات ومشاكل'],['notif','🔔','الإشعارات'],['polls','🗳','التصويت'],['hist','📜','سجلي'],['me','👤','حسابي']]).filter(Boolean)}
 function layNavItems(){return layApply(layNavBase(),layGet().nav,x=>x[0])}
-function buildNav(){return `<nav class="bnav">${layNavItems().map(([k,ic,l])=>`<button class="${tab===k?'on':''}" data-a="tab" data-k="${k}"><i>${ic}</i>${l}${k==='home'?'<span class="nb" id="hb"></span>':''}</button>`).join('')}</nav>`}
+const NAV_MAIN=4,NAV_GRP=[['📋 المهام',['tasks','once','past','prop','rating','hist','ratings']],['💰 الأعضاء والنقاط',['people','points','ledger','punish','shop','me']],['💬 التواصل',['polls','fb','notif','news']],['📊 الإدارة والتقارير',['stats','settings','audit']]];
+function buildNav(){const all=layNavItems(),main=all.slice(0,NAV_MAIN),inMore=all.slice(NAV_MAIN).some(x=>x[0]===tab);
+  return `<nav class="bnav">${main.map(([k,ic,l])=>`<button class="${tab===k?'on':''}" data-a="tab" data-k="${k}"><i>${ic}</i>${l}${k==='home'?'<span class="nb" id="hb"></span>':''}</button>`).join('')}<button class="${inMore?'on':''}" data-a="more"><i>☰</i>المزيد</button></nav>`}
+function moreClose(){const e=document.getElementById('moreSheet');if(e)e.remove()}
+function moreToggle(){
+  if(document.getElementById('moreSheet'))return moreClose();
+  const rest=layNavItems().slice(NAV_MAIN),used=new Set(),nav=document.querySelector('.bnav');if(!nav)return;
+  const g=NAV_GRP.map(([t,ks])=>{const it=rest.filter(x=>ks.includes(x[0]));it.forEach(x=>used.add(x[0]));return [t,it]});
+  const o=rest.filter(x=>!used.has(x[0]));if(o.length)g.push(['أخرى',o]);
+  const tile=([k,ic,l])=>`<button class="mt${tab===k?' on':''}" data-a="tab" data-k="${k}" data-t="${esc(l)}"><i>${ic}</i>${esc(l)}</button>`;
+  nav.insertAdjacentHTML('beforebegin',`<div class="msheet" id="moreSheet"><div class="mbk" data-a="moreclose"></div><div class="mbody"><input id="moreQ" placeholder="🔎 ابحث عن قسم" style="width:100%"><div id="moreG">${g.filter(x=>x[1].length).map(([t,it])=>`<div class="mgp"><div class="mg">${t}</div><div class="mgrid">${it.map(tile).join('')}</div></div>`).join('')}</div></div></div>`);
+}
+const setSt={};let setQ='';
+function settingsEnhance(){
+  const box=document.getElementById('settings');if(!box)return;
+  if(!document.getElementById('setSearch'))box.insertAdjacentHTML('beforebegin','<input id="setSearch" placeholder="🔎 ابحث في الإعدادات" style="width:100%;margin-bottom:10px">');
+  const inp=document.getElementById('setSearch');if(inp.value!==setQ)inp.value=setQ;const q=setQ.trim();
+  [...box.children].forEach(c=>{if(!c.classList||!c.classList.contains('card'))return;const h=c.querySelector(':scope>h3');if(!h)return;
+    c.classList.add('sf');const hit=!q||c.textContent.includes(q);
+    c.classList.toggle('scl',q?!hit:!setSt[h.textContent.trim()]);c.style.display=hit?'':'none'});
+}
+document.addEventListener('click',e=>{const h=e.target.closest('#settings>.card.sf>h3');if(!h)return;const c=h.parentElement;setSt[h.textContent.trim()]=c.classList.contains('scl');c.classList.toggle('scl')});
+document.addEventListener('input',e=>{const t=e.target;
+  if(t.id==='setSearch'){setQ=t.value;settingsEnhance()}
+  else if(t.id==='moreQ'){const q=t.value.trim();document.querySelectorAll('#moreG .mt').forEach(b=>{b.style.display=!q||(b.dataset.t||'').includes(q)?'':'none'});document.querySelectorAll('#moreG .mgp').forEach(p=>{p.style.display=[...p.querySelectorAll('.mt')].some(b=>b.style.display!=='none')?'':'none'})}});
 function foldGet(k,defOpen){const f=layGet().fold||{};return f[k]===undefined?!defOpen:f[k]===1}
 function fsec(k,title,body,defOpen,h2){
   if(defOpen===undefined)defOpen=true;
@@ -1597,7 +1630,7 @@ function homeAssemble(S,role){
   const lab=HOME_LBL[role],lay=layGet(),fo=lay.fold||{};
   const keys=layApply(Object.keys(lab),lay.home,k=>k);
   const top=layEdit?layPanelHTML(keys,lab):`<div class="row" style="justify-content:space-between;margin-bottom:12px"><button data-a="layedit">🔀 ترتيب الرئيسية والشريط</button><button data-a="newsall">🆕 المميزات</button><button class="p" data-a="refreshApp">🔄 تحديث التطبيق</button></div>`;
-  return top+pollHomeHTML()+newsHomeHTML()+keys.map(k=>S[k]?`<div class="hs${fo[k]===1?' cl':''}" data-hs="${k}">${S[k]}</div>`:'').join('');
+  return top+pollHomeHTML()+newsHomeHTML()+keys.map(k=>S[k]?`<div class="hs${(fo[k]===undefined?DEF_CL[k]:fo[k]===1)?' cl':''}" data-hs="${k}">${S[k]}</div>`:'').join('');
 }
 document.addEventListener('click',e=>{
   const h=e.target.closest('.fsec>.fh');
@@ -1762,7 +1795,7 @@ service cloud.firestore {
   }else if(tab==='ledger'&&(me.role==='admin'||can('pts'))){
     body = ledgerBody();
   }else if(tab==='polls'){
-    body = '<h2>🗳 التصويت</h2>' + (can('push') ? pollForm : '') + '<div id="pollList"></div>';
+    body = '<h2>🗳 التصويت</h2>' + (can('push') ? fsec('poll_new','➕ تصويت جديد',pollForm,false,true) : '') + '<div id="pollList"></div>';
   }else if(tab==='notif'){
     body = '<h2>🔔 سجل الإشعارات</h2><div id="notifList"></div>';
   }else if(tab==='fb'){
@@ -3178,7 +3211,9 @@ document.addEventListener('click',async e=>{
       if(u.status==='rejected')return lmsg('تم رفض طلبك'+(u.reason?': '+u.reason:''));
       me=u;sess(u.id);view='';
     }else if(a==='logout'){if(!await askConfirm('هل أنت متأكد من تسجيل الخروج؟'))return;me=null;sess(null);view='';seenFor=null;tab='tasks';$('#alerts').innerHTML='';if(auditUnsub){try{auditUnsub()}catch(x){}auditUnsub=null}audits=[];if(fbUnsub){try{fbUnsub()}catch(x){}fbUnsub=null}feedbacks=[];fbImg=''}
-    else if(a==='tab'){tab=d.k;chain=[];view=''}
+    else if(a==='more'){moreToggle()}
+    else if(a==='moreclose'){moreClose()}
+    else if(a==='tab'){moreClose();tab=d.k;chain=[];view=''}
     else if(a==='lm'){lmode=d.k;view=''}
     else if(a==='togReal'){showRealNames=!showRealNames;storeSet('showRealNames',showRealNames?'1':'0');view=''}
     else if(a==='reg'){
