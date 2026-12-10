@@ -642,6 +642,24 @@ function boTakerEditHTML(b,x){
 }
 const canSeePoll=p=>!!me&&(me.role==='admin'||me.role==='sup'||p.by===me.id||canVotePoll(p,me));
 const myPollVote=p=>(p.votes&&Array.isArray(p.votes[vk(me.id)]))?p.votes[vk(me.id)]:[];
+let pollEd=null;
+function pollEditHTML(p,tot){
+  const d=pollEd,sel=(v,t,cur)=>`<option value="${v}"${String(cur)===String(v)?' selected':''}>${t}</option>`;
+  const rows=d.o.map((x,k)=>`<div class="row"><input data-ple="o" data-i="${k}" value="${esc(x.t)}" maxlength="100" style="flex:1"><label class="chip" style="cursor:pointer"><input type="checkbox" data-ple="od" data-i="${k}"${x.del?' checked':''}> حذف</label></div>`).join('');
+  const closedNote=p.status==='closed'?'<div class="mu">هذا التصويت مغلق يدويًا، واختيار مدة جديدة يعيد فتحه.</div>':((+p.endsAt>0&&Date.now()>=p.endsAt)?'<div class="mu">انتهت مدة هذا التصويت، واختيار مدة جديدة يعيد فتحه.</div>':'');
+  return `<div class="card" style="margin-top:8px"><b>✏️ تعديل التصويت</b>
+   <div class="row"><input data-ple="q" value="${esc(d.q)}" maxlength="200" placeholder="سؤال التصويت" style="flex:1"></div>
+   <div class="mu">الخيارات (عدّل النص أو علّم «حذف»):</div>${rows}
+   <div class="row"><textarea data-ple="add" rows="2" placeholder="إضافة خيارات جديدة: كل خيار في سطر" style="flex:1;width:100%">${esc(d.add)}</textarea></div>
+   <div class="mu">حذف خيار يحذف الأصوات المسجلة عليه، وتبقى بقية الأصوات كما هي.</div>
+   <div class="row"><span>النتيجة تظهر للمشاركين:</span><select data-ple="showRes">${sel('live','بعد تصويتهم',d.showRes)}${sel('end','بعد الإغلاق فقط',d.showRes)}</select></div>
+   <div class="row"><span>المدة:</span><select data-ple="dur">${sel('keep','بدون تغيير',d.dur)}${sel('0','مفتوح حتى أغلقه',d.dur)}${sel('1','ساعة من الآن',d.dur)}${sel('6','6 ساعات من الآن',d.dur)}${sel('24','يوم من الآن',d.dur)}${sel('72','3 أيام من الآن',d.dur)}${sel('168','أسبوع من الآن',d.dur)}</select></div>${closedNote}
+   ${tot?'<div class="mu">النوع (واحد/متعدد) وسرّية التصويت ما تتغير بعد بدء التصويت.</div>':`<div class="row"><span>النوع:</span><select data-ple="multi">${sel('0','اختيار واحد',d.multi?'1':'0')}${sel('1','اختيار متعدد',d.multi?'1':'0')}</select></div><div class="row"><span>التصويت:</span><select data-ple="anon">${sel('0','علني',d.anon?'1':'0')}${sel('1','سري',d.anon?'1':'0')}</select></div>`}
+   <div class="row"><button class="p" data-a="pollesave" data-id="${esc(p.id)}">حفظ التعديلات</button><button data-a="pollecancel">إلغاء</button></div></div>`;
+}
+const pollEdIn=e=>{const t=e.target,k=t&&t.dataset&&t.dataset.ple;if(k===undefined||!pollEd)return;const v=t.type==='checkbox'?t.checked:t.value;
+  if(k==='q')pollEd.q=v;else if(k==='o'){const x=pollEd.o[+t.dataset.i];if(x)x.t=v}else if(k==='od'){const x=pollEd.o[+t.dataset.i];if(x)x.del=v}else if(k==='add')pollEd.add=v;else if(k==='showRes')pollEd.showRes=v;else if(k==='dur')pollEd.dur=v;else if(k==='multi')pollEd.multi=v==='1';else if(k==='anon')pollEd.anon=v==='1'};
+document.addEventListener('input',pollEdIn);document.addEventListener('change',pollEdIn);
 function pollCardHTML(p){
   const votes=p.votes||{},closed=pollClosed(p),mgr=pollMgr(p),elig=users.filter(u=>isAct(u)&&canVotePoll(p,u)),opts=p.opts||[];
   const cast=Object.entries(votes).filter(([k,v])=>Array.isArray(v)&&v.length);
@@ -659,7 +677,7 @@ function pollCardHTML(p){
   <div class="mu">${p.multi?'اختيار متعدد':'اختيار واحد'} · ${p.anon?'سري':'علني'} · ${p.audience==='custom'?'أشخاص محددون':audLabel(p.audience||'all')} · أنشأه ${esc(nm(p.by))} · صوّت ${tot} من ${elig.length}${left}</div>
   ${rows}${!showRes&&!closed?'<div class="mu">ستظهر النتيجة بعد '+((p.showRes||'live')==='live'?'تصويتك':'إغلاق التصويت')+'</div>':''}
   ${canV&&voted&&!p.multi?'<div class="mu">تقدر تغيّر تصويتك قبل الإغلاق</div>':''}
-  ${mgr?`<div class="row">${!closed?`<button data-a="pollclose" data-id="${esc(p.id)}">إغلاق التصويت</button>`:''}<button class="d" data-a="polldel" data-id="${esc(p.id)}">حذف</button></div>`:''}</div>`;
+  ${mgr?`<div class="row"><button data-a="polledit" data-id="${esc(p.id)}">✏️ تعديل</button>${!closed?`<button data-a="pollclose" data-id="${esc(p.id)}">إغلاق التصويت</button>`:''}<button class="d" data-a="polldel" data-id="${esc(p.id)}">حذف</button></div>${pollEd&&pollEd.id===p.id?pollEditHTML(p,tot):''}`:''}</div>`;
 }
 function pollSummaryHTML(){
   if(!me)return '';
@@ -708,6 +726,8 @@ function onceAlerts(){
 // ===== المميزات الجديدة (aud: member | sup | admin | all) =====
 let newsAll=false,newsDocs=[],newsEd=null;
 const NEWS=[
+ {id:'n49',at:1796900000031,aud:'admin',t:'✏️ تعديل التصويت بعد إنشائه',d:'في بطاقة كل تصويت زر «تعديل» تغيّر منه السؤال، وتعدّل نص الخيارات أو تحذف خيارًا أو تضيف خيارات جديدة، وتغيّر وقت إظهار النتيجة والمدة (وتقدر تعيد فتح تصويت مغلق). النوع وسرّية التصويت تتغير فقط قبل أول صوت، وحذف خيار يحذف الأصوات عليه.'},
+ {id:'n48',at:1796900000030,aud:'sup',t:'✏️ تعديل التصويت بعد إنشائه',d:'في بطاقة التصويت اللي أنشأته زر «تعديل» تغيّر منه السؤال، وتعدّل الخيارات أو تحذف أو تضيف، وتغيّر وقت إظهار النتيجة والمدة. النوع وسرّية التصويت تتغير فقط قبل أول صوت، وحذف خيار يحذف الأصوات عليه.'},
  {id:'n47',at:1796900000029,aud:'all',t:'🖼 صورة الترتيب بتاريخ الفترة وتصميم أجمل',d:'عند مشاركة الترتيب كصورة صار التاريخ المكتوب هو تاريخ الفترة نفسها (مثل «٣ – ٩ ديسمبر ٢٠٢٦» للأسبوع أو الشهر) بدل تاريخ اليوم. وحُسّن شكل الصورة: خلفية متدرجة، شارة للتاريخ، بطاقات أوضح للمراكز الثلاثة الأولى، وشارات للنقاط.'},
  {id:'n46',at:1796900000028,aud:'admin',t:'🧹 تنظيف بيانات الحسابات المحذوفة',d:'في الرئيسية قسم مطوي «بيانات الحسابات المحذوفة»: يفحص ويعرض لك كل حساب محذوف لا تزال له بيانات (نقاط، عقوبات، اعتراضات، طلبات، رصيد توزيع، أجهزة إشعارات) مع نشاطه وآخر سبب نقاط والمهام اللي ظهر فيها، وتزيل العلامة عمّن تبي تُبقيه، ثم تحذف المحدد بعد تأكيد.'},
  {id:'n45',at:1796900000027,aud:'admin',t:'⚡ تحكم بسرعة إشعارات الدفع',d:'في الإعدادات العامة خياران: سرعة الإشعارات الفورية (طلب تسليم، مراجعة، مهمة جديدة...) وسرعة الإشعارات الزمنية (قرب انتهاء الوقت والتأخر والتذكيرات)، كلٌ بالدقائق، مع تقدير لاستهلاك القراءات اليومي. تعمل مع نسخة المرسل الجديدة الموفّرة للقراءات.'},
@@ -4507,6 +4527,35 @@ document.addEventListener('click',async e=>{
       toast('تم تسجيل تصويتك ✓');
     }
     else if(a==='pollclose'){const p=polls.find(x=>x.id===d.id);if(!p||!pollMgr(p))return;if(!await askConfirm('إغلاق هذا التصويت؟'))return;await db.doc('polls/'+p.id).update({status:'closed'})}
+    else if(a==='polledit'){
+      const p=polls.find(x=>x.id===d.id);if(!p||!pollMgr(p))return;
+      if(pollEd&&pollEd.id===p.id){pollEd=null}else pollEd={id:p.id,q:p.q||'',o:(p.opts||[]).map((t,i)=>({i,t,del:false})),add:'',showRes:p.showRes||'live',dur:'keep',multi:!!p.multi,anon:!!p.anon};
+      render();
+    }
+    else if(a==='pollecancel'){pollEd=null;render()}
+    else if(a==='pollesave'){
+      const p=polls.find(x=>x.id===d.id);if(!p||!pollMgr(p)||!pollEd||pollEd.id!==p.id)return;
+      const D=pollEd,q=(D.q||'').trim().slice(0,200);if(!q)return toast('اكتب سؤال التصويت');
+      const map={},nopts=[];let removed=0;
+      D.o.forEach(x=>{const t=(x.t||'').trim().slice(0,100);if(x.del||!t){removed++;return}map[x.i]=nopts.length;nopts.push(t)});
+      const adds=(D.add||'').split('\n').map(x=>x.trim().slice(0,100)).filter(Boolean);adds.forEach(t=>nopts.push(t));
+      if(new Set(nopts).size!==nopts.length)return toast('فيه خيارات مكررة');
+      if(nopts.length<2)return toast('لازم خيارين على الأقل');
+      if(nopts.length>30)return toast('الحد الأقصى 30 خيارًا');
+      const vts=p.votes||{},cast=Object.entries(vts).filter(([k,v])=>Array.isArray(v)&&v.length),tot=cast.length;
+      const upd={q,opts:nopts,showRes:D.showRes};
+      if(removed){
+        const nv={};let lost=0;
+        Object.entries(vts).forEach(([k,v])=>{if(!Array.isArray(v))return;const w=v.filter(i=>map[i]!==undefined).map(i=>map[i]);if(w.length)nv[k]=w;else if(v.length)lost++});
+        upd.votes=nv;
+        if(tot&&!await askConfirm('حذف الخيارات سيحذف الأصوات المسجلة عليها'+(lost?' ويلغي تصويت '+lost+' شخص كان صوته عليها فقط':'')+'. متابعة؟',{danger:true}))return;
+      }
+      if(!tot){upd.multi=!!D.multi;upd.anon=!!D.anon}
+      if(D.dur!=='keep'){const h=+D.dur||0;upd.endsAt=h>0?Date.now()+h*3600000:0;if(p.status==='closed')upd.status='open'}
+      await db.doc('polls/'+p.id).update(upd);
+      audit('push','عدّل تصويتًا: '+q);
+      pollEd=null;toast('تم حفظ تعديل التصويت ✓');render();
+    }
     else if(a==='polldel'){const p=polls.find(x=>x.id===d.id);if(!p||!pollMgr(p))return;if(!await askConfirm('هل أنت متأكد من حذف هذا التصويت؟',{danger:true}))return;await db.doc('polls/'+p.id).delete()}
     else if(a==='x'){b.parentElement.remove()}
     else if(a==='delu'){const u=U(d.id);if(!u||u.role!=='member')return;if(!await askConfirm('هل أنت متأكد من حذف العضو «'+nm(d.id)+'» نهائيًا؟',{danger:true}))return;const an=rnm(d.id);await db.doc('users/'+d.id).delete();chain=chain.filter(x=>x!==d.id);audit('del','حذف العضو '+an)}
