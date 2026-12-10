@@ -732,6 +732,7 @@ function onceAlerts(){
 // ===== المميزات الجديدة (aud: member | sup | admin | all) =====
 let newsAll=false,newsDocs=[],newsEd=null;
 const NEWS=[
+ {id:'n52',at:1796900000034,aud:'admin',t:'🔔 إصلاح إشعار تقييم المشرفين',d:'إشعارك لـ «لما التقييم ناقص» و«لما ينزّل تقييمًا سابقًا» صار يعتمد على قيمة البند اللي غيّره المشرف نفسه، مو على الإجمالي. فلو وضع 5/5 لبند ما يوصلك إشعار حتى لو إجمالي التقييم أقل من 5 بسبب بنود ثانية، ولو رفع تقييمًا ما يُحسب نزولًا.'},
  {id:'n51',at:1796900000033,aud:'admin',t:'🔎 بحث وتنظيم في الإعدادات',d:'بطاقات الإعدادات صارت مطوية بعناوينها، تفتح البطاقة بلمسة على عنوانها، وفوقها خانة بحث تفتح البطاقات المطابقة وتخفي الباقي. ونموذج «تصويت جديد» صار خلف زر مطوي حتى لا تطول صفحة التصويت.'},
  {id:'n50',at:1796900000032,aud:'all',t:'☰ شريط سفلي أخف وزر «المزيد»',d:'الشريط السفلي صار فيه 4 تبويبات أساسية فقط وزر «المزيد» يفتح شبكة بباقي الأقسام مجمّعة وفيها بحث. والرئيسية صارت ترتّب ما يحتاج انتباهك أولًا وتطوي الأقسام الثانوية (مثل المتصدرين وآخر التسليمات)، وتقدر تفتحها بلمسة. وإذا رتبت الشريط بنفسك من «ترتيب الرئيسية والشريط» فأول 4 عناصر عندك هي الأساسية.'},
  {id:'n49',at:1796900000031,aud:'admin',t:'✏️ تعديل التصويت بعد إنشائه',d:'في بطاقة كل تصويت زر «تعديل» تغيّر منه السؤال، وتعدّل نص الخيارات أو تحذف خيارًا أو تضيف خيارات جديدة، وتغيّر وقت إظهار النتيجة والمدة (وتقدر تعيد فتح تصويت مغلق). النوع وسرّية التصويت تتغير فقط قبل أول صوت، وحذف خيار يحذف الأصوات عليه.'},
@@ -1369,7 +1370,7 @@ function fbHTML(){
   return arr.map(f=>{const pr=f.type==='problem';return `<div class="card${f.status==='new'?' cur':''}"><b>${pr?'⚠️ مشكلة':'💡 اقتراح'}</b> <span class="mu">· ${esc(nm(f.uid))} · ${when(f.at||0)}${f.status==='seen'?' · ✅ تمت المراجعة':''}</span><div style="white-space:pre-wrap;margin-top:6px">${esc(f.text)}</div>${f.img?`<img src="${esc(f.img)}" style="max-width:100%;border-radius:10px;margin-top:6px">`:''}<div class="row" style="margin-top:6px">${f.status==='seen'?`<button data-a="fbSeen" data-id="${esc(f.id)}" data-s="new">إرجاع كجديد</button>`:`<button class="p" data-a="fbSeen" data-id="${esc(f.id)}" data-s="seen">تمت المراجعة</button>`}${me.role==='admin'?`<button class="d" data-a="fbDel" data-id="${esc(f.id)}">حذف</button>`:''}</div></div>`}).join('');
 }
 const ratModes=()=>{const v=cfg.ratNotif;return Array.isArray(v)?v:v===undefined?['low']:v==='off'?[]:[v]};
-const ratHit=(x,m)=>{if(!m.length||!x.undo)return false;const u=x.undo,h=u.rn!==undefined,rn=h?+u.rn:(+u.nv||0),ro=h?+u.ro:(+u.old||0);return m.includes('all')||(m.includes('low')&&rn<5-1e-9)||(m.includes('drop')&&ro>0&&rn<ro-1e-9)};
+const ratHit=(x,m)=>{if(!m.length||!x.undo)return false;const u=x.undo,h=u.rn!==undefined,rn=h?+u.rn:(+u.nv||0),ro=h?+u.ro:(+u.old||0),cl=!!u.c&&u.nv!==undefined&&u.old!==undefined,cn=cl?+u.nv:rn,co=cl?+u.old:ro;return m.includes('all')||(m.includes('low')&&cn<5-1e-9)||(m.includes('drop')&&co>0&&cn<co-1e-9)};
 const r2=v=>Math.round(v*100)/100;
 function rsnHTML(t,e,i,sup,aid){
   const r=e.rsn,adm=me&&me.role==='admin',stf=adm||(me&&me.role==='sup');
