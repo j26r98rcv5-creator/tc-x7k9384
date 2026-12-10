@@ -705,6 +705,8 @@ function onceAlerts(){
 // ===== المميزات الجديدة (aud: member | sup | admin | all) =====
 let newsAll=false,newsDocs=[],newsEd=null;
 const NEWS=[
+ {id:'n35',at:1796900000017,aud:'admin',t:'🏅 اختيار عدد المراكز في الترتيب المعروض والمشارك',d:'في إعدادات الإحصائيات تختار لبطاقة الترتيب الماضي وبطاقة الرئيسية والمشاركة: أول 3 أو 5 أو 10 مراكز أو الكل. العدد يُحسب بالمراكز، فلو تعادل أكثر من واحد على نفس المركز يظهرون كلهم.'},
+ {id:'n34',at:1796900000016,aud:'admin',t:'🗓 ترتيب الأسبوع والشهر الماضي في الرئيسية + إعدادات قابلة للطي',d:'إذا انتهى الأسبوع أو الشهر تظهر لك فقط في الرئيسية بطاقة بأعلى 3 مع أزرار «مشاركة» و«عرض الترتيب» و«إخفاء». وإعدادات الإحصائيات وتحليلات الإدارة صارت قابلة للطي وتبقى على حالتها وأنت تغيّر الإعدادات.'},
  {id:'n33',at:1796900000015,aud:'admin',t:'▲▼ سهم التقدم في مشاركة الترتيب',d:'في إعدادات الإحصائيات خيار «إظهار سهم ▲/▼ في المشاركة» تشغّله أو تطفيه. إذا شغلته يظهر بجانب كل اسم في النص والصورة تقدمه أو تراجعه عن الأسبوع أو الشهر السابق، أو «جديد» لمن لم يكن في الترتيب السابق. وهو مطفي افتراضيًا.'},
  {id:'n32',at:1796900000014,aud:'admin',t:'🎛 تحكم كامل في ظهور الترتيب والمشاركة',d:'في إعدادات الإحصائيات تحدد من يرى الترتيب الحالي ومن يرى الماضي (الجميع، أو المشرفون والمالك، أو أنت فقط)، وعدد المعروضين في بطاقة الترتيب الماضي (3 أو 5 أو 10)، وعدد المشاركين في النص أو الصورة، وهل تظهر النقاط عند المشاركة.'},
  {id:'n31',at:1796900000013,aud:'all',t:'🗓 ترتيب الأسبوع والشهر الماضي جاهز',d:'في الإحصائيات صار فيه تبويبان «الأسبوع الماضي» و«الشهر الماضي»، وفي أعلى الصفحة بطاقة بأعلى 3 في كل منهما مع زر مشاركة مباشر (نص أو صورة)، فتلقاها جاهزة أول ما ينتهي الأسبوع أو الشهر.'},
@@ -2075,6 +2077,7 @@ async function setChain(t,nc,msg){
   u.idx=idx;await db.doc('tasks/'+t.id).update(u);audit('task','عدّل سلسلة «'+t.title+'»: '+(msg||''));
 }
 
+var cfOpenS=false,insOpenS=false;
 let ed={},per='w',cfg={};
 const put=(s,h,force)=>{const e=$(s);if(!e||(!force&&e.__h===h))return;const a=document.activeElement;if(!force&&a&&/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)&&e.contains(a))return;e.__h=h;e.innerHTML=h};
 const when=ts=>{try{return new Date(ts).toLocaleString('ar',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}catch(e){return ''}};
@@ -2135,6 +2138,9 @@ function ev(e){
 
 function periodFrom(p){const d=new Date();d.setHours(0,0,0,0);if(p==='d')return d.getTime();if(p==='w')return d.setDate(d.getDate()-(d.getDay()-(+(cfg.weekStart??6))+7)%7);if(p==='m')return new Date(d.getFullYear(),d.getMonth(),1).getTime();if(p==='all')return honorFrom();return 0}
 function periodRange(p){if(p==='pw'||p==='pm'){const r=prevRange(p==='pw'?'w':'m');if(r)return r}return [periodFrom(p),Infinity]}
+function topN(k,def){return cfg[k]==null?def:(+cfg[k]||0)}
+function topRanks(rows,n){if(!n)return rows;const rk=rankMap(rows);return rows.filter(x=>rk[x.u.id]<=n)}
+function topOpts(k,def){return '<div class="tabs" style="margin:6px 0">'+[[3,'أول 3 مراكز'],[5,'أول 5 مراكز'],[10,'أول 10 مراكز'],[0,'الكل']].map(([v,t])=>`<button class="${topN(k,def)===v?'on':''}" data-a="cfg" data-k="${k}" data-v="${v}">${t}</button>`).join('')+'</div>'}
 function statsVis(p){const k=(p==='pw'||p==='pm')?'statsVisPrev':(p==='w'||p==='m')?'statsVisCur':'';if(!k||!me)return true;const l=cfg[k]||'all';return l==='all'||me.role==='admin'||(l==='staff'&&me.role==='sup')}
 function prevOfRange(p){if(p==='w'||p==='m')return prevRange(p);const r=periodRange(p);if(!isFinite(r[0]))return null;const d=new Date(r[0]);if(p==='pw'){d.setDate(d.getDate()-7);return [d.getTime(),r[0]]}if(p==='pm')return [new Date(d.getFullYear(),d.getMonth()-1,1).getTime(),r[0]];return null}
 function stats(p){const r=periodRange(p);return statsRange(r[0],r[1])}
@@ -2195,7 +2201,7 @@ function statsInsightsHTML(){
     sup='<div class="sec" style="margin-top:8px">👮 نشاط المشرفين <span class="mu">(من آخر 300 تغيير مسجل)</span></div>'+(l.map(x=>`<div class="sr"><b>${esc(nm(x.u.id))}</b><span class="mu" style="margin-inline-start:auto">تقييمات ${x.rate} · اعتمادات ${x.rev} · نقاط ${x.pts}</span></div>`).join('')||'<div class="mu">لا يوجد مشرفون</div>');
   }
   const trend=prv===null?'':' · الفترة السابقة: '+prv+(cur>prv?' ▲':cur<prv?' ▼':' ＝');
-  return `<details class="card"><summary><b>📊 تحليلات للإدارة</b></summary>
+  return `<details class="card"${insOpenS?' open':''} ontoggle="insOpenS=this.open"><summary><b>📊 تحليلات للإدارة</b></summary>
   <div class="sec" style="margin-top:8px">المراحل المكتملة</div><div class="mu">هذه الفترة: ${cur}${trend}</div>
   <div class="sec" style="margin-top:8px">⏰ الأكثر تأخيرًا</div>${late.map(x=>`<div class="sr"><b>${esc(nm(x.u.id))}</b><span class="rd" style="margin-inline-start:auto">${x.lt} متأخرة من ${x.n} (${x.ltp}%)</span></div>`).join('')||'<div class="mu">لا يوجد تأخير 👌</div>'}
   <div class="sec" style="margin-top:8px">🎯 الأكثر إنجازًا للمهام العامة</div>${rows.filter(x=>x.oc>0).sort((a,b)=>b.oc-a.oc).slice(0,5).map(x=>`<div class="sr"><b>${esc(nm(x.u.id))}</b><span class="badge" style="margin-inline-start:auto">${x.oc}</span></div>`).join('')||'<div class="mu">لا توجد مهام عامة معتمدة في هذه الفترة</div>'}
@@ -2208,10 +2214,10 @@ function statsInsightsHTML(){
 function statsHTML(){
   if(!statsVis(per))per=['w','pw','m','pm','all'].find(statsVis)||'all';
   const rows=stats(per),pr0=prevRange(per),prRows=pr0?statsRange(pr0[0],pr0[1]):null,prm=prRows?rankMap(prRows):null,prA=prRows?new Set(prRows.filter(y=>y.n>0).map(y=>y.u.id)):null,lab={w:'هذا الأسبوع',pw:'الأسبوع الماضي',m:'هذا الشهر',pm:'الشهر الماضي',all:'ترتيب لوحة الشرف'},medal=['🥇','🥈','🥉'];let pr=0,pk=null;
-  const cf=me&&me.role==='admin'?`<div class="card"><div class="mu">مصدر التقييم في الإحصائيات:</div><div class="tabs" style="margin:6px 0 10px"><button class="${cfg.statsSrc==='peer'?'':'on'}" data-a="cfg" data-k="statsSrc" data-v="sup">تقييم المشرفين</button><button class="${cfg.statsSrc==='peer'?'on':''}" data-a="cfg" data-k="statsSrc" data-v="peer">تقييم الزملاء</button></div><div class="mu" style="margin-top:6px">طريقة الترتيب:</div><div class="tabs" style="margin:6px 0"><button class="${cfg.statsSort==='avg'?'':'on'}" data-a="cfg" data-k="statsSort" data-v="pts">نقاط الأداء</button><button class="${cfg.statsSort==='avg'?'on':''}" data-a="cfg" data-k="statsSort" data-v="avg">متوسط التقييم</button></div><div class="mu">أقل عدد تقييمات لدخول الترتيب:</div><div class="tabs" style="margin:6px 0 10px">${[0,2,3,5].map(n=>`<button class="${(+cfg.statsMin||0)===n?'on':''}" data-a="cfg" data-k="statsMin" data-v="${n}">${n||'بلا حد'}</button>`).join('')}</div><div class="mu" style="margin-top:6px">من يرى الترتيب الحالي (هذا الأسبوع / الشهر):</div><div class="tabs" style="margin:6px 0">${[['all','الجميع'],['staff','المشرفون والمالك'],['admin','أنا فقط']].map(([v,t])=>`<button class="${(cfg.statsVisCur||'all')===v?'on':''}" data-a="cfg" data-k="statsVisCur" data-v="${v}">${t}</button>`).join('')}</div><div class="mu">من يرى الترتيب الماضي (الأسبوع / الشهر الماضي):</div><div class="tabs" style="margin:6px 0">${[['all','الجميع'],['staff','المشرفون والمالك'],['admin','أنا فقط']].map(([v,t])=>`<button class="${(cfg.statsVisPrev||'all')===v?'on':''}" data-a="cfg" data-k="statsVisPrev" data-v="${v}">${t}</button>`).join('')}</div><div class="mu">عدد المعروضين في بطاقة الترتيب الماضي:</div><div class="tabs" style="margin:6px 0">${[3,5,10].map(n=>`<button class="${(+cfg.cardTop||3)===n?'on':''}" data-a="cfg" data-k="cardTop" data-v="${n}">${n}</button>`).join('')}</div><div class="mu">عدد المشاركين في النص/الصورة المشاركة:</div><div class="tabs" style="margin:6px 0">${[3,5,10].map(n=>`<button class="${(+cfg.shTop||5)===n?'on':''}" data-a="cfg" data-k="shTop" data-v="${n}">${n}</button>`).join('')}</div><label class="row"><input type="checkbox" data-a="cfg" data-k="shPts"${cfg.shPts!==false?' checked':''}> إظهار النقاط في المشاركة (لمن يشاركها من الإدارة)</label><label class="row"><input type="checkbox" data-a="cfg" data-k="shArrow"${cfg.shArrow?' checked':''}> إظهار سهم ▲/▼ (التقدم عن الفترة السابقة) في المشاركة</label><div class="mu" style="margin-top:6px">ما يظهر عند مشاركة الترتيب (اختر واحدًا أو أكثر):</div><label class="row"><input type="checkbox" data-a="cfg" data-k="shName"${cfg.shName?' checked':''}> الاسم</label><label class="row"><input type="checkbox" data-a="cfg" data-k="shNick"${cfg.shNick?' checked':''}> اللقب</label><label class="row"><input type="checkbox" data-a="cfg" data-k="shTag"${cfg.shTag?' checked':''}> التسمية الخاصة</label><label class="row"><input type="checkbox" data-a="cfg" data-k="statsOnce"${cfg.statsOnce?' checked':''}> احتساب المهام العامة في الترتيب (كل مهمة معتمدة = نقطة أداء)</label><label class="row"><input type="checkbox" data-a="cfg" data-k="swapApproval"${cfg.swapApproval!==false?' checked':''}> التبديل بين الأعضاء يحتاج موافقة مشرف</label></div>`:'';
+  const cf=me&&me.role==='admin'?`<details class="card"${cfOpenS?' open':''} ontoggle="cfOpenS=this.open"><summary><b>⚙️ إعدادات الإحصائيات</b></summary><div class="mu" style="margin-top:8px">مصدر التقييم في الإحصائيات:</div><div class="tabs" style="margin:6px 0 10px"><button class="${cfg.statsSrc==='peer'?'':'on'}" data-a="cfg" data-k="statsSrc" data-v="sup">تقييم المشرفين</button><button class="${cfg.statsSrc==='peer'?'on':''}" data-a="cfg" data-k="statsSrc" data-v="peer">تقييم الزملاء</button></div><div class="mu" style="margin-top:6px">طريقة الترتيب:</div><div class="tabs" style="margin:6px 0"><button class="${cfg.statsSort==='avg'?'':'on'}" data-a="cfg" data-k="statsSort" data-v="pts">نقاط الأداء</button><button class="${cfg.statsSort==='avg'?'on':''}" data-a="cfg" data-k="statsSort" data-v="avg">متوسط التقييم</button></div><div class="mu">أقل عدد تقييمات لدخول الترتيب:</div><div class="tabs" style="margin:6px 0 10px">${[0,2,3,5].map(n=>`<button class="${(+cfg.statsMin||0)===n?'on':''}" data-a="cfg" data-k="statsMin" data-v="${n}">${n||'بلا حد'}</button>`).join('')}</div><div class="mu" style="margin-top:6px">من يرى الترتيب الحالي (هذا الأسبوع / الشهر):</div><div class="tabs" style="margin:6px 0">${[['all','الجميع'],['staff','المشرفون والمالك'],['admin','أنا فقط']].map(([v,t])=>`<button class="${(cfg.statsVisCur||'all')===v?'on':''}" data-a="cfg" data-k="statsVisCur" data-v="${v}">${t}</button>`).join('')}</div><div class="mu">من يرى الترتيب الماضي (الأسبوع / الشهر الماضي):</div><div class="tabs" style="margin:6px 0">${[['all','الجميع'],['staff','المشرفون والمالك'],['admin','أنا فقط']].map(([v,t])=>`<button class="${(cfg.statsVisPrev||'all')===v?'on':''}" data-a="cfg" data-k="statsVisPrev" data-v="${v}">${t}</button>`).join('')}</div><div class="mu">المعروضون في بطاقة الترتيب الماضي (المتعادلون على نفس المركز يظهرون كلهم):</div>${topOpts('cardTop',3)}<div class="mu">المعروضون في بطاقة الرئيسية:</div>${topOpts('homeTop',3)}<div class="mu">المشاركون في النص/الصورة المشاركة:</div>${topOpts('shTop',5)}<label class="row"><input type="checkbox" data-a="cfg" data-k="shPts"${cfg.shPts!==false?' checked':''}> إظهار النقاط في المشاركة (لمن يشاركها من الإدارة)</label><label class="row"><input type="checkbox" data-a="cfg" data-k="shArrow"${cfg.shArrow?' checked':''}> إظهار سهم ▲/▼ (التقدم عن الفترة السابقة) في المشاركة</label><div class="mu" style="margin-top:6px">ما يظهر عند مشاركة الترتيب (اختر واحدًا أو أكثر):</div><label class="row"><input type="checkbox" data-a="cfg" data-k="shName"${cfg.shName?' checked':''}> الاسم</label><label class="row"><input type="checkbox" data-a="cfg" data-k="shNick"${cfg.shNick?' checked':''}> اللقب</label><label class="row"><input type="checkbox" data-a="cfg" data-k="shTag"${cfg.shTag?' checked':''}> التسمية الخاصة</label><label class="row"><input type="checkbox" data-a="cfg" data-k="statsOnce"${cfg.statsOnce?' checked':''}> احتساب المهام العامة في الترتيب (كل مهمة معتمدة = نقطة أداء)</label><label class="row"><input type="checkbox" data-a="cfg" data-k="swapApproval"${cfg.swapApproval!==false?' checked':''}> التبديل بين الأعضاء يحتاج موافقة مشرف</label></details>`:'';
   const arr=x=>{if(!prm||!x.n)return '';if(!prA.has(x.u.id))return ' 🆕';const d=prm[x.u.id]-pr;return d>0?' <span class="ok">▲'+d+'</span>':d<0?' <span class="rd">▼'+(-d)+'</span>':' ＝'};
   const t3=me&&me.role==='member'?(top3Counts(12)[me.id]||0):null,t3c=t3===null?'':`<div class="card"><div class="mu">🏅 دخلت المراكز الثلاثة <b>${t3}</b> ${t3===1?'مرة':'مرات'} في آخر 12 أسبوع</div></div>`;
-  const ready=['pw','pm'].map(k=>{if(!statsVis(k))return '';const r=stats(k).filter(x=>x.n>0).slice(0,+cfg.cardTop||3);if(!r.length)return '';const rk=rankMap(r);return `<div class="card"><div class="top"><b>🗓 ترتيب ${lab[k]} جاهز</b></div><div class="mu" style="margin:6px 0">${r.map(x=>medal[rk[x.u.id]-1]+' '+esc(shN(x.u.id))).join(' · ')}</div><div class="row"><button class="p" data-a="statshare" data-k="${k}">📤 مشاركة</button><button data-a="per" data-k="${k}">عرض الترتيب كاملًا</button></div></div>`}).join('');
+  const ready=['pw','pm'].map(k=>{if(!statsVis(k))return '';const r=topRanks(stats(k).filter(x=>x.n>0),topN('cardTop',3));if(!r.length)return '';const rk=rankMap(r);return `<div class="card"><div class="top"><b>🗓 ترتيب ${lab[k]} جاهز</b></div><div class="mu" style="margin:6px 0">${r.map(x=>(medal[rk[x.u.id]-1]||rk[x.u.id]+'.')+' '+esc(shN(x.u.id))).join(' · ')}</div><div class="row"><button class="p" data-a="statshare" data-k="${k}">📤 مشاركة</button><button data-a="per" data-k="${k}">عرض الترتيب كاملًا</button></div></div>`}).join('');
   const shareBtn=ready+'<div class="row" style="margin-bottom:10px"><button data-a="statshare">📤 مشاركة الترتيب المعروض</button></div>';
   return cf+statsInsightsHTML()+t3c+shareBtn+`<div class="tabs" style="margin-bottom:12px">${['w','pw','m','pm','all'].filter(statsVis).map(k=>`<button class="${per===k?'on':''}" data-a="per" data-k="${k}">${lab[k]}</button>`).join('')}</div><div class="mu" style="margin:0 2px 10px">⭐ نقاط الأداء = مجموع نجوم التقييم + عدد التسليمات في الوقت. هي للترتيب فقط، وليست رصيدك في المتجر والنقاط.</div>`+
   (rows.map((x,i)=>{const k=x.pts+'|'+x.avg.toFixed(2)+'|'+x.n;if(k!==pk){pr++;pk=k}
@@ -2689,13 +2695,23 @@ function pendingList(){
   return P;
 }
 
+function ownerRankCards(){
+  if(!me||me.role!=='admin')return '';
+  return [['pw','الأسبوع'],['pm','الشهر']].map(([k,t])=>{
+    const r=periodRange(k),key='rk_'+k+'_'+r[0];
+    if(storeGet(key)==='1')return '';
+    const rows=topRanks(stats(k).filter(x=>x.n>0),topN('homeTop',3));if(!rows.length)return '';
+    const rk=rankMap(rows),md=['🥇','🥈','🥉'];
+    return `<div class="card"><div class="top"><b>🗓 انتهى ${t} الماضي، ترتيبه جاهز</b></div><div class="mu" style="margin:6px 0">${rows.map(x=>(md[rk[x.u.id]-1]||rk[x.u.id]+'.')+' '+esc(shN(x.u.id))).join(' · ')}</div><div class="row"><button class="p" data-a="statshare" data-k="${k}">📤 مشاركة</button><button data-a="per" data-k="${k}" data-go="stats">عرض الترتيب</button><button data-a="rkhide" data-k="${key}">إخفاء</button></div></div>`;
+  }).join('');
+}
 function staffHomeHTML(){
   const act=tasks.filter(t=>t.status==='active'),sch=tasks.filter(t=>t.status==='scheduled'),P=pendingList();
   const late=act.filter(t=>!t.pausedAt&&!revWait(t)&&left(t)<0),mem=users.filter(u=>u.role==='member'&&isAct(u));
   const openOnce=bounties.filter(b=>b.status==='open');
   const rdy=act.filter(t=>!handIdle(t)&&canHand(t)).length,lck=act.filter(t=>!handIdle(t)&&!canHand(t)).length;
   const S={};
-  let h=`<div class="sg">${tile(P.length,'طلبات معلّقة','#sumPend',P.length)}${tile(act.length,'مهام شغّالة','#sumAct')}${tile(late.length,'متأخرة','#sumAct',late.length)}${tile(mem.length,'أعضاء','people')}${tile(openOnce.length,'مهام عامة','once')}${tile(pendingRatings().length,'تقييمات باقية','ratings',pendingRatings().length)}</div>`;
+  let h=ownerRankCards()+`<div class="sg">${tile(P.length,'طلبات معلّقة','#sumPend',P.length)}${tile(act.length,'مهام شغّالة','#sumAct')}${tile(late.length,'متأخرة','#sumAct',late.length)}${tile(mem.length,'أعضاء','people')}${tile(openOnce.length,'مهام عامة','once')}${tile(pendingRatings().length,'تقييمات باقية','ratings',pendingRatings().length)}</div>`;
 
   const qa=[can('tcreate')?['➕ مهمة جديدة','tasks']:null,can('once')?['🎯 مهمة عامة','once']:null,can('push')?['📢 إرسال إشعار','people#pushT']:null,['⭐ التقييمات','ratings'],['📊 الإحصائيات','stats'],['💰 الأرصدة','points']].filter(Boolean);
   h+=`<div class="qa">${qa.map(q=>`<button data-go="${q[1]}">${q[0]}</button>`).join('')}</div>`;
@@ -3577,7 +3593,7 @@ document.addEventListener('click',async e=>{
       await db.doc('users/'+u.id).update({role:'member',perms:null});toast('تم التخفيض');
     }
     else if(a==='statshare'){
-      const sp=d.k||per,lab={w:'هذا الأسبوع',pw:'الأسبوع الماضي',m:'هذا الشهر',pm:'الشهر الماضي',all:'لوحة الشرف'}[sp]||'',rs=stats(sp).filter(x=>x.n>0).slice(0,+cfg.shTop||5),showPts=staff()&&cfg.shPts!==false;
+      const sp=d.k||per,lab={w:'هذا الأسبوع',pw:'الأسبوع الماضي',m:'هذا الشهر',pm:'الشهر الماضي',all:'لوحة الشرف'}[sp]||'',rs=topRanks(stats(sp).filter(x=>x.n>0),topN('shTop',5)),showPts=staff()&&cfg.shPts!==false;
       if(!statsVis(sp))return toast('هذا الترتيب غير متاح لك');
       if(!rs.length)return toast('ما فيه ترتيب للمشاركة');
       const pRg=cfg.shArrow?prevOfRange(sp):null,pRows=pRg?statsRange(pRg[0],pRg[1]):null,pMap=pRows?rankMap(pRows):null,pSet=pRows?new Set(pRows.filter(y=>y.n>0).map(y=>y.u.id)):null;
@@ -3621,8 +3637,9 @@ document.addEventListener('click',async e=>{
     }
     else if(a==='exp'){doExport()}
     else if(a==='copylink'){const l=linkOf();try{await navigator.clipboard.writeText(l);toast('تم نسخ رابط الأعضاء')}catch(e){window.prompt('انسخ الرابط',l)}}
-    else if(a==='per'){per=d.k}
-    else if(a==='cfg'){const val=(d.k==='statsSrc'||d.k==='statsSort'||d.k==='statsMin'||d.k==='statsVisCur'||d.k==='statsVisPrev'||d.k==='shTop'||d.k==='cardTop'||d.k==='penReqImg'||d.k==='ratNotif')?(['statsMin','shTop','cardTop'].includes(d.k)?(+d.v||0):d.v):d.v!==undefined?(d.v==='1'||d.v==='true'):b.checked;await db.doc('cfg/main').set({[d.k]:val},{merge:true})}
+    else if(a==='per'){per=d.k;if(d.go){tab=d.go}}
+    else if(a==='rkhide'){storeSet(d.k,'1')}
+    else if(a==='cfg'){const val=(d.k==='statsSrc'||d.k==='statsSort'||d.k==='statsMin'||d.k==='statsVisCur'||d.k==='statsVisPrev'||d.k==='shTop'||d.k==='cardTop'||d.k==='homeTop'||d.k==='penReqImg'||d.k==='ratNotif')?(['statsMin','shTop','cardTop','homeTop'].includes(d.k)?(+d.v||0):d.v):d.v!==undefined?(d.v==='1'||d.v==='true'):b.checked;await db.doc('cfg/main').set({[d.k]:val},{merge:true})}
     else if(a==='prate'){
       const t=tasks.find(x=>x.id===d.t),i=+d.i,e0=t&&t.history[i];if(!e0)return toast('تعذّر إيجاد هذا التقييم، حدّث التطبيق وجرّب مرة ثانية');
       const adm=me.role==='admin';if(e0.to!==me.id&&!adm)return toast('هذا التقييم ليس لك: التقييم لمن سلّمك المهمة فقط');
