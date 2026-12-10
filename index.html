@@ -705,6 +705,7 @@ function onceAlerts(){
 // ===== المميزات الجديدة (aud: member | sup | admin | all) =====
 let newsAll=false,newsDocs=[],newsEd=null;
 const NEWS=[
+ {id:'n39',at:1796900000021,aud:'admin',t:'🛠 رسالة واضحة عند تعذّر التسليم',d:'إذا فشل التسليم (الإجباري أو القبول) تظهر الآن رسالة تبيّن السبب بدل ما لا يحدث شيء، وأضيفت حماية من القيم الفارغة التي قد تمنع حفظ التسليم.'},
  {id:'n38',at:1796900000020,aud:'all',t:'⏩ إصلاح في التسليم التلقائي',d:'إذا سلّم صاحب الدور في وقته ولم يقبل التالي، ثم تم التسليم التلقائي بعد انتهاء المهلة، لا تُحسب على المسلِّم تأخيرًا بسبب فترة الانتظار. وأيضًا لا يتم التسليم التلقائي لو ألغي طلب التسليم أو تغيّر قبل لحظة التنفيذ.'},
  {id:'n37',at:1796900000019,aud:'all',t:'🗂 سجل الأحداث والتقييم مطويان في المهام',d:'في بطاقة كل مهمة صار «سجل الأحداث» و«التقييم» مطويين افتراضيًا، تفتحهما بالضغط على العنوان.'},
  {id:'n36',at:1796900000018,aud:'admin',t:'🔒 تحديد من يقدر يشارك الترتيب',d:'في إعدادات الإحصائيات خيار مستقل «من يقدر يشارك الترتيب»: الجميع، أو المشرفون والمالك، أو أنت فقط. وهو منفصل عن خيار من يرى الترتيب، فتقدر تخلي الكل يشوفه وأنت وحدك تشاركه.'},
@@ -1958,8 +1959,11 @@ async function advance(t,type,reason,now,opts){
     }
   }
   // حجز المرحلة: لو جهاز ثاني سبقك (تسليم تلقائي أو ضغطتين) ما نكرر النقاط ولا الالتزام
-  const claimed=await db.tx('tasks/'+t.id,x=>{if(!x||x.status!=='active'||x.startedAt!==t.startedAt||x.idx!==t.idx)return null;if(type==='autohand'&&(!x.pending||x.pending.at!==(t.pending&&t.pending.at)||x.pausedAt))return null;return u});
-  if(!claimed)return;
+  const uClean=JSON.parse(JSON.stringify(u));
+  let claimed;
+  try{claimed=await db.tx('tasks/'+t.id,x=>{if(!x||x.status!=='active'||x.startedAt!==t.startedAt||x.idx!==t.idx)return null;if(type==='autohand'&&(!x.pending||x.pending.at!==(t.pending&&t.pending.at)||x.pausedAt))return null;return uClean})}
+  catch(err){console.error('advance failed',type,t.id,err);if(type!=='autohand'&&type!=='skip')toast('تعذّر التسليم: '+((err&&(err.code||err.message))||'خطأ غير معروف'));throw err}
+  if(!claimed){console.warn('advance not claimed',type,t.id,{status:t.status,startedAt:t.startedAt,idx:t.idx});if(type!=='autohand'&&type!=='skip')toast('تعذّر التسليم: تغيّرت حالة المهمة على جهاز آخر، حدّث الصفحة وجرّب مرة ثانية');return}
   for(const fn of post){try{await fn()}catch(e){}}
   const pid=k=>k+'_'+t.id+'_'+t.startedAt+'_'+cur;
   if(!opts.noStats){
