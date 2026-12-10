@@ -705,6 +705,7 @@ function onceAlerts(){
 // ===== المميزات الجديدة (aud: member | sup | admin | all) =====
 let newsAll=false,newsDocs=[],newsEd=null;
 const NEWS=[
+ {id:'n40',at:1796900000022,aud:'admin',t:'🛡 توفير في استهلاك حصة Firebase',d:'إذا فشل التسليم التلقائي (مثلاً لانتهاء الحصة اليومية)، صار الموقع ينتظر 5 دقائق قبل إعادة المحاولة بدل ما يكرر المحاولة باستمرار ويستهلك الحصة أكثر.'},
  {id:'n39',at:1796900000021,aud:'admin',t:'🛠 رسالة واضحة عند تعذّر التسليم',d:'إذا فشل التسليم (الإجباري أو القبول) تظهر الآن رسالة تبيّن السبب بدل ما لا يحدث شيء، وأضيفت حماية من القيم الفارغة التي قد تمنع حفظ التسليم.'},
  {id:'n38',at:1796900000020,aud:'all',t:'⏩ إصلاح في التسليم التلقائي',d:'إذا سلّم صاحب الدور في وقته ولم يقبل التالي، ثم تم التسليم التلقائي بعد انتهاء المهلة، لا تُحسب على المسلِّم تأخيرًا بسبب فترة الانتظار. وأيضًا لا يتم التسليم التلقائي لو ألغي طلب التسليم أو تغيّر قبل لحظة التنفيذ.'},
  {id:'n37',at:1796900000019,aud:'all',t:'🗂 سجل الأحداث والتقييم مطويان في المهام',d:'في بطاقة كل مهمة صار «سجل الأحداث» و«التقييم» مطويين افتراضيًا، تفتحهما بالضغط على العنوان.'},
@@ -874,7 +875,7 @@ function check(){
       const key='ah_'+t.id+'_'+t.pending.at;
       if(!actv.has(key)){
         actv.add(key);
-        advance(t,'autohand','تسليم تلقائي بعد '+dur(ah),Date.now()).catch(()=>{actv.delete(key)});
+        advance(t,'autohand','تسليم تلقائي بعد '+dur(ah),Date.now()).catch(()=>{setTimeout(()=>actv.delete(key),300000)});
       }
     }
   });
@@ -890,7 +891,7 @@ function check(){
       const key='aw_skip_'+t.id+'_'+t.idx+'_'+(cu.away.at||0);
       if(!actv.has(key)){
         actv.add(key);
-        advance(t,'skip','انسحاب مؤقت ('+awayRangeLabel(cu.away)+')',Date.now(),{noStats:true}).catch(()=>{actv.delete(key)});
+        advance(t,'skip','انسحاب مؤقت ('+awayRangeLabel(cu.away)+')',Date.now(),{noStats:true}).catch(()=>{setTimeout(()=>actv.delete(key),300000)});
       }
     }
   });
