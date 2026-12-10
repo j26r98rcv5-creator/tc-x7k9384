@@ -234,11 +234,13 @@ function makeDb(c){
   const app = firebase.apps.length ? firebase.app() : firebase.initializeApp(c);
   const f = app.firestore();
   if(!window.__fsPersist){window.__fsPersist=1;try{f.enablePersistence({synchronizeTabs:true}).catch(()=>{})}catch(e){}}
+  window.__rd=window.__rd||{t0:Date.now(),by:{},tot:0};
+  const rdc=(n,k)=>{if(k>0){const R=window.__rd;R.by[n]=(R.by[n]||0)+k;R.tot+=k}};
   const snap = s => ({fromCache: !!(s.metadata && s.metadata.fromCache), docs: s.docs.map(d => ({id: d.id, data: () => d.data()}))});
   return {
-    tx: (p,fn)=>f.runTransaction(async t=>{const r=f.doc(p),x=await t.get(r),res=fn(x.exists?x.data():null);if(res)t.update(r,res);return res}),
+    tx: (p,fn)=>f.runTransaction(async t=>{const r=f.doc(p),x=await t.get(r);rdc('tx:'+p.split('/')[0],1);const res=fn(x.exists?x.data():null);if(res)t.update(r,res);return res}),
     collection: (n,o) => ({
-      onSnapshot: (cb, er) => { let q=f.collection(n); if(o&&o.limit) q=q.orderBy('at','desc').limit(o.limit); return q.onSnapshot(s => cb(snap(s)), er); },
+      onSnapshot: (cb, er) => { let q=f.collection(n); if(o&&o.limit) q=q.orderBy('at','desc').limit(o.limit); return q.onSnapshot(s => {rdc(n,(s.metadata&&s.metadata.fromCache)?0:s.docChanges().length);cb(snap(s))}, er); },
       add: async d => { const r = await f.collection(n).add(d); return {id: r.id}; },
       get: async () => snap(await f.collection(n).get({source: 'server'}))
     }),
@@ -248,7 +250,7 @@ function makeDb(c){
         update: d => r.set(d, {merge: true}),
         set: (d, opt) => r.set(d, opt || {}),
         delete: () => r.delete(),
-        onSnapshot: (cb, er) => r.onSnapshot(x => cb({exists: x.exists, data: () => x.data()}), er)
+        onSnapshot: (cb, er) => r.onSnapshot(x => {rdc(p,(x.metadata&&x.metadata.fromCache)?0:1);cb({exists: x.exists, data: () => x.data()})}, er)
       };
     }
   };
@@ -706,6 +708,7 @@ function onceAlerts(){
 // ===== المميزات الجديدة (aud: member | sup | admin | all) =====
 let newsAll=false,newsDocs=[],newsEd=null;
 const NEWS=[
+ {id:'n44',at:1796900000026,aud:'admin',t:'📈 عدّاد قراءات الجلسة',d:'في قسم «حجم البيانات المحمّلة» بالرئيسية صار يظهر عدد القراءات التي استلمها جهازك منذ فتحت الموقع، ومعدلها في الدقيقة، وأعلى المجموعات قراءة، لتعرف إن كان فيه مصدر يقرأ باستمرار.'},
  {id:'n43',at:1796900000025,aud:'admin',t:'⚡ تخزين محلي لتقليل قراءات Firebase',d:'فُعّل التخزين المحلي في المتصفح: إذا أعاد العضو فتح الموقع خلال حوالي 30 دقيقة، يقرأ من قاعدة البيانات فقط ما تغيّر بدل إعادة قراءة كل شيء. ويوفر هذا جزءًا كبيرًا من القراءات لمن يفتحون الموقع كثيرًا.'},
  {id:'n42',at:1796900000024,aud:'admin',t:'🛡 منع تكرار المحاولات الفاشلة في الخلفية',d:'أي عملية تلقائية في الخلفية (التسليم التلقائي، الانسحاب المؤقت، إغلاق المهام العامة المنتهية) إذا فشلت لا تُعاد قبل 5 دقائق، بدل التكرار كل 5 ثوانٍ الذي كان يستهلك قراءات Firebase بسرعة. وقسم حجم البيانات صار يعرض أيضًا مجموعات المالك.'},
  {id:'n41',at:1796900000023,aud:'admin',t:'📦 حجم البيانات المحمّلة',d:'في الرئيسية قسم مطوي «حجم البيانات المحمّلة» يعرض عدد المستندات في كل مجموعة (النقاط، المهام، العقوبات...) ومجموعها، لتعرف أيها يستهلك قراءات Firebase أكثر.'},
@@ -2724,7 +2727,9 @@ function dataSizeCard(){
   const g=v=>Array.isArray(v)?v.length:0;
   const rows=[['pts','سجل النقاط',typeof pts!=='undefined'?g(pts):0],['tasks','المهام',g(tasks)],['users','الأعضاء',g(users)],['penlog','سجل العقوبات',typeof penlog!=='undefined'?g(penlog):0],['orders','الطلبات',typeof orders!=='undefined'?g(orders):0],['shop','المتجر',typeof shop!=='undefined'?g(shop):0],['once','المهام العامة',g(bounties)],['polls','التصويتات',typeof polls!=='undefined'?g(polls):0],['news','الأخبار',typeof newsDocs!=='undefined'?g(newsDocs):0],['honor','لوحة الشرف',typeof honors!=='undefined'?g(honors):0],['appeals','الاعتراضات',typeof appeals!=='undefined'?g(appeals):0],['audit','سجل الإدارة (للمالك فقط)',typeof audits!=='undefined'?g(audits):0],['blog','سجل رصيد التوزيع (للمالك فقط)',typeof blogs!=='undefined'?g(blogs):0],['pushLog','سجل الإشعارات (للمالك فقط)',typeof pushLogs!=='undefined'?g(pushLogs):0],['feedback','الملاحظات (للمالك فقط)',typeof feedbacks!=='undefined'?g(feedbacks):0]].sort((a,b)=>b[2]-a[2]);
   const tot=rows.reduce((a,x)=>a+x[2],0),own=rows.filter(x=>['audit','blog','pushLog','feedback'].includes(x[0])).reduce((a,x)=>a+x[2],0),mem=tot-own;
-  return `<details class="card"><summary><b>📦 حجم البيانات المحمّلة</b> <span class="mu">(${tot} مستند)</span></summary><div class="mu" style="margin:6px 0">كل مستند = قراءة واحدة من الحصة عند كل فتح للموقع. العضو العادي ≈ ${mem} قراءة في الفتحة، وأنت كمالك ≈ ${tot} (لأن سجلات المالك تُحمَّل لك فقط).</div>${rows.map(x=>`<div class="sr"><b>${x[1]}</b> <span class="mu">(${x[0]})</span><span class="badge" style="margin-inline-start:auto">${x[2]}</span></div>`).join('')}</details>`;
+  const R=window.__rd||{t0:Date.now(),by:{},tot:0},mins=Math.max(1,Math.round((Date.now()-R.t0)/60000)),top=Object.entries(R.by).sort((a,b)=>b[1]-a[1]).slice(0,6);
+  const sess=`<div class="sec" style="margin-top:8px">📈 قراءات هذه الجلسة (جهازك فقط)</div><div class="mu">${R.tot} قراءة خلال ${mins} دقيقة ≈ ${Math.round(R.tot/mins*10)/10} في الدقيقة</div>${top.map(([k,v])=>`<div class="sr"><b>${esc(k)}</b><span class="badge" style="margin-inline-start:auto">${v}</span></div>`).join('')}`;
+  return `<details class="card"><summary><b>📦 حجم البيانات المحمّلة</b> <span class="mu">(${tot} مستند)</span></summary><div class="mu" style="margin:6px 0">كل مستند = قراءة واحدة من الحصة عند كل فتح للموقع. العضو العادي ≈ ${mem} قراءة في الفتحة، وأنت كمالك ≈ ${tot} (لأن سجلات المالك تُحمَّل لك فقط).</div>${rows.map(x=>`<div class="sr"><b>${x[1]}</b> <span class="mu">(${x[0]})</span><span class="badge" style="margin-inline-start:auto">${x[2]}</span></div>`).join('')}${sess}</details>`;
 }
 function staffHomeHTML(){
   const act=tasks.filter(t=>t.status==='active'),sch=tasks.filter(t=>t.status==='scheduled'),P=pendingList();
