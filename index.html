@@ -705,6 +705,7 @@ function onceAlerts(){
 // ===== المميزات الجديدة (aud: member | sup | admin | all) =====
 let newsAll=false,newsDocs=[],newsEd=null;
 const NEWS=[
+ {id:'n42',at:1796900000024,aud:'admin',t:'🛡 منع تكرار المحاولات الفاشلة في الخلفية',d:'أي عملية تلقائية في الخلفية (التسليم التلقائي، الانسحاب المؤقت، إغلاق المهام العامة المنتهية) إذا فشلت لا تُعاد قبل 5 دقائق، بدل التكرار كل 5 ثوانٍ الذي كان يستهلك قراءات Firebase بسرعة. وقسم حجم البيانات صار يعرض أيضًا مجموعات المالك.'},
  {id:'n41',at:1796900000023,aud:'admin',t:'📦 حجم البيانات المحمّلة',d:'في الرئيسية قسم مطوي «حجم البيانات المحمّلة» يعرض عدد المستندات في كل مجموعة (النقاط، المهام، العقوبات...) ومجموعها، لتعرف أيها يستهلك قراءات Firebase أكثر.'},
  {id:'n40',at:1796900000022,aud:'admin',t:'🛡 توفير في استهلاك حصة Firebase',d:'إذا فشل التسليم التلقائي (مثلاً لانتهاء الحصة اليومية)، صار الموقع ينتظر 5 دقائق قبل إعادة المحاولة بدل ما يكرر المحاولة باستمرار ويستهلك الحصة أكثر.'},
  {id:'n39',at:1796900000021,aud:'admin',t:'🛠 رسالة واضحة عند تعذّر التسليم',d:'إذا فشل التسليم (الإجباري أو القبول) تظهر الآن رسالة تبيّن السبب بدل ما لا يحدث شيء، وأضيفت حماية من القيم الفارغة التي قد تمنع حفظ التسليم.'},
@@ -904,7 +905,7 @@ function check(){
   bounties.forEach(b=>{
     if(b.status==='open'&&+b.endsAt>0&&Date.now()>=b.endsAt&&!actv.has('boexp_'+b.id+':'+b.endsAt)){
       actv.add('boexp_'+b.id+':'+b.endsAt);
-      closeBounty(b.id,'done','expired').catch(()=>{actv.delete('boexp_'+b.id+':'+b.endsAt)});
+      closeBounty(b.id,'done','expired').catch(()=>{setTimeout(()=>actv.delete('boexp_'+b.id+':'+b.endsAt),300000)});
     }
     const tk=b.takers||[];
     if(b.status==='open'&&me.role==='member'&&canSeeBounty(b,me)&&b.by!==me.id&&tk.length<b.slots&&!tk.some(x=>x.uid===me.id))onc('bo'+b.id,'مهمة عامة جديدة: '+b.title+' — '+b.pts+' نقطة');
@@ -2719,7 +2720,7 @@ function ownerRankCards(){
 function dataSizeCard(){
   if(!me||me.role!=='admin')return '';
   const g=v=>Array.isArray(v)?v.length:0;
-  const rows=[['pts','سجل النقاط',typeof pts!=='undefined'?g(pts):0],['tasks','المهام',g(tasks)],['users','الأعضاء',g(users)],['penlog','سجل العقوبات',typeof penlog!=='undefined'?g(penlog):0],['orders','الطلبات',typeof orders!=='undefined'?g(orders):0],['shop','المتجر',typeof shop!=='undefined'?g(shop):0],['once','المهام العامة',g(bounties)],['polls','التصويتات',typeof polls!=='undefined'?g(polls):0],['news','الأخبار',typeof newsDocs!=='undefined'?g(newsDocs):0],['honor','لوحة الشرف',typeof honors!=='undefined'?g(honors):0],['appeals','الاعتراضات',typeof appeals!=='undefined'?g(appeals):0]].sort((a,b)=>b[2]-a[2]);
+  const rows=[['pts','سجل النقاط',typeof pts!=='undefined'?g(pts):0],['tasks','المهام',g(tasks)],['users','الأعضاء',g(users)],['penlog','سجل العقوبات',typeof penlog!=='undefined'?g(penlog):0],['orders','الطلبات',typeof orders!=='undefined'?g(orders):0],['shop','المتجر',typeof shop!=='undefined'?g(shop):0],['once','المهام العامة',g(bounties)],['polls','التصويتات',typeof polls!=='undefined'?g(polls):0],['news','الأخبار',typeof newsDocs!=='undefined'?g(newsDocs):0],['honor','لوحة الشرف',typeof honors!=='undefined'?g(honors):0],['appeals','الاعتراضات',typeof appeals!=='undefined'?g(appeals):0],['audit','سجل الإدارة (للمالك فقط)',typeof audits!=='undefined'?g(audits):0],['blog','سجل رصيد التوزيع (للمالك فقط)',typeof blogs!=='undefined'?g(blogs):0],['pushLog','سجل الإشعارات (للمالك فقط)',typeof pushLogs!=='undefined'?g(pushLogs):0],['feedback','الملاحظات (للمالك فقط)',typeof feedbacks!=='undefined'?g(feedbacks):0]].sort((a,b)=>b[2]-a[2]);
   const tot=rows.reduce((a,x)=>a+x[2],0);
   return `<details class="card"><summary><b>📦 حجم البيانات المحمّلة</b> <span class="mu">(${tot} مستند)</span></summary><div class="mu" style="margin:6px 0">كل عضو يفتح الموقع يقرأ هذه المستندات كلها، وكل مستند = قراءة واحدة من الحصة. فكل فتح ≈ ${tot} قراءة.</div>${rows.map(x=>`<div class="sr"><b>${x[1]}</b> <span class="mu">(${x[0]})</span><span class="badge" style="margin-inline-start:auto">${x[2]}</span></div>`).join('')}</details>`;
 }
