@@ -708,6 +708,7 @@ function onceAlerts(){
 // ===== المميزات الجديدة (aud: member | sup | admin | all) =====
 let newsAll=false,newsDocs=[],newsEd=null;
 const NEWS=[
+ {id:'n47',at:1796900000029,aud:'all',t:'🖼 صورة الترتيب بتاريخ الفترة وتصميم أجمل',d:'عند مشاركة الترتيب كصورة صار التاريخ المكتوب هو تاريخ الفترة نفسها (مثل «٣ – ٩ ديسمبر ٢٠٢٦» للأسبوع أو الشهر) بدل تاريخ اليوم. وحُسّن شكل الصورة: خلفية متدرجة، شارة للتاريخ، بطاقات أوضح للمراكز الثلاثة الأولى، وشارات للنقاط.'},
  {id:'n46',at:1796900000028,aud:'admin',t:'🧹 تنظيف بيانات الحسابات المحذوفة',d:'في الرئيسية قسم مطوي «بيانات الحسابات المحذوفة»: يفحص ويعرض لك كل حساب محذوف لا تزال له بيانات (نقاط، عقوبات، اعتراضات، طلبات، رصيد توزيع، أجهزة إشعارات) مع نشاطه وآخر سبب نقاط والمهام اللي ظهر فيها، وتزيل العلامة عمّن تبي تُبقيه، ثم تحذف المحدد بعد تأكيد.'},
  {id:'n45',at:1796900000027,aud:'admin',t:'⚡ تحكم بسرعة إشعارات الدفع',d:'في الإعدادات العامة خياران: سرعة الإشعارات الفورية (طلب تسليم، مراجعة، مهمة جديدة...) وسرعة الإشعارات الزمنية (قرب انتهاء الوقت والتأخر والتذكيرات)، كلٌ بالدقائق، مع تقدير لاستهلاك القراءات اليومي. تعمل مع نسخة المرسل الجديدة الموفّرة للقراءات.'},
  {id:'n44',at:1796900000026,aud:'admin',t:'📈 عدّاد قراءات الجلسة',d:'في قسم «حجم البيانات المحمّلة» بالرئيسية صار يظهر عدد القراءات التي استلمها جهازك منذ فتحت الموقع، ومعدلها في الدقيقة، وأعلى المجموعات قراءة، لتعرف إن كان فيه مصدر يقرأ باستمرار.'},
@@ -2156,6 +2157,7 @@ function ev(e){
 
 function periodFrom(p){const d=new Date();d.setHours(0,0,0,0);if(p==='d')return d.getTime();if(p==='w')return d.setDate(d.getDate()-(d.getDay()-(+(cfg.weekStart??6))+7)%7);if(p==='m')return new Date(d.getFullYear(),d.getMonth(),1).getTime();if(p==='all')return honorFrom();return 0}
 function periodRange(p){if(p==='pw'||p==='pm'){const r=prevRange(p==='pw'?'w':'m');if(r)return r}return [periodFrom(p),Infinity]}
+function periodDateText(p){const r=periodRange(p),f=r[0],t=isFinite(r[1])?r[1]-1:Date.now(),fm=x=>new Date(x).toLocaleDateString('ar',{day:'numeric',month:'long',year:'numeric'});if(!f||!isFinite(f))return fm(Date.now());const a=new Date(f),b=new Date(t);if(a.toDateString()===b.toDateString())return fm(t);if(a.getFullYear()===b.getFullYear())return a.toLocaleDateString('ar',{day:'numeric',month:'long'})+' – '+fm(t);return fm(f)+' – '+fm(t)}
 function canShareRank(){if(!me)return false;const l=cfg.shWho||'all';return l==='all'||me.role==='admin'||(l==='staff'&&me.role==='sup')}
 function topN(k,def){return cfg[k]==null?def:(+cfg[k]||0)}
 function topRanks(rows,n){if(!n)return rows;const rk=rankMap(rows);return rows.filter(x=>rk[x.u.id]<=n)}
@@ -3663,25 +3665,42 @@ document.addEventListener('click',async e=>{
         try{await navigator.clipboard.writeText(txt);toast('تم نسخ الترتيب ✓')}catch(err){const ta=document.createElement('textarea');ta.value=txt;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');toast('تم نسخ الترتيب ✓')}catch(e2){toast('تعذّر النسخ')}ta.remove()}
         return;
       }
-      const rk=rankMap(rs),W=1080,RH=150,H=330+rs.length*RH+130,cv=document.createElement('canvas');cv.width=W;cv.height=H;
-      const c=cv.getContext('2d'),FN='Tahoma,Arial,"Noto Naskh Arabic",sans-serif',col=['#f5c542','#c0c7d1','#cd7f32'];
-      const g=c.createLinearGradient(0,0,0,H);g.addColorStop(0,'#1f2a44');g.addColorStop(1,'#0f1626');c.fillStyle=g;c.fillRect(0,0,W,H);
+      const rk=rankMap(rs),W=1080,RH=156,HD=400,H=HD+rs.length*RH+170,cv=document.createElement('canvas');cv.width=W;cv.height=H;
+      const c=cv.getContext('2d'),FN='Tahoma,Arial,"Noto Naskh Arabic",sans-serif',col=['#f5c542','#c9d1dc','#d98c4a'];
+      const rr=(x,y,w,h,r)=>{c.beginPath();if(c.roundRect)c.roundRect(x,y,w,h,r);else c.rect(x,y,w,h)};
+      const bg=c.createLinearGradient(0,0,W,H);bg.addColorStop(0,'#1d2a4d');bg.addColorStop(.55,'#121a33');bg.addColorStop(1,'#0a0f1f');c.fillStyle=bg;c.fillRect(0,0,W,H);
+      const gl=(x,y,r,rgb,al)=>{const q=c.createRadialGradient(x,y,0,x,y,r);q.addColorStop(0,'rgba('+rgb+','+al+')');q.addColorStop(1,'rgba('+rgb+',0)');c.fillStyle=q;c.fillRect(0,0,W,H)};
+      gl(W/2,60,620,'245,197,66',.20);gl(W,H,700,'59,130,246',.16);gl(0,H*.55,520,'139,92,246',.10);
       c.direction='rtl';c.textBaseline='middle';c.textAlign='center';
-      c.fillStyle='#f5c542';c.font='bold 90px '+FN;c.fillText('🏆',W/2,95);
-      c.fillStyle='#fff';c.font='bold 70px '+FN;c.fillText('ترتيب '+lab,W/2,205);
-      c.fillStyle='#9fb0d0';c.font='34px '+FN;c.fillText(new Date().toLocaleDateString('ar'),W/2,265);
+      c.fillStyle='#f5c542';c.font='bold 96px '+FN;c.fillText('🏆',W/2,92);
+      c.fillStyle='#fff';c.font='bold 74px '+FN;c.fillText('ترتيب '+lab,W/2,200);
+      const dt='🗓  '+periodDateText(sp);c.font='bold 36px '+FN;const pw=Math.min(W-160,c.measureText(dt).width+90);
+      rr((W-pw)/2,250,pw,70,35);c.fillStyle='rgba(255,255,255,0.09)';c.fill();c.strokeStyle='rgba(245,197,66,0.55)';c.lineWidth=2;c.stroke();
+      c.fillStyle='#e6eeff';c.fillText(dt,W/2,286);
+      const dv=c.createLinearGradient(140,0,W-140,0);dv.addColorStop(0,'rgba(245,197,66,0)');dv.addColorStop(.5,'rgba(245,197,66,0.9)');dv.addColorStop(1,'rgba(245,197,66,0)');
+      c.fillStyle=dv;c.fillRect(140,350,W-280,3);
       rs.forEach((x,k)=>{
-        const y=320+k*RH,r=rk[x.u.id],cc=col[r-1]||'#5b6b8c';
-        c.fillStyle='rgba(255,255,255,0.07)';c.beginPath();c.roundRect?c.roundRect(50,y,W-100,RH-24,28):c.rect(50,y,W-100,RH-24);c.fill();
-        c.fillStyle=cc;c.beginPath();c.arc(W-130,y+(RH-24)/2,42,0,Math.PI*2);c.fill();
-        c.fillStyle=r<=3?'#1a1a1a':'#fff';c.textAlign='center';c.font='bold 46px '+FN;c.fillText(String(r),W-130,y+(RH-24)/2+2);
-        let nmx=shN(x.u.id);c.font='bold 46px '+FN;c.textAlign='right';c.fillStyle='#fff';
-        const mw=(showPts?560:760)-(pMap?110:0);while(nmx.length>1&&c.measureText(nmx).width>mw)nmx=nmx.slice(0,-1);
-        c.fillText(nmx,W-200,y+(RH-24)/2+2);
-        const mvv=mv(x,r);if(mvv){const nw=c.measureText(nmx).width;c.fillStyle=mvv.c;c.font='bold 38px '+FN;c.fillText(mvv.t,W-200-nw-20,y+(RH-24)/2+2)}
-        if(showPts){c.textAlign='left';c.fillStyle=cc;c.font='bold 44px '+FN;c.fillText(x.pts+' نقطة',90,y+(RH-24)/2+2)}
+        const y=HD+k*RH,h=RH-26,r=rk[x.u.id],cc=col[r-1]||'#6b7ba3',top3=r<=3,cy=y+h/2;
+        c.save();c.shadowColor='rgba(0,0,0,0.35)';c.shadowBlur=18;c.shadowOffsetY=6;
+        rr(48,y,W-96,h,30);
+        if(top3){const cg=c.createLinearGradient(W-48,0,48,0);cg.addColorStop(0,cc+'40');cg.addColorStop(1,'rgba(255,255,255,0.05)');c.fillStyle=cg}else c.fillStyle='rgba(255,255,255,0.07)';
+        c.fill();c.restore();
+        rr(48,y,W-96,h,30);c.strokeStyle=top3?cc+'99':'rgba(255,255,255,0.10)';c.lineWidth=top3?3:2;c.stroke();
+        c.fillStyle=cc;c.beginPath();c.arc(W-128,cy,44,0,Math.PI*2);c.fill();
+        c.strokeStyle='rgba(255,255,255,0.35)';c.lineWidth=4;c.beginPath();c.arc(W-128,cy,52,0,Math.PI*2);c.stroke();
+        c.fillStyle=top3?'#1a1a1a':'#fff';c.textAlign='center';c.font='bold 48px '+FN;c.fillText(String(r),W-128,cy+2);
+        let nmx=shN(x.u.id);c.font='bold '+(top3?50:46)+'px '+FN;c.textAlign='right';c.fillStyle='#fff';
+        const mw=(showPts?540:760)-(pMap?110:0);while(nmx.length>1&&c.measureText(nmx).width>mw)nmx=nmx.slice(0,-1);
+        c.fillText(nmx,W-208,cy+2);
+        const mvv=mv(x,r);if(mvv){const nw=c.measureText(nmx).width;c.fillStyle=mvv.c;c.font='bold 38px '+FN;c.fillText(mvv.t,W-208-nw-22,cy+2)}
+        if(showPts){const pt=x.pts+' نقطة';c.font='bold 40px '+FN;const bw=c.measureText(pt).width+56;
+          rr(84,cy-34,bw,68,34);c.fillStyle=top3?cc+'33':'rgba(255,255,255,0.08)';c.fill();
+          c.textAlign='center';c.fillStyle=top3?cc:'#cdd8f0';c.fillText(pt,84+bw/2,cy+2)}
       });
-      c.textAlign='center';c.fillStyle='#6f80a3';c.font='30px '+FN;c.fillText(document.title||'',W/2,H-55);
+      const fy=HD+rs.length*RH+22;
+      c.fillStyle=dv;c.fillRect(140,fy,W-280,2);
+      c.textAlign='center';c.fillStyle='#8fa0c6';c.font='bold 32px '+FN;c.fillText(document.title||'',W/2,fy+52);
+      c.fillStyle='#5f7096';c.font='26px '+FN;c.fillText('✨ استمروا، المنافسة مفتوحة',W/2,fy+100);
       const blob=await new Promise(rv=>cv.toBlob(rv,'image/png'));
       if(!blob)return toast('تعذّر إنشاء الصورة');
       const f=new File([blob],'ranking.png',{type:'image/png'});
