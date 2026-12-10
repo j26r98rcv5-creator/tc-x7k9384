@@ -705,6 +705,7 @@ function onceAlerts(){
 // ===== المميزات الجديدة (aud: member | sup | admin | all) =====
 let newsAll=false,newsDocs=[],newsEd=null;
 const NEWS=[
+ {id:'n41',at:1796900000023,aud:'admin',t:'📦 حجم البيانات المحمّلة',d:'في الرئيسية قسم مطوي «حجم البيانات المحمّلة» يعرض عدد المستندات في كل مجموعة (النقاط، المهام، العقوبات...) ومجموعها، لتعرف أيها يستهلك قراءات Firebase أكثر.'},
  {id:'n40',at:1796900000022,aud:'admin',t:'🛡 توفير في استهلاك حصة Firebase',d:'إذا فشل التسليم التلقائي (مثلاً لانتهاء الحصة اليومية)، صار الموقع ينتظر 5 دقائق قبل إعادة المحاولة بدل ما يكرر المحاولة باستمرار ويستهلك الحصة أكثر.'},
  {id:'n39',at:1796900000021,aud:'admin',t:'🛠 رسالة واضحة عند تعذّر التسليم',d:'إذا فشل التسليم (الإجباري أو القبول) تظهر الآن رسالة تبيّن السبب بدل ما لا يحدث شيء، وأضيفت حماية من القيم الفارغة التي قد تمنع حفظ التسليم.'},
  {id:'n38',at:1796900000020,aud:'all',t:'⏩ إصلاح في التسليم التلقائي',d:'إذا سلّم صاحب الدور في وقته ولم يقبل التالي، ثم تم التسليم التلقائي بعد انتهاء المهلة، لا تُحسب على المسلِّم تأخيرًا بسبب فترة الانتظار. وأيضًا لا يتم التسليم التلقائي لو ألغي طلب التسليم أو تغيّر قبل لحظة التنفيذ.'},
@@ -2715,13 +2716,20 @@ function ownerRankCards(){
     return `<div class="card"><div class="top"><b>🗓 انتهى ${t} الماضي، ترتيبه جاهز</b></div><div class="mu" style="margin:6px 0">${rows.map(x=>(md[rk[x.u.id]-1]||rk[x.u.id]+'.')+' '+esc(shN(x.u.id))).join(' · ')}</div><div class="row"><button class="p" data-a="statshare" data-k="${k}">📤 مشاركة</button><button data-a="per" data-k="${k}" data-go="stats">عرض الترتيب</button><button data-a="rkhide" data-k="${key}">إخفاء</button></div></div>`;
   }).join('');
 }
+function dataSizeCard(){
+  if(!me||me.role!=='admin')return '';
+  const g=v=>Array.isArray(v)?v.length:0;
+  const rows=[['pts','سجل النقاط',typeof pts!=='undefined'?g(pts):0],['tasks','المهام',g(tasks)],['users','الأعضاء',g(users)],['penlog','سجل العقوبات',typeof penlog!=='undefined'?g(penlog):0],['orders','الطلبات',typeof orders!=='undefined'?g(orders):0],['shop','المتجر',typeof shop!=='undefined'?g(shop):0],['once','المهام العامة',g(bounties)],['polls','التصويتات',typeof polls!=='undefined'?g(polls):0],['news','الأخبار',typeof newsDocs!=='undefined'?g(newsDocs):0],['honor','لوحة الشرف',typeof honors!=='undefined'?g(honors):0],['appeals','الاعتراضات',typeof appeals!=='undefined'?g(appeals):0]].sort((a,b)=>b[2]-a[2]);
+  const tot=rows.reduce((a,x)=>a+x[2],0);
+  return `<details class="card"><summary><b>📦 حجم البيانات المحمّلة</b> <span class="mu">(${tot} مستند)</span></summary><div class="mu" style="margin:6px 0">كل عضو يفتح الموقع يقرأ هذه المستندات كلها، وكل مستند = قراءة واحدة من الحصة. فكل فتح ≈ ${tot} قراءة.</div>${rows.map(x=>`<div class="sr"><b>${x[1]}</b> <span class="mu">(${x[0]})</span><span class="badge" style="margin-inline-start:auto">${x[2]}</span></div>`).join('')}</details>`;
+}
 function staffHomeHTML(){
   const act=tasks.filter(t=>t.status==='active'),sch=tasks.filter(t=>t.status==='scheduled'),P=pendingList();
   const late=act.filter(t=>!t.pausedAt&&!revWait(t)&&left(t)<0),mem=users.filter(u=>u.role==='member'&&isAct(u));
   const openOnce=bounties.filter(b=>b.status==='open');
   const rdy=act.filter(t=>!handIdle(t)&&canHand(t)).length,lck=act.filter(t=>!handIdle(t)&&!canHand(t)).length;
   const S={};
-  let h=ownerRankCards()+`<div class="sg">${tile(P.length,'طلبات معلّقة','#sumPend',P.length)}${tile(act.length,'مهام شغّالة','#sumAct')}${tile(late.length,'متأخرة','#sumAct',late.length)}${tile(mem.length,'أعضاء','people')}${tile(openOnce.length,'مهام عامة','once')}${tile(pendingRatings().length,'تقييمات باقية','ratings',pendingRatings().length)}</div>`;
+  let h=ownerRankCards()+dataSizeCard()+`<div class="sg">${tile(P.length,'طلبات معلّقة','#sumPend',P.length)}${tile(act.length,'مهام شغّالة','#sumAct')}${tile(late.length,'متأخرة','#sumAct',late.length)}${tile(mem.length,'أعضاء','people')}${tile(openOnce.length,'مهام عامة','once')}${tile(pendingRatings().length,'تقييمات باقية','ratings',pendingRatings().length)}</div>`;
 
   const qa=[can('tcreate')?['➕ مهمة جديدة','tasks']:null,can('once')?['🎯 مهمة عامة','once']:null,can('push')?['📢 إرسال إشعار','people#pushT']:null,['⭐ التقييمات','ratings'],['📊 الإحصائيات','stats'],['💰 الأرصدة','points']].filter(Boolean);
   h+=`<div class="qa">${qa.map(q=>`<button data-go="${q[1]}">${q[0]}</button>`).join('')}</div>`;
