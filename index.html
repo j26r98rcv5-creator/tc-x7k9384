@@ -178,6 +178,7 @@ function parseCfgStr(raw){
       const txt = decodeURIComponent(escape(bin));
       const j = JSON.parse(txt);
       if(j && j.apiKey && j.projectId)return j;
+      if(j && j.a && j.p && j.i)return expandCfg(j);
     }catch(e){}
     try{
       const j2 = JSON.parse(atob(dec));
@@ -190,9 +191,22 @@ function parseCfgStr(raw){
 }
 
 function encodeCfg(c){
-  const json = JSON.stringify(c);
-  const b64 = btoa(unescape(encodeURIComponent(json)));
-  return encodeURIComponent(b64);
+  // صيغة مضغوطة: تحذف القيم الافتراضية (authDomain وstorageBucket) وتستخدم base64url بدون % أو =
+  const p=c.projectId,o={a:c.apiKey,p:p,i:c.appId};
+  if(c.messagingSenderId)o.m=c.messagingSenderId;
+  if(c.authDomain&&c.authDomain!==p+'.firebaseapp.com')o.d=c.authDomain;
+  if(c.storageBucket)o.s=c.storageBucket===p+'.firebasestorage.app'?1:c.storageBucket===p+'.appspot.com'?2:c.storageBucket;
+  const used=['apiKey','projectId','appId','messagingSenderId','authDomain','storageBucket'],rest={};
+  Object.keys(c).forEach(k=>{if(!used.includes(k))rest[k]=c[k]});
+  if(Object.keys(rest).length)o.o=rest;
+  const b64 = btoa(unescape(encodeURIComponent(JSON.stringify(o))));
+  return b64.replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+}
+function expandCfg(j){
+  const c={apiKey:j.a,authDomain:j.d||j.p+'.firebaseapp.com',projectId:j.p,appId:j.i};
+  if(j.m)c.messagingSenderId=j.m;
+  if(j.s)c.storageBucket=j.s===1?j.p+'.firebasestorage.app':j.s===2?j.p+'.appspot.com':j.s;
+  return Object.assign(c,j.o||{});
 }
 
 function getCfg(){
@@ -574,21 +588,30 @@ function dupGroups(){
     const k=p.kind==='streak'?p.uid+'|streak':p.uid+'|'+p.kind+'|'+p.amt+'|'+p.reason,l=by.get(k);
     if(l&&Math.abs((p.at||0)-l.at)<120000){l.items.push(p)}else{const o={k,at:p.at||0,items:[p]};by.set(k,o);g.push(o)}
   });
-  return g.filter(x=>x.items.length>1);
+  const out=g.filter(x=>x.items.length>1),per=new Map();
+  pts.filter(p=>p.kind==='award').forEach(p=>{const k=awPeriodKey(p.reason,p.at);(per.get(k)||per.set(k,[]).get(k)).push(p)});
+  per.forEach(arr=>{
+    const bk=p=>String(p.id).startsWith('aw_')?String(p.id).replace(/_[^_]+$/,''):'legacy',bt=new Map();
+    arr.forEach(p=>{const k=bk(p),o=bt.get(k)||bt.set(k,{min:Infinity,l:[]}).get(k);o.l.push(p);o.min=Math.min(o.min,+p.at||0)});
+    const bs=[...bt.values()].sort((a,b)=>a.min-b.min),keep=[],ex=[],seen=new Set();
+    bs.forEach((o,i)=>o.l.sort((a,b)=>(a.at||0)-(b.at||0)).forEach(p=>{if(i===0&&!seen.has(p.uid)){seen.add(p.uid);keep.push(p)}else ex.push(p)}));
+    if(ex.length)out.push({aw:true,keep,items:ex,at:ex[0].at||0});
+  });
+  return out;
 }
 function dupBoxHTML(){
   if(me.role!=='admin')return '';
   if(!lgDup)return '<div class="row"><button data-a="dupscan">🧹 فحص النقاط المكررة</button></div>';
   const g=dupGroups();
   if(!g.length)return '<div class="card"><b>✅ ما لقيت نقاط مكررة</b><div class="row"><button data-a="dupscan">إخفاء</button></div></div>';
-  return '<div class="card"><b>🧹 نقاط مكررة ('+g.length+')</b><div class="mu">يُحذف المكرر ويبقى الأول فقط. الحذف يخصم النقاط الزائدة من رصيد العضو.</div>'+g.map(x=>`<div class="card"><div class="top"><b>${esc(nm(x.items[0].uid))}</b><span class="rd">${x.items.length} مرات × ${x.items.map(i=>i.amt).join(' + ')}</span></div><div>${x.items.map(i=>esc(i.reason||'')).join('<br>')}</div><div class="mu">${when(x.items[0].at)}</div><div class="row"><button class="d" data-a="dupdel" data-ids="${x.items.slice(1).map(i=>esc(i.id)).join(',')}">حذف ${x.items.length-1} مكرر</button></div></div>`).join('')+'<div class="row"><button data-a="dupscan">إخفاء</button></div></div>';
+  return '<div class="card"><b>🧹 نقاط مكررة ('+g.length+')</b><div class="mu">يُحذف المكرر ويبقى الأول فقط. الحذف يخصم النقاط الزائدة من رصيد العضو.</div>'+g.map(x=>x.aw?`<div class="card"><div class="top"><b>🏆 جائزة مكررة لنفس الفترة</b><span class="rd">${x.items.length} زائدة</span></div>${x.items.map(i=>`<div>${esc(nm(i.uid))} · +${i.amt} · ${esc(i.reason||'')} · <span class="mu">${when(i.at)}</span></div>`).join('')}<div class="mu">تبقى الجائزة الأولى لـ: ${esc(x.keep.map(i=>nm(i.uid)).join('، ')||'—')}</div><div class="row"><button class="d" data-a="dupdel" data-ids="${x.items.map(i=>esc(i.id)).join(',')}">حذف ${x.items.length} زائد</button></div></div>`:`<div class="card"><div class="top"><b>${esc(nm(x.items[0].uid))}</b><span class="rd">${x.items.length} مرات × ${x.items.map(i=>i.amt).join(' + ')}</span></div><div>${x.items.map(i=>esc(i.reason||'')).join('<br>')}</div><div class="mu">${when(x.items[0].at)}</div><div class="row"><button class="d" data-a="dupdel" data-ids="${x.items.slice(1).map(i=>esc(i.id)).join(',')}">حذف ${x.items.length-1} مكرر</button></div></div>`).join('')+'<div class="row"><button data-a="dupscan">إخفاء</button></div></div>';
 }
 function ledgerHTML(){
   const all=ledgerEntries(),l=all.slice(0,lgF.lim);
   const pl=all.filter(e=>e.src==='pts'),add=pl.filter(e=>e.amt>0).reduce((s,e)=>s+e.amt,0),ded=pl.filter(e=>e.amt<0).reduce((s,e)=>s+e.amt,0);
   const sum=dupBoxHTML()+`<div class="card"><div class="top"><b>${all.length} حركة</b></div><div class="mu">إضافات النقاط: <span class="ok">+${add}</span> · خصومات: <span class="rd">${ded}</span> · الصافي: ${add+ded}</div></div>`;
   if(!all.length)return sum+'<div class="mu">لا توجد حركات بهذه الفلاتر</div>';
-  return sum+l.map(e=>{const bud=e.src==='bud';return `<div class="card"><div class="top"><b>${esc(nm(e.uid))}</b><span class="${e.amt>=0?'ok':'rd'}">${e.amt>0?'+':''}${e.amt}${bud?' (رصيد توزيع)':''}</span></div><div style="white-space:pre-wrap">${esc(e.reason||'')}</div><div class="mu">${esc(LG_KIND[e.kind]||e.kind||'')}${e.by?' · بواسطة '+esc(nm(e.by)):' · تلقائي'} · ${when(e.at)}</div></div>`}).join('')+(all.length>l.length?'<div class="row"><button data-a="ledMore">عرض المزيد</button></div>':'');
+  return sum+l.map(e=>{const bud=e.src==='bud';return `<div class="card"><div class="top"><b>${esc(nm(e.uid))}</b><span class="${e.amt>=0?'ok':'rd'}">${e.amt>0?'+':''}${e.amt}${bud?' (رصيد توزيع)':''}</span></div><div style="white-space:pre-wrap">${esc(e.reason||'')}</div><div class="mu">${esc(LG_KIND[e.kind]||e.kind||'')}${e.by?' · بواسطة '+esc(nm(e.by)):' · تلقائي'} · ${when(e.at)}</div>${(!bud&&me.role==='admin')?`<div class="row"><button class="d" data-a="ledcancel" data-id="${esc(e.id)}">↩️ إلغاء الحركة</button></div>`:''}</div>`}).join('')+(all.length>l.length?'<div class="row"><button data-a="ledMore">عرض المزيد</button></div>':'');
 }
 const audLabel=l=>({all:'الجميع',members:'الأعضاء',sups:'المشرفون',user:'أشخاص محددون',custom:'أشخاص محددون'})[l]||l;
 function pushTargets(aud,uids){
@@ -732,6 +755,10 @@ function onceAlerts(){
 // ===== المميزات الجديدة (aud: member | sup | admin | all) =====
 let newsAll=false,newsDocs=[],newsEd=null;
 const NEWS=[
+ {id:'n56',at:1796900000038,aud:'admin',t:'🛡 حماية من تكرار حساب المالك',d:'شاشة «إعداد حساب المالك» صارت ما تظهر إلا إذا أكّد السيرفر نفسه أن ما فيه أي حسابات (مو بس بطء تحميل أو اختصار جديد على الشاشة الرئيسية)، وإلا تظهر رسالة «تعذّر تحميل البيانات» مع زر إعادة المحاولة. وبعد إنشاء حساب المالك يتأكد أنه ما صار مالك ثاني بنفس اللحظة، وإذا صار يُحذف الأحدث تلقائيًا.'},
+ {id:'n55',at:1796900000037,aud:'admin',t:'↩️ إلغاء حركة من حركة الرصيد',d:'تحت كل حركة في «حركة الرصيد» زر «إلغاء الحركة» (للمالك فقط). يحذف الحركة نهائيًا من سجل العضو ويرجع رصيده كأنها ما صارت، فلا يظهر له خصم ولا إضافة. تحويل النقاط بين الأعضاء تُلغى معه الحركات المرتبطة به (الصادر والوارد والرسوم). الإلغاء ما يرجّع رصيد التوزيع للمشرف، ويُسجَّل في سجل الإدارة.'},
+ {id:'n54',at:1796900000036,aud:'admin',t:'🔗 رابط الأعضاء أقصر',d:'رابط الأعضاء (زر «🔗 رابط الأعضاء») صار أقصر بحوالي النصف: يحذف القيم المتكررة من إعدادات Firebase ويستخدم ترميز أنظف بدون رموز % و=، فيوصل سليم في واتساب وغيره. الروابط القديمة تظل تشتغل. لو تبي أقصر من كذا، الصق الرابط في أي موقع اختصار روابط.'},
+ {id:'n53',at:1796900000035,aud:'admin',t:'🏆 منع تكرار جوائز أفضل عضو',d:'جائزة الأسبوع والشهر صارت تتأكد من السيرفر نفسه قبل ما تُمنح، وتحط علامة دائمة بعد المنح بحيث ما تتكرر لنفس الفترة حتى لو انحذفت حركاتها أو انحذف الأعضاء. وزر «فحص النقاط المكررة» في حركة الرصيد صار يكشف الجوائز المكررة لنفس الفترة ويحذف الزائد ويُبقي الجائزة الأولى.'},
  {id:'n52',at:1796900000034,aud:'admin',t:'🔔 إصلاح إشعار تقييم المشرفين',d:'إشعارك لـ «لما التقييم ناقص» و«لما ينزّل تقييمًا سابقًا» صار يعتمد على قيمة البند اللي غيّره المشرف نفسه، مو على الإجمالي. فلو وضع 5/5 لبند ما يوصلك إشعار حتى لو إجمالي التقييم أقل من 5 بسبب بنود ثانية، ولو رفع تقييمًا ما يُحسب نزولًا.'},
  {id:'n51',at:1796900000033,aud:'admin',t:'🔎 بحث وتنظيم في الإعدادات',d:'بطاقات الإعدادات صارت مطوية بعناوينها، تفتح البطاقة بلمسة على عنوانها، وفوقها خانة بحث تفتح البطاقات المطابقة وتخفي الباقي. ونموذج «تصويت جديد» صار خلف زر مطوي حتى لا تطول صفحة التصويت.'},
  {id:'n50',at:1796900000032,aud:'all',t:'☰ شريط سفلي أخف وزر «المزيد»',d:'الشريط السفلي صار فيه 4 تبويبات أساسية فقط وزر «المزيد» يفتح شبكة بباقي الأقسام مجمّعة وفيها بحث. والرئيسية صارت ترتّب ما يحتاج انتباهك أولًا وتطوي الأقسام الثانوية (مثل المتصدرين وآخر التسليمات)، وتقدر تفتحها بلمسة. وإذا رتبت الشريط بنفسك من «ترتيب الرئيسية والشريط» فأول 4 عناصر عندك هي الأساسية.'},
@@ -1022,7 +1049,7 @@ function check(){
 }
 
 function render(){
-  const v=!(ready.u&&ready.t)?'load':!users.length?(storeGet('ownerSet')==='1'?'noconn':'setup'):!me?'login'+lmode:me.role+tab+(me.role==='sup'?JSON.stringify(me.perms||{}):'')+(me.role==='member'?JSON.stringify([me.mp||0,cfg.mp||0]):'')+'_'+(showRealNames?1:0);
+  const v=!(ready.u&&ready.t)?'load':!users.length?(storeGet('ownerSet')==='1'||!usersSrv?'noconn':'setup'):!me?'login'+lmode:me.role+tab+(me.role==='sup'?JSON.stringify(me.perms||{}):'')+(me.role==='member'?JSON.stringify([me.mp||0,cfg.mp||0]):'')+'_'+(showRealNames?1:0);
   if(v!==view){view=v;shell(v)}
   if(me){ensureAudit();ensureFb();picks();lists();check();foldify();settingsEnhance()}
 }
@@ -1069,7 +1096,7 @@ const isAct=u=>!u.status||u.status==='ok';
 let lmode='in';
 const lmsg=(t,c)=>{const e=$('#lmsg');if(e){e.textContent=t;e.className=c||'rd'}};
 const linkOf=()=>{const c=getCfg();return location.href.split('#')[0].split('?')[0]+(c?'#c='+encodeCfg(c):'')};
-let pwOpen=false,pts=[],ptsReady=0,shop=[],orders=[];
+let pwOpen=false,pts=[],ptsReady=0,usersSrv=0,shop=[],orders=[];
 const hq=()=>{return storeGet('hq')==='1'};
 const fi=(a,id)=>[...document.querySelectorAll('['+a+']')].find(x=>x.getAttribute(a)===id);
 const MP={propose:'اقتراح مهام',swap:'طلب تبديل الدور',early:'طلب تسليم مبكر',away:'طلب انسحاب مؤقت',prate:'تقييم من سلّمه المهمة',chpw:'تغيير كلمة السر',stats:'رؤية الترتيب والإحصائيات',chnick:'تعديل اللقب الشخصي',chname:'طلب تغيير اسم المستخدم',appeal:'تقديم اعتراض على تقييم أو عقوبة',penreq:'طلب عقوبة على عضو'};
@@ -1204,6 +1231,12 @@ async function doImport(txt){
   toast('تم الاستيراد');
 }
 
+const awMk=new Map();
+function awPeriodKey(lab,at){
+  const d=new Date(+at||0);
+  if(/الأسبوع/.test(lab||'')){const w=new Date(d.getFullYear(),d.getMonth(),d.getDate());w.setDate(w.getDate()-w.getDay());return 'w'+w.getTime()}
+  return 'm'+d.getFullYear()+'_'+d.getMonth();
+}
 function runAwards(){
   if(!staff()||!ptsReady||!(cfg.ptsWeek>0||cfg.ptsMonth>0))return;
   const n=new Date(),d0=new Date(n.getFullYear(),n.getMonth(),n.getDate()),ws=new Date(d0);ws.setDate(d0.getDate()-d0.getDay());
@@ -1212,10 +1245,27 @@ function runAwards(){
   [['w',pw,ws,cfg.ptsWeek,'جائزة أفضل عضو في الأسبوع'],['m',pm,ms,cfg.ptsMonth,'جائزة أفضل عضو في الشهر']].forEach(([k,a,b,amt,lab])=>{
     if(!(amt>0))return;
     const id='aw_'+k+'_'+a.getFullYear()+'_'+(k==='w'?Math.floor((a-new Date(a.getFullYear(),0,1))/6048e5):a.getMonth()+1);
-    if(pts.some(p=>p.id===id||String(p.id).startsWith(id+'_')))return;
+    // علامة دائمة في الإعدادات: لا تضيع حتى لو انحذفت حركات الجائزة (مثلاً بعد تنظيف حسابات محذوفة)
+    if((cfg.awardDone||{})[id])return;
+    const last=awMk.get(id);if(last&&Date.now()-last<60000)return;
+    // أي جائزة بنفس العنوان انمنحت بعد نهاية الفترة تُعتبر جائزة هذي الفترة، حتى لو اختلف شكل المعرّف
+    const had=arr=>arr.some(p=>p.id===id||String(p.id).startsWith(id+'_')||(p.kind==='award'&&String(p.reason||'').startsWith(lab)&&(+p.at||0)>=+b));
+    const stamp=()=>db.doc('cfg/main').set({awardDone:{[id]:Date.now()}},{merge:true}).catch(()=>{});
+    if(had(pts)){awMk.set(id,Date.now()+36e5);stamp();return}
     const r=statsRange(+a,+b).filter(x=>x.n>0);if(!r.length)return;
     const kk=x=>x.pts+'|'+x.avg.toFixed(2)+'|'+x.n,top=r.filter(x=>kk(x)===kk(r[0]));
-    top.forEach(x=>db.doc('pts/'+id+'_'+x.u.id).set({uid:x.u.id,amt,reason:lab+(top.length>1?' (مشترك)':''),kind:'award',by:'',at:Date.now()}));
+    awMk.set(id,Date.now());
+    (async()=>{
+      try{
+        // تحقق من السيرفر نفسه (مو من النسخة المخزنة بالجوال) قبل منح أي جائزة
+        const sv=await db.collection('pts').get();
+        if(had(sv.docs.map(d=>({id:d.id,...d.data()})))){awMk.set(id,Date.now()+36e5);stamp();return}
+        // قفل: جهاز واحد فقط يقدر يمنح جائزة هذي الفترة
+        const got=await db.tx('cfg/main',c=>((c&&c.awardDone)||{})[id]?null:{['awardDone.'+id]:Date.now()});
+        if(!got)return;
+        top.forEach(x=>db.doc('pts/'+id+'_'+x.u.id).set({uid:x.u.id,amt,reason:lab+(top.length>1?' (مشترك)':''),kind:'award',by:'',at:Date.now()}));
+      }catch(e){awMk.set(id,Date.now())}
+    })();
   });
 }
 
@@ -3203,7 +3253,11 @@ document.addEventListener('click',async e=>{
       const salt=Math.random().toString(36).slice(2);
       const docData={name:n,nickname:nick,role:a==='setup'?'admin':'member',salt,hash:await sha(salt+p),pw:p};
       const r=await db.collection('users').add(docData);
-      if(a==='setup'){me={id:r.id,...docData};sess(r.id);toast('تم إنشاء حساب المالك وحفظه')}
+      if(a==='setup'){
+        // تحقق بعد الإنشاء: لو ظهر مالك ثاني (سباق بين جهازين) يبقى صاحب أصغر معرّف ويُحذف الباقي
+        try{const all=await db.collection('users').get(),ids=all.docs.filter(x=>x.data().role==='admin').map(x=>x.id).sort();
+          if(ids.length>1&&ids[0]!==r.id){await db.doc('users/'+r.id).delete();return toast('يوجد حساب مالك بالفعل، سجّل الدخول به')}}catch(e){}
+        me={id:r.id,...docData};sess(r.id);toast('تم إنشاء حساب المالك وحفظه')}
       else{$('#un').value='';$('#unick').value='';$('#up').value='';toast('تمت إضافة العضو');audit('mem','أضاف عضوًا جديدًا: '+n)}
     }else if(a==='login'){
       const nn=$('#n').value.trim(),u=users.find(x=>x.name===nn);
@@ -4485,6 +4539,17 @@ document.addEventListener('click',async e=>{
       audit('pts','ضبط عدّاد التزام '+rnm(u.id)+' إلى '+v);toast('تم ✓');
     }
     else if(a==='dupscan'){lgDup=!lgDup;put('#ledgerList',ledgerHTML())}
+    else if(a==='ledcancel'){
+      if(me.role!=='admin')return;
+      const e=pts.find(x=>x.id===d.id);if(!e)return toast('الحركة غير موجودة');
+      let ids=[e.id],extra='';
+      if(String(e.kind||'').startsWith('gift')){const sib=pts.filter(x=>x.id!==e.id&&String(x.kind||'').startsWith('gift')&&x.at===e.at&&x.by===e.by);ids=ids.concat(sib.map(x=>x.id));if(sib.length)extra=' وتُلغى معها '+sib.length+' حركة مرتبطة بنفس التحويل';}
+      const note=e.kind==='purchase'?' (طلب الشراء نفسه يبقى كما هو)':e.kind==='once'?' (المهمة العامة تبقى معتمدة)':'';
+      if(!await askConfirm('إلغاء حركة «'+(e.reason||'')+'» ('+(e.amt>0?'+':'')+e.amt+') لـ '+nm(e.uid)+extra+'؟ تُحذف نهائيًا ويرجع رصيد العضو كأنها ما صارت، بدون أي أثر عنده.'+note,{danger:true,okText:'إلغاء الحركة'}))return;
+      let ok=0;for(const id of ids){try{await db.doc('pts/'+id).delete();ok++}catch(x){}}
+      audit('pts','إلغاء حركة نقاط لـ '+rnm(e.uid)+': '+(e.reason||'')+' ('+e.amt+')'+(ids.length>1?' مع '+(ids.length-1)+' مرتبطة':''));
+      toast(ok===ids.length?'تم إلغاء الحركة ✓':'تعذّر إلغاء بعض الحركات');put('#ledgerList',ledgerHTML());
+    }
     else if(a==='dupdel'){
       if(me.role!=='admin')return;const ids=(d.ids||'').split(',').filter(Boolean);if(!ids.length)return;
       if(!await askConfirm('حذف '+ids.length+' حركة مكررة؟ ستُخصم النقاط الزائدة من الرصيد.',{danger:true}))return;
@@ -4805,6 +4870,7 @@ service cloud.firestore {
     db.collection('users').onSnapshot(s=>{
       if(s.fromCache&&!s.docs.length&&!ready.u)return;
       users=s.docs.map(d=>({id:d.id,...d.data()}));
+      if(!s.fromCache)usersSrv=1;
       if(users.some(u=>u.role==='admin'))storeSet('ownerSet','1');
       ready.u=1;
       const savedUid=sess();
