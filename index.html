@@ -582,7 +582,7 @@ function calcStreak(uid){
   let cur=0,best=0;ev.forEach(e=>{if(e.late)cur=0;else cur++;if(cur>best)best=cur});
   return {cur,best,n:ev.length};
 }
-let lgDup=false;
+let lgDup=false,lgEd={};
 function dupGroups(){
   const g=[],by=new Map();
   pts.filter(p=>['stage','streak','late'].includes(p.kind)).sort((a,b)=>(a.at||0)-(b.at||0)).forEach(p=>{
@@ -612,7 +612,7 @@ function ledgerHTML(){
   const pl=all.filter(e=>e.src==='pts'),add=pl.filter(e=>e.amt>0).reduce((s,e)=>s+e.amt,0),ded=pl.filter(e=>e.amt<0).reduce((s,e)=>s+e.amt,0);
   const sum=dupBoxHTML()+`<div class="card"><div class="top"><b>${all.length} حركة</b></div><div class="mu">إضافات النقاط: <span class="ok">+${add}</span> · خصومات: <span class="rd">${ded}</span> · الصافي: ${add+ded}</div></div>`;
   if(!all.length)return sum+'<div class="mu">لا توجد حركات بهذه الفلاتر</div>';
-  return sum+l.map(e=>{const bud=e.src==='bud';return `<div class="card"><div class="top"><b>${esc(nm(e.uid))}</b><span class="${e.amt>=0?'ok':'rd'}">${e.amt>0?'+':''}${e.amt}${bud?' (رصيد توزيع)':''}</span></div><div style="white-space:pre-wrap">${esc(e.reason||'')}</div><div class="mu">${esc(LG_KIND[e.kind]||e.kind||'')}${e.by?' · بواسطة '+esc(nm(e.by)):' · تلقائي'} · ${when(e.at)}</div>${(!bud&&me.role==='admin')?`<div class="row"><button class="d" data-a="ledcancel" data-id="${esc(e.id)}">↩️ إلغاء الحركة</button></div>`:''}</div>`}).join('')+(all.length>l.length?'<div class="row"><button data-a="ledMore">عرض المزيد</button></div>':'');
+  return sum+l.map(e=>{const bud=e.src==='bud';return `<div class="card"><div class="top"><b>${esc(nm(e.uid))}</b><span class="${e.amt>=0?'ok':'rd'}">${e.amt>0?'+':''}${e.amt}${bud?' (رصيد توزيع)':''}</span></div><div style="white-space:pre-wrap">${esc(e.reason||'')}</div><div class="mu">${esc(LG_KIND[e.kind]||e.kind||'')}${e.by?' · بواسطة '+esc(nm(e.by)):' · تلقائي'} · ${when(e.at)}${(!bud&&e.amtOrig!==undefined&&e.amtOrig!==e.amt)?' · ✏️ عُدّلت من '+e.amtOrig:''}</div>${(!bud&&me.role==='admin')?`<div class="row"><button data-a="lededitpanel" data-id="${esc(e.id)}">✏️ تعديل الكمية</button><button class="d" data-a="ledcancel" data-id="${esc(e.id)}">↩️ إلغاء الحركة</button></div>${lgEd[e.id]?`<div class="row"><span>الكمية:</span><input type="number" step="1" data-ledamt="${esc(e.id)}" value="${e.amt}" style="width:110px"><button class="p" data-a="lededitsave" data-id="${esc(e.id)}">حفظ</button><button data-a="lededitpanel" data-id="${esc(e.id)}">إغلاق</button></div>`:''}`:''}</div>`}).join('')+(all.length>l.length?'<div class="row"><button data-a="ledMore">عرض المزيد</button></div>':'');
 }
 const audLabel=l=>({all:'الجميع',members:'الأعضاء',sups:'المشرفون',user:'أشخاص محددون',custom:'أشخاص محددون'})[l]||l;
 function pushTargets(aud,uids){
@@ -756,6 +756,8 @@ function onceAlerts(){
 // ===== المميزات الجديدة (aud: member | sup | admin | all) =====
 let newsAll=false,newsDocs=[],newsEd=null;
 const NEWS=[
+ {id:'n60',at:1796900000042,aud:'admin',t:'✏️ تعديل كمية الحركة في حركة الرصيد',d:'تحت كل حركة في «حركة الرصيد» زر «✏️ تعديل الكمية» (للمالك فقط). تفتح خانة تكتب فيها الكمية الجديدة (موجبة أو سالبة) وتحفظ، ويتغيّر رصيد العضو بفرق الكمية مباشرة. تظهر على الحركة علامة «عُدّلت من …» توضح الكمية الأصلية. تعديل الكمية يخص نقاط الأعضاء فقط، وحركات رصيد التوزيع للمشرفين ما تتعدّل من هنا.'},
+ {id:'n59',at:1796900000041,aud:'admin',t:'🏆 إصلاح موعد جائزة أفضل عضو في الأسبوع',d:'جائزة الأسبوع كانت تحسب الأسبوع من الأحد دائمًا حتى لو غيّرت «أول يوم في الأسبوع» في الإعدادات (الافتراضي السبت)، فكانت تتأخر يوم أو تُحسب لفترة غير اللي تشوفها في الإحصائيات. الحين تتبع نفس أول يوم في الأسبوع المضبوط للإحصائيات. وإذا فشل حفظ الجائزة (مثلاً انقطاع النت أو حد القراءة والكتابة) يُفك القفل وتنعاد المحاولة تلقائيًا بدل ما تضيع الجائزة. الأجهزة تحتاج «تحديث التطبيق» عشان تاخذ الإصلاح.'},
  {id:'n58',at:1796900000040,aud:'admin',t:'⏳ الجائزة تنتظر اكتمال التقييمات',d:'جائزة أفضل عضو (الأسبوع والشهر) ما تُمنح إلا بعد ما تُقيَّم كل أدوار الفترة، عشان ما تروح لغير مستحقها بسبب تقييم متأخر. وإذا بقي تقييم ناقص تنتظر بحد أقصى 5 أيام بعد نهاية الأسبوع و7 أيام بعد نهاية الشهر، وبعدها تُمنح حسب التقييمات الموجودة.'},
  {id:'n57',at:1796900000039,aud:'admin',t:'🧹 منع رجوع الأعضاء والمهام المحذوفة',d:'أي تحديث تلقائي من جهاز قديم أو بنسخة مخزنة كان يقدر يعيد إنشاء عضو أو مهمة أو مهمة عامة محذوفة. الحين التحديث على هذي الأنواع ينفّذ فقط إذا المستند موجود فعلًا على السيرفر، فما يرجع شيء انحذف. الأجهزة تحتاج تضغط «تحديث التطبيق» عشان تاخذ الإصلاح.'},
  {id:'n56',at:1796900000038,aud:'admin',t:'🛡 حماية من تكرار حساب المالك',d:'شاشة «إعداد حساب المالك» صارت ما تظهر إلا إذا أكّد السيرفر نفسه أن ما فيه أي حسابات (مو بس بطء تحميل أو اختصار جديد على الشاشة الرئيسية)، وإلا تظهر رسالة «تعذّر تحميل البيانات» مع زر إعادة المحاولة. وبعد إنشاء حساب المالك يتأكد أنه ما صار مالك ثاني بنفس اللحظة، وإذا صار يُحذف الأحدث تلقائيًا.'},
@@ -1237,7 +1239,7 @@ async function doImport(txt){
 const awMk=new Map();
 function awPeriodKey(lab,at){
   const d=new Date(+at||0);
-  if(/الأسبوع/.test(lab||'')){const w=new Date(d.getFullYear(),d.getMonth(),d.getDate());w.setDate(w.getDate()-w.getDay());return 'w'+w.getTime()}
+  if(/الأسبوع/.test(lab||'')){const w=new Date(d.getFullYear(),d.getMonth(),d.getDate());w.setDate(w.getDate()-(w.getDay()-(+(cfg.weekStart??6))+7)%7);return 'w'+w.getTime()}
   return 'm'+d.getFullYear()+'_'+d.getMonth();
 }
 function awaitRatings(from,to){
@@ -1253,7 +1255,7 @@ function awaitRatings(from,to){
 }
 function runAwards(){
   if(!staff()||!ptsReady||!(cfg.ptsWeek>0||cfg.ptsMonth>0))return;
-  const n=new Date(),d0=new Date(n.getFullYear(),n.getMonth(),n.getDate()),ws=new Date(d0);ws.setDate(d0.getDate()-d0.getDay());
+  const n=new Date(),d0=new Date(n.getFullYear(),n.getMonth(),n.getDate()),ws=new Date(d0);ws.setDate(d0.getDate()-(d0.getDay()-(+(cfg.weekStart??6))+7)%7);
   const pw=new Date(ws);pw.setDate(ws.getDate()-7);
   const ms=new Date(n.getFullYear(),n.getMonth(),1),pm=new Date(n.getFullYear(),n.getMonth()-1,1);
   [['w',pw,ws,cfg.ptsWeek,'جائزة أفضل عضو في الأسبوع'],['m',pm,ms,cfg.ptsMonth,'جائزة أفضل عضو في الشهر']].forEach(([k,a,b,amt,lab])=>{
@@ -1279,7 +1281,13 @@ function runAwards(){
         // قفل: جهاز واحد فقط يقدر يمنح جائزة هذي الفترة
         const got=await db.tx('cfg/main',c=>((c&&c.awardDone)||{})[id]?null:{['awardDone.'+id]:Date.now()});
         if(!got)return;
-        top.forEach(x=>db.doc('pts/'+id+'_'+x.u.id).set({uid:x.u.id,amt,reason:lab+(top.length>1?' (مشترك)':''),kind:'award',by:'',at:Date.now()}));
+        try{
+          await Promise.all(top.map(x=>db.doc('pts/'+id+'_'+x.u.id).set({uid:x.u.id,amt,reason:lab+(top.length>1?' (مشترك)':''),kind:'award',by:'',at:Date.now()})));
+        }catch(e){
+          // فشلت الكتابة: فك القفل عشان تنعاد المحاولة بدل ما تضيع الجائزة
+          await db.doc('cfg/main').set({awardDone:{[id]:0}},{merge:true}).catch(()=>{});
+          awMk.set(id,Date.now());
+        }
       }catch(e){awMk.set(id,Date.now())}
     })();
   });
@@ -4555,6 +4563,22 @@ document.addEventListener('click',async e=>{
       audit('pts','ضبط عدّاد التزام '+rnm(u.id)+' إلى '+v);toast('تم ✓');
     }
     else if(a==='dupscan'){lgDup=!lgDup;put('#ledgerList',ledgerHTML())}
+    else if(a==='lededitpanel'){
+      if(me.role!=='admin')return;
+      lgEd[d.id]=!lgEd[d.id];put('#ledgerList',ledgerHTML());
+    }
+    else if(a==='lededitsave'){
+      if(me.role!=='admin')return;
+      const e=pts.find(x=>x.id===d.id);if(!e)return toast('الحركة غير موجودة');
+      const inp=fi('data-ledamt',d.id),raw=inp?String(inp.value).trim():'',v=+raw;
+      if(raw===''||!isFinite(v)||Math.round(v)!==v)return toast('اكتب رقم صحيح بدون كسور');
+      if(v===+e.amt){delete lgEd[d.id];put('#ledgerList',ledgerHTML());return toast('الكمية ما تغيّرت')}
+      if(!await askConfirm('تعديل حركة «'+(e.reason||'')+'» لـ '+nm(e.uid)+' من '+(e.amt>0?'+':'')+e.amt+' إلى '+(v>0?'+':'')+v+'؟ يتغيّر رصيد العضو بفرق '+((v-e.amt)>0?'+':'')+(v-e.amt)+'.'+(String(e.kind||'').startsWith('gift')?' (التحويل له حركات مرتبطة: الصادر والوارد والرسوم، تُعدَّل هذي الحركة فقط)':''),{okText:'تعديل'}))return;
+      try{await db.doc('pts/'+e.id).update({amt:v,amtOrig:(e.amtOrig!==undefined?e.amtOrig:e.amt),editedAt:Date.now(),editedBy:me.id})}
+      catch(x){return toast('تعذّر تعديل الكمية')}
+      audit('pts','تعديل كمية حركة نقاط لـ '+rnm(e.uid)+': '+(e.reason||'')+' ('+e.amt+' ← '+v+')');
+      delete lgEd[d.id];toast('تم تعديل الكمية ✓');put('#ledgerList',ledgerHTML());
+    }
     else if(a==='ledcancel'){
       if(me.role!=='admin')return;
       const e=pts.find(x=>x.id===d.id);if(!e)return toast('الحركة غير موجودة');
