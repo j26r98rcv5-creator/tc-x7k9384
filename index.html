@@ -756,6 +756,7 @@ function onceAlerts(){
 // ===== المميزات الجديدة (aud: member | sup | admin | all) =====
 let newsAll=false,newsDocs=[],newsEd=null;
 const NEWS=[
+ {id:'n58',at:1796900000040,aud:'admin',t:'⏳ الجائزة تنتظر اكتمال التقييمات',d:'جائزة أفضل عضو (الأسبوع والشهر) ما تُمنح إلا بعد ما تُقيَّم كل أدوار الفترة، عشان ما تروح لغير مستحقها بسبب تقييم متأخر. وإذا بقي تقييم ناقص تنتظر بحد أقصى 5 أيام بعد نهاية الأسبوع و7 أيام بعد نهاية الشهر، وبعدها تُمنح حسب التقييمات الموجودة.'},
  {id:'n57',at:1796900000039,aud:'admin',t:'🧹 منع رجوع الأعضاء والمهام المحذوفة',d:'أي تحديث تلقائي من جهاز قديم أو بنسخة مخزنة كان يقدر يعيد إنشاء عضو أو مهمة أو مهمة عامة محذوفة. الحين التحديث على هذي الأنواع ينفّذ فقط إذا المستند موجود فعلًا على السيرفر، فما يرجع شيء انحذف. الأجهزة تحتاج تضغط «تحديث التطبيق» عشان تاخذ الإصلاح.'},
  {id:'n56',at:1796900000038,aud:'admin',t:'🛡 حماية من تكرار حساب المالك',d:'شاشة «إعداد حساب المالك» صارت ما تظهر إلا إذا أكّد السيرفر نفسه أن ما فيه أي حسابات (مو بس بطء تحميل أو اختصار جديد على الشاشة الرئيسية)، وإلا تظهر رسالة «تعذّر تحميل البيانات» مع زر إعادة المحاولة. وبعد إنشاء حساب المالك يتأكد أنه ما صار مالك ثاني بنفس اللحظة، وإذا صار يُحذف الأحدث تلقائيًا.'},
  {id:'n55',at:1796900000037,aud:'admin',t:'↩️ إلغاء حركة من حركة الرصيد',d:'تحت كل حركة في «حركة الرصيد» زر «إلغاء الحركة» (للمالك فقط). يحذف الحركة نهائيًا من سجل العضو ويرجع رصيده كأنها ما صارت، فلا يظهر له خصم ولا إضافة. تحويل النقاط بين الأعضاء تُلغى معه الحركات المرتبطة به (الصادر والوارد والرسوم). الإلغاء ما يرجّع رصيد التوزيع للمشرف، ويُسجَّل في سجل الإدارة.'},
@@ -1239,6 +1240,17 @@ function awPeriodKey(lab,at){
   if(/الأسبوع/.test(lab||'')){const w=new Date(d.getFullYear(),d.getMonth(),d.getDate());w.setDate(w.getDate()-w.getDay());return 'w'+w.getTime()}
   return 'm'+d.getFullYear()+'_'+d.getMonth();
 }
+function awaitRatings(from,to){
+  const act=new Set(users.filter(u=>u.role==='member'&&isAct(u)).map(u=>u.id));
+  const rv=(e,t)=>cfg.statsSrc==='peer'?entryPeerRating(e,t):entryRating(e,t);
+  let used=false,pend=0;
+  tasks.forEach(t=>(t.history||[]).forEach(e=>{
+    const r=rv(e,t)>0;
+    if(r)used=true;
+    else if(act.has(e.uid)&&e.end>=from&&e.end<to)pend++;
+  }));
+  return used&&pend>0;
+}
 function runAwards(){
   if(!staff()||!ptsReady||!(cfg.ptsWeek>0||cfg.ptsMonth>0))return;
   const n=new Date(),d0=new Date(n.getFullYear(),n.getMonth(),n.getDate()),ws=new Date(d0);ws.setDate(d0.getDate()-d0.getDay());
@@ -1254,6 +1266,8 @@ function runAwards(){
     const had=arr=>arr.some(p=>p.id===id||String(p.id).startsWith(id+'_')||(p.kind==='award'&&String(p.reason||'').startsWith(lab)&&(+p.at||0)>=+b));
     const stamp=()=>db.doc('cfg/main').set({awardDone:{[id]:Date.now()}},{merge:true}).catch(()=>{});
     if(had(pts)){awMk.set(id,Date.now()+36e5);stamp();return}
+    // انتظر اكتمال تقييمات الفترة قبل منح الجائزة (بحد أقصى 5 أيام للأسبوعية و7 للشهرية بعد نهاية الفترة)
+    if(Date.now()<+b+(k==='w'?5:7)*864e5&&awaitRatings(+a,+b))return;
     const r=statsRange(+a,+b).filter(x=>x.n>0);if(!r.length)return;
     const kk=x=>x.pts+'|'+x.avg.toFixed(2)+'|'+x.n,top=r.filter(x=>kk(x)===kk(r[0]));
     awMk.set(id,Date.now());
