@@ -767,6 +767,8 @@ function onceAlerts(){
 // ===== المميزات الجديدة (aud: member | sup | admin | all) =====
 let newsAll=false,newsDocs=[],newsEd=null;
 const NEWS=[
+ {id:'n68',at:1796900000050,aud:'all',t:'🎯 التحدي الفردي لكل عضو',d:'صار تقدر ترى تحدّيك أنت: إذا فعّل المالك النمط الفردي يظهر لك في الرئيسية شريط بهدفك الخاص (أسبوعي وشهري) من تسليماتك في الوقت، وأول ما توصل هدفك تنضاف لك المكافأة مباشرة بدون ما تنتظر غيرك. الأجهزة تحتاج «تحديث التطبيق» عشان تاخذ التعديل.'},
+ {id:'n68b',at:1796900000050,aud:'admin',t:'🎯 نمط التحدي: جماعي أو فردي',d:'في «إعدادات النقاط والتبديل» فوق خانات التحدي زرّان: «جماعي (هدف مشترك)» و«فردي (هدف لكل عضو)». في الفردي الخانات تصير الهدف الافتراضي والمكافأة لكل عضو، وفيه قسم مطوي «هدف خاص لكل عضو» تحدد فيه هدف أسبوعي وشهري لأي عضو لوحده (فاضي أو 0 = الافتراضي). كل عضو ياخذ مكافأته أول ما يوصل هدفه، ويشوف شريطه هو فقط، وأنت والمشرفين تشوفون قائمة الكل في الرئيسية. تغيير النمط في نص الفترة ما يكرر مكافأة أخذها العضو. النمط الافتراضي جماعي. الأجهزة تحتاج «تحديث التطبيق» عشان تاخذ التعديل.'},
  {id:'n67',at:1796900000049,aud:'all',t:'🎯 المهام العامة في التحدي الجماعي',d:'إذا فعّل المالك الخيار، المهمة العامة (لمرة واحدة) اللي تنعتمد لك بدون خصم تأخير تنحسب تسليم في التحدي الجماعي وتزيد الشريط وتحسبك مشارك. الأجهزة تحتاج «تحديث التطبيق» عشان تاخذ التعديل.'},
  {id:'n67b',at:1796900000049,aud:'admin',t:'🎯 خيار احتساب المهام العامة في التحدي',d:'من «المزيد» ← الأرصدة ← «إعدادات النقاط والتبديل» ← تحت خانات التحدي الجماعي خيار «احتساب المهام العامة (لمرة واحدة) في التحدي». إذا شغّلته كل مهمة عامة معتمدة (حسب وقت اعتمادها) بدون خصم تأخير تُحسب تسليم واحد وصاحبها يُحسب مشارك ويستحق المكافأة، ويُحسب فيه الأعضاء فقط (مهام المشرفين ما تدخل). وهو مطفي افتراضيًا. الأجهزة تحتاج «تحديث التطبيق» عشان تاخذ التعديل.'},
  {id:'n66',at:1796900000048,aud:'all',t:'🛠 إصلاح رسالة «The client has already been terminated»',d:'أحيانًا بالجوال المتصفح يقفل الاتصال بقاعدة البيانات لما يكون الموقع بالخلفية، فيطلع عند حفظ أي تغيير (مثل مراحل التسليمات المتتالية 🔥) «تعذّر حفظ التغيير: The client has already been terminated». الحين الموقع يكتشف هذي الحالة ويعيد تحميل نفسه تلقائيًا مرة وحدة، وبعدها تعيد التغيير ويتحفظ. وإذا تكرر الخطأ يطلع لك تنبيه تغلق الموقع تمامًا وتفتحه من جديد. الأجهزة تحتاج «تحديث التطبيق» عشان تاخذ الإصلاح.'},
@@ -1364,32 +1366,51 @@ function chalCount(from,to){
   }));
   return {n,w};
 }
+const chalSolo=()=>cfg.chalMode==='solo';
+const chalGoal=(k,uid)=>{const o=+((((cfg.chalUG||{})[uid])||{})[k])||0;return o>0?o:(+cfg[k==='w'?'chalWG':'chalMG']||0)};
+let chgOpen=false;
 function chalHomeHTML(){
   if(!me)return '';
-  const rows=CH.filter(([,,g])=>+cfg[g]>0).map(([k,l,g,p])=>{
-    const [a,b]=chalRange(k),{n,w}=chalCount(a,b),goal=+cfg[g],rw=+cfg[p]||0,done=n>=goal,pct=Math.min(100,Math.round(100*n/goal)),left=Math.max(0,Math.ceil((b-Date.now())/864e5));
-    const msg=done?'🎉 تحقق الهدف!'+(rw>0?' انضافت '+rw+' نقطة لكل عضو شارك':''):'باقي '+(goal-n)+' تسليم في الوقت'+(rw>0?' وتنضاف '+rw+' نقطة لكل عضو شارك':'');
-    return `<div style="margin-top:10px"><div class="top"><b>${k==='w'?'📅':'🗓'} التحدي ${l}</b><span class="badge">${n} / ${goal}</span></div><div style="height:14px;border-radius:9px;background:var(--bd);overflow:hidden;margin:6px 0"><div style="width:${pct}%;height:100%;background:${done?'#16a34a':'var(--ac)'};transition:width .4s"></div></div><div class="mu">${msg}</div><div class="mu">${left<=1?'ينتهي اليوم':'باقي '+left+' أيام'} · شارك ${w.size} عضو${me.role==='member'?' · مشاركتك: '+(w.get(me.id)||0):''}</div></div>`;
+  const solo=chalSolo(),bar=(pct,done)=>`<div style="height:14px;border-radius:9px;background:var(--bd);overflow:hidden;margin:6px 0"><div style="width:${pct}%;height:100%;background:${done?'#16a34a':'var(--ac)'};transition:width .4s"></div></div>`;
+  const rows=CH.map(([k,l,g,p])=>{
+    const [a,b]=chalRange(k),{n,w}=chalCount(a,b),rw=+cfg[p]||0,left=Math.max(0,Math.ceil((b-Date.now())/864e5)),tl=left<=1?'ينتهي اليوم':'باقي '+left+' أيام',ic=k==='w'?'📅':'🗓';
+    if(!solo){
+      const goal=+cfg[g]||0;if(!(goal>0))return '';
+      const done=n>=goal,pct=Math.min(100,Math.round(100*n/goal));
+      const msg=done?'🎉 تحقق الهدف!'+(rw>0?' انضافت '+rw+' نقطة لكل عضو شارك':''):'باقي '+(goal-n)+' تسليم في الوقت'+(rw>0?' وتنضاف '+rw+' نقطة لكل عضو شارك':'');
+      return `<div style="margin-top:10px"><div class="top"><b>${ic} التحدي ${l}</b><span class="badge">${n} / ${goal}</span></div>${bar(pct,done)}<div class="mu">${msg}</div><div class="mu">${tl} · شارك ${w.size} عضو${me.role==='member'?' · مشاركتك: '+(w.get(me.id)||0):''}</div></div>`;
+    }
+    if(me.role==='member'){
+      const goal=chalGoal(k,me.id);if(!(goal>0))return '';
+      const c=w.get(me.id)||0,done=c>=goal,pct=Math.min(100,Math.round(100*c/goal));
+      const msg=done?'🎉 حققت هدفك!'+(rw>0?' انضافت لك '+rw+' نقطة':''):'باقي لك '+(goal-c)+' تسليم'+(rw>0?' وتنضاف لك '+rw+' نقطة':'');
+      return `<div style="margin-top:10px"><div class="top"><b>${ic} تحدّيك ${l}</b><span class="badge">${c} / ${goal}</span></div>${bar(pct,done)}<div class="mu">${msg}</div><div class="mu">${tl}</div></div>`;
+    }
+    const L=users.filter(u=>u.role==='member'&&isAct(u)&&chalGoal(k,u.id)>0).map(u=>({u,c:w.get(u.id)||0,g:chalGoal(k,u.id)})).sort((x,y)=>y.c/y.g-x.c/x.g);
+    if(!L.length)return '';
+    return `<div style="margin-top:10px"><div class="top"><b>${ic} التحدي ${l} (فردي)</b><span class="badge">${L.filter(x=>x.c>=x.g).length} / ${L.length} حققوا</span></div>${L.map(x=>`<div class="sr"><span style="flex:1">${esc(nm(x.u.id))}</span><span class="${x.c>=x.g?'ok':'mu'}">${x.c} / ${x.g}${x.c>=x.g?' ✓':''}</span></div>`).join('')}<div class="mu">${tl}</div></div>`;
   }).join('');
-  return rows?`<div class="card sum"><div class="sec">🎯 التحدي الجماعي</div><div class="mu">${cfg.chalOnce?'يُحسب فيه التسليم في الوقت والمهام العامة المعتمدة بدون تأخير':'يُحسب فيه التسليم في الوقت فقط'}</div>${rows}</div>`:'';
+  return rows?`<div class="card sum"><div class="sec">🎯 ${solo?'التحدي الفردي':'التحدي الجماعي'}</div><div class="mu">${cfg.chalOnce?'يُحسب فيه التسليم في الوقت والمهام العامة المعتمدة بدون تأخير':'يُحسب فيه التسليم في الوقت فقط'}</div>${rows}</div>`:'';
 }
 function runChallenges(){
   if(!staff()||!ptsReady||!ready.t)return;
+  const solo=chalSolo();
   CH.forEach(([k,l,g,p])=>{
     const goal=+cfg[g]||0,amt=+cfg[p]||0;
-    if(!(goal>0&&amt>0))return;
+    if(!(amt>0)||(!solo&&!(goal>0)))return;
     const [a,b]=chalRange(k),{n,w}=chalCount(a,b);
-    if(n<goal)return;
+    if(!solo&&n<goal)return;
     const id='ch_'+k+'_'+a,done=cfg.chalDone||{};
-    // أول ما يتحقق الهدف: كل عضو شارك ياخذ مكافأته مرة وحدة، ومن يشارك بعدها في نفس الفترة ياخذها أيضًا
-    [...w.keys()].forEach(uid=>{
+    // أول ما يتحقق الهدف (الجماعي: لكل المشاركين، الفردي: لكل عضو حقق هدفه) تنمنح المكافأة مرة وحدة لكل عضو في الفترة
+    [...w.keys()].filter(uid=>!solo||(chalGoal(k,uid)>0&&w.get(uid)>=chalGoal(k,uid))).forEach(uid=>{
       const key=id+'_'+uid;
       if(done[key]||!chTry(key))return;
       (async()=>{
         try{
           const got=await db.tx('cfg/main',c=>((c&&c.chalDone)||{})[key]?null:{['chalDone.'+key]:Date.now()});
           if(!got)return;
-          try{await db.doc('pts/'+key).set({uid,amt,reason:'🎯 مكافأة التحدي الجماعي '+l+' (تحقق هدف '+goal+' تسليم)',kind:'chal',by:'',at:Date.now(),ps:+a,pe:+b,pt:k})}
+          const reason=solo?'🎯 مكافأة تحقيق هدفك في التحدي '+l+' ('+chalGoal(k,uid)+' تسليم)':'🎯 مكافأة التحدي الجماعي '+l+' (تحقق هدف '+goal+' تسليم)';
+          try{await db.doc('pts/'+key).set({uid,amt,reason,kind:'chal',by:'',at:Date.now(),ps:+a,pe:+b,pt:k})}
           catch(e){await db.doc('cfg/main').set({chalDone:{[key]:0}},{merge:true}).catch(()=>{})}
         }catch(e){}
       })();
@@ -2668,7 +2689,9 @@ function pointsPanelHTML(){
     <div class="mu" style="margin-top:8px"><b>نقاط أخرى</b></div>
     ${[['ptsStage','نقاط إنجاز كل مرحلة'],['ptsOnTime','نقاط إضافية للتسليم في الوقت'],['ptsWeek','جائزة أفضل عضو في الأسبوع'],['ptsMonth','جائزة أفضل عضو في الشهر']].map(([k,l])=>`<div class="row"><span style="flex:1">${l}</span><input type="number" min="0" data-cfgn="${k}" value="${cfg[k]||0}" style="width:90px"></div>`).join('')}
     <div class="mu" style="margin-top:8px"><b>🎯 التحدي الجماعي</b> — هدف مشترك بعدد التسليمات في الوقت لكل الأعضاء. أول ما يتحقق في الأسبوع أو الشهر تنضاف المكافأة لكل عضو شارك بتسليم واحد في الوقت على الأقل (0 = إيقاف)</div>
-    ${[['chalWG','هدف التحدي الأسبوعي (عدد التسليمات في الوقت)'],['chalWP','مكافأة التحدي الأسبوعي لكل مشارك (نقاط)'],['chalMG','هدف التحدي الشهري (عدد التسليمات في الوقت)'],['chalMP','مكافأة التحدي الشهري لكل مشارك (نقاط)']].map(([k,l])=>`<div class="row"><span style="flex:1">${l}</span><input type="number" min="0" data-cfgn="${k}" value="${cfg[k]||0}" style="width:90px"></div>`).join('')}
+    <div class="tabs" style="margin:6px 0"><button class="${cfg.chalMode==='solo'?'':'on'}" data-a="cfg" data-k="chalMode" data-v="team">جماعي (هدف مشترك)</button><button class="${cfg.chalMode==='solo'?'on':''}" data-a="cfg" data-k="chalMode" data-v="solo">فردي (هدف لكل عضو)</button></div>
+    ${(cfg.chalMode==='solo'?[['chalWG','الهدف الافتراضي لكل عضو — أسبوعي (تسليمات في الوقت)'],['chalWP','مكافأة كل عضو يحقق هدفه الأسبوعي (نقاط)'],['chalMG','الهدف الافتراضي لكل عضو — شهري (تسليمات في الوقت)'],['chalMP','مكافأة كل عضو يحقق هدفه الشهري (نقاط)']]:[['chalWG','هدف التحدي الأسبوعي (عدد التسليمات في الوقت)'],['chalWP','مكافأة التحدي الأسبوعي لكل مشارك (نقاط)'],['chalMG','هدف التحدي الشهري (عدد التسليمات في الوقت)'],['chalMP','مكافأة التحدي الشهري لكل مشارك (نقاط)']]).map(([k,l])=>`<div class="row"><span style="flex:1">${l}</span><input type="number" min="0" data-cfgn="${k}" value="${cfg[k]||0}" style="width:90px"></div>`).join('')}
+    ${cfg.chalMode==='solo'?`<details class="card" style="margin:6px 0"${chgOpen?' open':''} ontoggle="chgOpen=this.open"><summary><b>هدف خاص لكل عضو</b> (فاضي أو 0 = الهدف الافتراضي)</summary>${users.filter(u=>u.role==='member'&&isAct(u)).map(u=>`<div class="row"><span style="flex:1">${esc(nm(u.id))}</span><input type="number" min="0" data-chg="${esc(u.id)}|w" value="${+(((cfg.chalUG||{})[u.id]||{}).w)||''}" placeholder="أسبوعي" style="width:80px"><input type="number" min="0" data-chg="${esc(u.id)}|m" value="${+(((cfg.chalUG||{})[u.id]||{}).m)||''}" placeholder="شهري" style="width:80px"></div>`).join('')}</details>`:''}
     <label class="row"><input type="checkbox" data-a="cfg" data-k="chalOnce"${cfg.chalOnce?' checked':''}> احتساب المهام العامة (لمرة واحدة) في التحدي: كل مهمة معتمدة بدون خصم تأخير = تسليم</label>
   </div>` : '';
 
@@ -4050,7 +4073,7 @@ document.addEventListener('click',async e=>{
     }
     else if(a==='per'){per=d.k;if(d.go){tab=d.go}}
     else if(a==='rkhide'){storeSet(d.k,'1')}
-    else if(a==='cfg'){const val=(d.k==='statsSrc'||d.k==='statsSort'||d.k==='statsMin'||d.k==='statsVisCur'||d.k==='statsVisPrev'||d.k==='shTop'||d.k==='cardTop'||d.k==='homeTop'||d.k==='shWho'||d.k==='penReqImg'||d.k==='ratNotif')?(['statsMin','shTop','cardTop','homeTop'].includes(d.k)?(+d.v||0):d.v):d.v!==undefined?(d.v==='1'||d.v==='true'):b.checked;await db.doc('cfg/main').set({[d.k]:val},{merge:true})}
+    else if(a==='cfg'){const val=(d.k==='statsSrc'||d.k==='statsSort'||d.k==='statsMin'||d.k==='statsVisCur'||d.k==='statsVisPrev'||d.k==='shTop'||d.k==='cardTop'||d.k==='homeTop'||d.k==='shWho'||d.k==='penReqImg'||d.k==='ratNotif'||d.k==='chalMode')?(['statsMin','shTop','cardTop','homeTop'].includes(d.k)?(+d.v||0):d.v):d.v!==undefined?(d.v==='1'||d.v==='true'):b.checked;await db.doc('cfg/main').set({[d.k]:val},{merge:true})}
     else if(a==='prate'){
       const t=tasks.find(x=>x.id===d.t),i=+d.i,e0=t&&t.history[i];if(!e0)return toast('تعذّر إيجاد هذا التقييم، حدّث التطبيق وجرّب مرة ثانية');
       const adm=me.role==='admin';if(e0.to!==me.id&&!adm)return toast('هذا التقييم ليس لك: التقييم لمن سلّمك المهمة فقط');
@@ -5039,6 +5062,7 @@ document.addEventListener('change',async e=>{
       await db.doc('cfg/main').set({defCrits:dc},{merge:true});lists();return;
     }
     if(ds.lim&&me&&me.role==='admin'){const u=U(ds.lim);if(u)await db.doc('users/'+u.id).update({perms:{...(u.perms||{}),ptsMax:Math.max(0,Math.round(+t.value||0))}})}
+    else if(ds.chg&&me&&me.role==='admin'){const [cu,ck]=ds.chg.split('|');if(cu&&(ck==='w'||ck==='m'))await db.doc('cfg/main').set({chalUG:{[cu]:{[ck]:Math.max(0,Math.round(+t.value||0))}}},{merge:true})}
     else if(ds.cfgn&&me&&me.role==='admin')await db.doc('cfg/main').set({[ds.cfgn]:Math.max(0,Math.round(+t.value||0))},{merge:true});
     else if(t.id==='impf'&&t.files&&t.files[0]){const txt=await t.files[0].text();t.value='';await doImport(txt)}
     else if(ds.dcn!==undefined){draftCrits[+ds.dcn].name=t.value.slice(0,60);}
