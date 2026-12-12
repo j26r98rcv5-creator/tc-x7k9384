@@ -757,6 +757,8 @@ function onceAlerts(){
 // ===== المميزات الجديدة (aud: member | sup | admin | all) =====
 let newsAll=false,newsDocs=[],newsEd=null;
 const NEWS=[
+ {id:'n62',at:1796900000044,aud:'admin',t:'✨ اقتراح المزايا',d:'قسم جديد «اقتراح المزايا» (من «المزيد» ← التواصل) يعرض لك فكرة ميزة كل فترة مع فايدتها وطريقة عملها. تحت الفكرة أزرار: «نسخ الفكرة» تنسخها جاهزة لإرسالها وتنفيذها، «تم» و«تجاهل» عشان ما ترجع، و«فكرة ثانية الحين». تختار مدة التبديل (يومي أو أسبوعي أو كل أسبوعين) والافتراضي أسبوعي، وتشوف كل الأفكار وتغيّر حالتها. وفي الصلاحيات صلاحية جديدة «عرض اقتراح المزايا» تفعّلها للمشرفين المحددين فقط. الأجهزة تحتاج «تحديث التطبيق» عشان تاخذ التعديل.'},
+ {id:'n62b',at:1796900000044,aud:'sup',t:'✨ اقتراح المزايا',d:'إذا فعّل لك المالك صلاحية «عرض اقتراح المزايا» يظهر لك قسم «اقتراح المزايا» في «المزيد» ← التواصل، تشوف فيه فكرة ميزة كل فترة مع فايدتها وطريقة عملها، وتقدر تنسخها أو تحدد أنها منفّذة أو متجاهلة.'},
  {id:'n61',at:1796900000043,aud:'admin',t:'🗂 طيّ التقييم وسجل الأحداث منفصل لكل مهمة',d:'فتح أو طيّ «التقييم» أو «سجل الأحداث» في مهمة ما يغيّر باقي المهام. كل مهمة صار لها طيّها الخاص وتتذكره على جوالك. الأجهزة تحتاج «تحديث التطبيق» عشان تاخذ التعديل.'},
  {id:'n61',at:1796900000043,aud:'all',t:'🗂 طي التقييم وسجل الأحداث لكل مهمة لحاله',d:'قسم «التقييم» و«سجل الأحداث» داخل بطاقة المهمة كان فتحه أو طيّه في مهمة يطبّق على كل المهام. الحين كل مهمة تتذكر حالتها لحالها، فتفتح التقييم في مهمة وباقي المهام تبقى مطويّة. الأجهزة تحتاج «تحديث التطبيق» عشان تاخذ التعديل.'},
  {id:'n60',at:1796900000042,aud:'admin',t:'✏️ تعديل كمية الحركة في حركة الرصيد',d:'تحت كل حركة في «حركة الرصيد» زر «✏️ تعديل الكمية» (للمالك فقط). تفتح خانة تكتب فيها الكمية الجديدة (موجبة أو سالبة) وتحفظ، ويتغيّر رصيد العضو بفرق الكمية مباشرة. تظهر على الحركة علامة «عُدّلت من …» توضح الكمية الأصلية. تعديل الكمية يخص نقاط الأعضاء فقط، وحركات رصيد التوزيع للمشرفين ما تتعدّل من هنا.'},
@@ -817,6 +819,44 @@ const NEWS=[
  {id:'n7',at:1796688000000,aud:'sup',t:'✅ اعتماد كامل أو مع خصم + تعديل المهام',d:'إذا سلّم عضو متأخر يظهر لك «اعتماد كامل» و«اعتماد مع خصم» والمبلغ المقترح تعدّله. وتقدر تعدّل المهمة العامة (العنوان والنقاط والمدة لكل شخص والفئة) من «✏️ تعديل المهمة».'},
  {id:'n6',at:1796688000000,aud:'admin',t:'📒 حركة الرصيد وسجل الإشعارات المرسلة',d:'تبويب «حركة الرصيد» يعرض كل تغيير في نقاط الأعضاء والمشرفين ورصيد التوزيع مع فلاتر، وتحت إرسال الإشعارات سجل لكل ما أُرسل ومن أرسله.'}
 ];
+const IDEAS=[
+ {id:"i01",c:"نقاط",t:"لوحة الشرف",b:"تحفظ أفضل عضو في كل أسبوع وشهر مع تاريخه، فيصير للأعضاء سجل فخر يرجعون له.",h:"صفحة تعرض كل من فاز بجائزة الأسبوع أو الشهر مرتبة بالأحدث، وتنبني من سجل الجوائز الموجود."},
+ {id:"i02",c:"تحفيز",t:"تحدي جماعي أسبوعي",b:"هدف مشترك للجميع (مثل 20 تسليمًا في الوقت هذا الأسبوع) يرفع الحماس ويقلل التأخير.",h:"المالك يحدد الهدف والمكافأة، وشريط تقدم في الرئيسية، وإذا تحقق الهدف تنضاف النقاط لكل من شارك."},
+ {id:"i03",c:"تحفيز",t:"فرق متنافسة",b:"تقسيم الأعضاء لفرق يتنافسون على ترتيب جماعي، وهذا يزيد روح التعاون.",h:"كل عضو ينتمي لفريق، وترتيب الفرق يجمع نقاط أعضائها في الأسبوع أو الشهر، مع جائزة للفريق الفائز."},
+ {id:"i04",c:"تحفيز",t:"زر شكر بعد التسليم",b:"يقدر المستلم يشكر من سلّمه بشكل جيد، وهذا يرفع المعنويات ويكافئ الجودة.",h:"زر «شكر» بجانب كل تسليم، يعطي المسلِّم شارة شكر وتظهر في بطاقة أدائه، وحد أعلى للشكر في اليوم."},
+ {id:"i05",c:"إشعارات",t:"ملخص أسبوعي تلقائي",b:"كل عضو يستلم إشعارًا بخلاصة أسبوعه فيعرف مستواه بدون ما يفتح الموقع.",h:"نهاية كل أسبوع يرسل الإرسال التلقائي إشعارًا فيه عدد التسليمات والنقاط والترتيب."},
+ {id:"i06",c:"مهام",t:"جدولة الإجازة مسبقًا",b:"العضو يحدد إجازته قبل وقتها، فيتخطّى دوره تلقائيًا بدل ما يوقف السلسلة.",h:"نموذج بتاريخ بداية ونهاية، وتنتظر موافقة المشرف، والنظام يتخطى دوره ويرجعه تلقائيًا بعد انتهائها."},
+ {id:"i07",c:"مهام",t:"بديل احتياطي للدور",b:"لو تأخر صاحب الدور يستلم بديله المحدد بدون ما تتعطل السلسلة.",h:"كل عضو يختار بديلًا مسبقًا، وعند التأخر الشديد ينتقل الدور له بموافقة المشرف أو تلقائيًا."},
+ {id:"i08",c:"مهام",t:"دليل المهمة",b:"تعليمات ثابتة لكل مهمة تقلل الأسئلة والأخطاء المتكررة.",h:"حقل نص وصورة اختيارية في إعدادات المهمة، يظهر لصاحب الدور في بطاقة المهمة."},
+ {id:"i09",c:"مهام",t:"اقتراح مدة المهمة",b:"يقترح مدة أنسب للمهمة من واقع متوسط التسليم الفعلي.",h:"يحسب النظام متوسط وقت التسليم في آخر الدورات ويعرضه للمالك مع زر «تطبيق المقترح»."},
+ {id:"i10",c:"نقاط",t:"مستويات الأعضاء",b:"مستويات (مبتدئ، نشط، خبير...) حسب مجموع النقاط تعطي إحساسًا بالتقدم.",h:"تُحسب من مجموع نقاط الترتيب التراكمي، وتظهر كشارة بجانب الاسم، والمالك يحدد حدود المستويات."},
+ {id:"i11",c:"تحفيز",t:"أهداف شخصية شهرية",b:"العضو يضع هدفًا لنفسه ويتابعه بشريط تقدم.",h:"من «حسابي» يحدد هدف نقاط الشهر، ويظهر شريط التقدم في الرئيسية مع شارة عند تحقيقه."},
+ {id:"i12",c:"إشعارات",t:"تنبيه قبل دورك",b:"إشعار مسبق «أنت التالي» يجهّز العضو ويقلل التأخر.",h:"قبل وصول الدور بوقت يحدده المالك يرسل النظام إشعارًا للعضو التالي في السلسلة."},
+ {id:"i13",c:"إشعارات",t:"ساعات الهدوء",b:"العضو يحدد أوقات نومه فلا تزعجه الإشعارات غير العاجلة.",h:"إعداد في «حسابي» بوقت بداية ونهاية، وتؤجل الإشعارات العادية وتبقى العاجلة تصل."},
+ {id:"i14",c:"متجر",t:"مزاد أسبوعي",b:"جائزة تُباع لأعلى مزايدة بالنقاط، وهذا يخلق حماسًا ويصرف النقاط.",h:"المالك ينشر جائزة بمدة، والأعضاء يزايدون، وعند الانتهاء يُخصم من الفائز فقط ويرجع للباقين."},
+ {id:"i15",c:"مهام",t:"مهام لمرة واحدة متكررة",b:"قوالب لمهام عامة تتكرر تلقائيًا فيوفر على المشرفين إعادة نشرها.",h:"عند نشر مهمة عامة خيار «تكرار» (يوميًا أو أسبوعيًا) وتنزل نسخة جديدة في موعدها."},
+ {id:"i16",c:"إدارة",t:"تذكير بالنسخة الاحتياطية",b:"تذكير دوري للمالك بتصدير البيانات يحميها من الضياع.",h:"كل أسبوع أو شهر يظهر تنبيه في الرئيسية بزر مباشر لتصدير نسخة كاملة."},
+ {id:"i17",c:"إدارة",t:"تقرير شهري قابل للمشاركة",b:"صورة أو نص جاهز يلخص الشهر تشاركه في القروب.",h:"زر في الإحصائيات ينشئ ملخصًا (أفضل الأعضاء، نسبة التأخير، الإنجازات) بنفس نظام مشاركة الترتيب."},
+ {id:"i18",c:"إدارة",t:"حالة العضو",b:"حالة (متاح أو مشغول) تساعد المشرفين على توزيع المهام العامة.",h:"العضو يغيرها من «حسابي» وتظهر للمشرفين بجانب اسمه في قوائم التوزيع."},
+ {id:"i19",c:"تحفيز",t:"تصويت جائزة التعاون",b:"الأعضاء يصوتون لأكثر عضو متعاون وتُمنح له جائزة خاصة.",h:"تصويت شهري تلقائي بنفس نظام التصويت الحالي، والفائز يأخذ شارة ونقاطًا يحددها المالك."},
+ {id:"i20",c:"أمان",t:"قفل مؤقت بعد المحاولات الخاطئة",b:"يحمي الحسابات من تخمين كلمة المرور.",h:"بعد عدد محدد من المحاولات الخاطئة يُقفل تسجيل الدخول للحساب دقائق، ويُسجل ذلك في سجل الإدارة."}
+];
+const IDEA_EPOCH=Date.UTC(2026,11,12);
+let ideaOff=0;
+const ideaPer=()=>{const v=+(cfg&&cfg.ideaPer);return v===1||v===14?v:7};
+const ideaSt=id=>((cfg&&cfg.ideaSt)||{})[id]||'open';
+const ideaPn=()=>Math.max(0,Math.floor((Date.now()-IDEA_EPOCH)/(ideaPer()*864e5)));
+function ideaCur(){const N=IDEAS.length,s=(ideaPn()+ideaOff)%N;for(let k=0;k<N;k++){const x=IDEAS[(s+k)%N];if(ideaSt(x.id)==='open')return x}return null}
+function ideasHTML(){
+  if(!me||!(me.role==='admin'||can('ideas')))return '';
+  const per=ideaPer(),cur=ideaCur(),nx=IDEA_EPOCH+(ideaPn()+1)*per*864e5,st=v=>IDEAS.filter(x=>ideaSt(x.id)===v).length;
+  const nd=new Date(nx).toLocaleDateString('ar',{weekday:'long',day:'numeric',month:'long'});
+  const card=cur?`<div class="card cur"><div class="top"><b>✨ ${esc(cur.t)}</b><span class="badge">${esc(cur.c)}</span></div><div style="margin-top:6px"><b>الفايدة:</b> ${esc(cur.b)}</div><div style="margin-top:6px"><b>كيف تشتغل:</b> ${esc(cur.h)}</div><div class="row"><button class="p" data-a="ideacopy" data-k="${cur.id}">📋 نسخ الفكرة</button><button data-a="ideast" data-k="${cur.id}" data-v="done">✅ تم</button><button data-a="ideast" data-k="${cur.id}" data-v="skip">🚫 تجاهل</button><button data-a="ideanext">⏭ فكرة ثانية الحين</button></div><div class="mu">الفكرة الجاية تنزل ${nd}</div></div>`:'<div class="card"><div class="mu">خلصت الأفكار الجاهزة 🎉 تقدر ترجّع أي فكرة من «كل الأفكار» أو تطلب مني أفكار جديدة.</div></div>';
+  const per_=me.role==='admin'?`<div class="card"><h3>مدة تبديل الفكرة</h3><div class="row">${[[1,'يومي'],[7,'أسبوعي'],[14,'كل أسبوعين']].map(([v,l])=>`<button class="${per===v?'p':''}" data-a="ideaper" data-v="${v}">${l}</button>`).join('')}</div></div>`:'';
+  const lab={open:'جديدة',done:'✅ منفّذة',skip:'🚫 متجاهلة'};
+  const all=IDEAS.map(x=>{const s=ideaSt(x.id);return `<div class="card"><div class="top"><b>${esc(x.t)}</b><span class="badge">${lab[s]}</span></div><div class="mu">${esc(x.b)}</div><div class="row">${['open','done','skip'].filter(v=>v!==s).map(v=>`<button data-a="ideast" data-k="${x.id}" data-v="${v}">${{open:'↩️ إرجاع',done:'✅ تم',skip:'🚫 تجاهل'}[v]}</button>`).join('')}<button data-a="ideacopy" data-k="${x.id}">📋 نسخ</button></div></div>`}).join('');
+  return card+per_+fsec('ideas_all','📚 كل الأفكار ('+IDEAS.length+') — منفّذة '+st('done')+' · متجاهلة '+st('skip'),all,false);
+}
 const NEWS_AUD={member:'الأعضاء',sup:'المشرفون',admin:'المالك فقط',all:'الجميع'};
 const newsAllList=()=>{
   const ov=new Map(newsDocs.map(d=>[d.id,d])),out=[];
@@ -1092,7 +1132,8 @@ const PERMS={
   reset:'إعادة تعيين السلسلة وبدء دورة جديدة',
   push:'إرسال إشعارات مخصصة (عنوان ومحتوى) للأعضاء',
   fbview:'عرض الاقتراحات والمشاكل المرسلة من الأعضاء',
-  news:'إدارة «المميزات الجديدة» (عرضها ومعرفة الموجّه لهم وإضافتها وتعديلها وحذفها)'
+  news:'إدارة «المميزات الجديدة» (عرضها ومعرفة الموجّه لهم وإضافتها وتعديلها وحذفها)',
+  ideas:'عرض «اقتراح المزايا» (فكرة جديدة كل فترة مع فايدتها وطريقة تنفيذها)'
 };
 const LEG={tcreate:'tasks',tmeta:'tasks',tedit:'tasks',tdelete:'tasks',tprop:'tasks',madd:'members',mapprove:'members',nrname:'members',mdel:'members',rcrit:'rate',review:'approve'};
 const effPerm=(u,k)=>{const p=(u&&u.perms)||{};if(p[k]!==undefined)return !!p[k];return LEG[k]?!!p[LEG[k]]:false};
@@ -1664,10 +1705,10 @@ function layApply(arr,saved,kf){
   return arr.map((x,i)=>[x,i]).sort((a,b)=>pos(kf(a[0]))-pos(kf(b[0]))||a[1]-b[1]).map(x=>x[0]);
 }
 function layNavBase(){const st=staff();return (st
-    ? [['home','🏠','الرئيسية'],['tasks','📋','المهام'],['ratings','⭐','التقييمات'],['stats','📊','الإحصائيات'],['once','🎯','لمرة واحدة'],['past','🗂️','الماضية'],can('rcrit')?['rating','⚙️','بنود التقييم']:null,['people','👥','الأعضاء'],['points','💰','الأرصدة'],(me.role==='admin'||can('pts'))?['ledger','📒','حركة الرصيد']:null,(me.role==='admin'||can('news'))?['news','🆕','المميزات الجديدة']:null,['punish','⚖️','العقوبات'],['shop','🛒','المتجر'],(me.role==='admin'||can('mperm'))?['settings','🔧','الإعدادات']:null,['fb','💡','اقتراحات ومشاكل'],['notif','🔔','سجل الإشعارات'],['polls','🗳','التصويت'],me.role==='admin'?['audit','🧾','سجل الإدارة']:null]
+    ? [['home','🏠','الرئيسية'],['tasks','📋','المهام'],['ratings','⭐','التقييمات'],['stats','📊','الإحصائيات'],['once','🎯','لمرة واحدة'],['past','🗂️','الماضية'],can('rcrit')?['rating','⚙️','بنود التقييم']:null,['people','👥','الأعضاء'],['points','💰','الأرصدة'],(me.role==='admin'||can('pts'))?['ledger','📒','حركة الرصيد']:null,(me.role==='admin'||can('news'))?['news','🆕','المميزات الجديدة']:null,(me.role==='admin'||can('ideas'))?['ideas','✨','اقتراح المزايا']:null,['punish','⚖️','العقوبات'],['shop','🛒','المتجر'],(me.role==='admin'||can('mperm'))?['settings','🔧','الإعدادات']:null,['fb','💡','اقتراحات ومشاكل'],['notif','🔔','سجل الإشعارات'],['polls','🗳','التصويت'],me.role==='admin'?['audit','🧾','سجل الإدارة']:null]
     : [['home','🏠','الرئيسية'],['tasks','📋','مهامي'],['ratings','⭐','التقييمات'],['points','💰','رصيدي'],['once','🎯','لمرة واحدة'],mcan('propose')?['prop','➕','اقتراح']:null,['punish','⚖️','عقوباتي'],['shop','🛒','المتجر'],mcan('stats')?['stats','📊','الترتيب']:null,['fb','💡','اقتراحات ومشاكل'],['notif','🔔','الإشعارات'],['polls','🗳','التصويت'],['hist','📜','سجلي'],['me','👤','حسابي']]).filter(Boolean)}
 function layNavItems(){return layApply(layNavBase(),layGet().nav,x=>x[0])}
-const NAV_MAIN=4,NAV_GRP=[['📋 المهام',['tasks','once','past','prop','rating','hist','ratings']],['💰 الأعضاء والنقاط',['people','points','ledger','punish','shop','me']],['💬 التواصل',['polls','fb','notif','news']],['📊 الإدارة والتقارير',['stats','settings','audit']]];
+const NAV_MAIN=4,NAV_GRP=[['📋 المهام',['tasks','once','past','prop','rating','hist','ratings']],['💰 الأعضاء والنقاط',['people','points','ledger','punish','shop','me']],['💬 التواصل',['polls','fb','notif','news','ideas']],['📊 الإدارة والتقارير',['stats','settings','audit']]];
 function buildNav(){const all=layNavItems(),main=all.slice(0,NAV_MAIN),inMore=all.slice(NAV_MAIN).some(x=>x[0]===tab);
   return `<nav class="bnav">${main.map(([k,ic,l])=>`<button class="${tab===k?'on':''}" data-a="tab" data-k="${k}"><i>${ic}</i>${l}${k==='home'?'<span class="nb" id="hb"></span>':''}</button>`).join('')}<button class="${inMore?'on':''}" data-a="more"><i>☰</i>المزيد</button></nav>`}
 function moreClose(){const e=document.getElementById('moreSheet');if(e)e.remove()}
@@ -1879,6 +1920,8 @@ service cloud.firestore {
     body = '<h2>🗳 التصويت</h2>' + (can('push') ? fsec('poll_new','➕ تصويت جديد',pollForm,false,true) : '') + '<div id="pollList"></div>';
   }else if(tab==='notif'){
     body = '<h2>🔔 سجل الإشعارات</h2><div id="notifList"></div>';
+  }else if(tab==='ideas'&&(me.role==='admin'||can('ideas'))){
+    body = '<h2>✨ اقتراح المزايا</h2><div id="ideasBox"></div>';
   }else if(tab==='fb'){
     body = fbForm + (can('fbview') ? '<h2>📥 الوارد</h2><div id="fbList"></div>' : '');
   }else if(st){
@@ -3079,6 +3122,7 @@ function lists(){
   put('#lastSeenList',lastSeenHTML());
   put('#ledgerList',ledgerHTML());
   put('#newsMgr',newsMgrHTML());
+  put('#ideasBox',ideasHTML());
   put('#pushLogList',pushLogHTML());
   put('#pollList',pollListHTML());
   put('#fbList',fbHTML());
@@ -3253,7 +3297,7 @@ function lists(){
 document.addEventListener('change',e=>{if(e.target&&e.target.dataset&&e.target.dataset.lg&&e.target.tagName==='SELECT'){lgF[e.target.dataset.lg]=e.target.value;lgF.lim=100;put('#ledgerList',ledgerHTML())}if(e.target&&e.target.id==='plA'){const u=$('#plU');if(u)u.style.display=e.target.value==='custom'?'':'none'}if(e.target&&e.target.id==='pushA'){const u=$('#pushU');if(u)u.style.display=e.target.value==='user'?'':'none'}});
 document.addEventListener('click',async e=>{
   const b=e.target.closest('[data-a]');if(!b||!db)return;const a=b.dataset.a,d=b.dataset;
-  const need={addu:'madd',delu:'mdel',mk:'tcreate',tstart:'tcreate',tmetasave:'tmeta',deltask:'tdelete',rate:'rate',force:'force',addsup:'own',delsup:'own',perm:'own',eok:'approve',eno:'approve',mv:'tedit',rmc:'tedit',addc:'tedit',swsup:'swap',swno:'swap',cfg:'own',saveLatePerCfg:'own',papp:'tprop',pno:'tprop',jok:'mapprove',jno:'mapprove',nrok:'nrname',nrno:'nrname',savenick:'nick',savetag:'nick',savesup:'own',copylink:'own',mpg:'mperm',mpu:'mperm',mpr:'mperm',aok:'away',ano:'away',awend:'away',pen:'punish',pencl:'punish',padj:'pts',saveSwapCost:'own',saveSkipCfg:'shop',addcrit:'rcrit',delcrit:'rcrit',tcadd:'rcrit',tcdel:'rcrit',tq:'tedit',ttimes:'tedit',tahsave:'tedit',saveAutoHandCfg:'own',saveVapidCfg:'own',sendPush:'push',pollcreate:'push',newsadd:'news',newssave:'news',newsdel:'news',bosave:'once',botsave:'once',botreset:'once',ownerKeep:'own',brandSave:'own',brandNoImg:'own',brandReset:'own',exp:'own',shadd:'shop',shaddq:'shop',shsave:'shop',shvis:'shop',shdel:'shop',shcatadd:'shop',shcatdel:'shop',ook:'orders',ono:'orders',ratedel:d.p==='1'?null:'rate',dfadd:'rcrit',dfdel:'rcrit',tcdef:'rcrit',bgadd:'own',bocreate:'once',bocopy:'once',bgset:'own',bgoff:'own',bgauto:'own',bgautooff:'own',turg:'tedit',trev:'tedit',season:'own',promote:'own',demote:'own',pded:'pts',pausetask:'pause',cyc:'reset',lpsave:'tedit',lppsave:'tedit',lpoff:'tedit',shimgdel:'shop',rvok:'review',rvback:'review',apok:'own',apno:'own',shclr:'shop',audclear:'own'}[a];
+  const need={addu:'madd',delu:'mdel',mk:'tcreate',tstart:'tcreate',tmetasave:'tmeta',deltask:'tdelete',rate:'rate',force:'force',addsup:'own',delsup:'own',perm:'own',eok:'approve',eno:'approve',mv:'tedit',rmc:'tedit',addc:'tedit',swsup:'swap',swno:'swap',cfg:'own',saveLatePerCfg:'own',papp:'tprop',pno:'tprop',jok:'mapprove',jno:'mapprove',nrok:'nrname',nrno:'nrname',savenick:'nick',savetag:'nick',savesup:'own',copylink:'own',mpg:'mperm',mpu:'mperm',mpr:'mperm',aok:'away',ano:'away',awend:'away',ideaper:'own',ideast:'ideas',ideanext:'ideas',ideacopy:'ideas',pen:'punish',pencl:'punish',padj:'pts',saveSwapCost:'own',saveSkipCfg:'shop',addcrit:'rcrit',delcrit:'rcrit',tcadd:'rcrit',tcdel:'rcrit',tq:'tedit',ttimes:'tedit',tahsave:'tedit',saveAutoHandCfg:'own',saveVapidCfg:'own',sendPush:'push',pollcreate:'push',newsadd:'news',newssave:'news',newsdel:'news',bosave:'once',botsave:'once',botreset:'once',ownerKeep:'own',brandSave:'own',brandNoImg:'own',brandReset:'own',exp:'own',shadd:'shop',shaddq:'shop',shsave:'shop',shvis:'shop',shdel:'shop',shcatadd:'shop',shcatdel:'shop',ook:'orders',ono:'orders',ratedel:d.p==='1'?null:'rate',dfadd:'rcrit',dfdel:'rcrit',tcdef:'rcrit',bgadd:'own',bocreate:'once',bocopy:'once',bgset:'own',bgoff:'own',bgauto:'own',bgautooff:'own',turg:'tedit',trev:'tedit',season:'own',promote:'own',demote:'own',pded:'pts',pausetask:'pause',cyc:'reset',lpsave:'tedit',lppsave:'tedit',lpoff:'tedit',shimgdel:'shop',rvok:'review',rvback:'review',apok:'own',apno:'own',shclr:'shop',audclear:'own'}[a];
   if(need&&!can(need))return toast('ليست لديك صلاحية لهذا الإجراء');
   const mn={propose:'propose',swreq:'swap',early:'early',awayreq:'away',prate:'prate',chpw:'chpw',reqNameChange:'chname',saveMyNick:'chnick',apsend:'appeal',apsendpen:'appeal',prsend:'penreq'}[a];
   if(mn&&!mcan(mn))return toast('هذه الميزة غير متاحة لك');
@@ -4558,6 +4602,20 @@ document.addEventListener('click',async e=>{
       audit('cfg','حذف ميزة: '+n.t,true);toast('تم الحذف');
     }
     else if(a==='newsok'){const sn=newsSeen(),keys=d.k==='all'?newsFor().filter(n=>!((+newsSnz()[nkey(n)]||0)>Date.now())).map(nkey):[d.k];keys.forEach(k=>sn.add(k));await newsPersist(sn,newsSnz())}
+    else if(a==='ideacopy'){
+      const x=IDEAS.find(i=>i.id===d.k);if(!x)return;
+      const txt='أبي أضيف ميزة جديدة في موقع سلسلة المهام:\n\nالاسم: '+x.t+'\nالفايدة: '+x.b+'\nكيف تشتغل: '+x.h+'\n\nنفّذها لي، وأضف لها مدخل في «المميزات الجديدة».';
+      try{await navigator.clipboard.writeText(txt);toast('تم نسخ الفكرة ✓')}catch(err){const ta=document.createElement('textarea');ta.value=txt;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');toast('تم نسخ الفكرة ✓')}catch(e2){toast('تعذّر النسخ')}ta.remove()}
+    }
+    else if(a==='ideast'){
+      if(!['open','done','skip'].includes(d.v)||!IDEAS.some(i=>i.id===d.k))return;
+      await db.doc('cfg/main').set({ideaSt:{[d.k]:d.v}},{merge:true});
+    }
+    else if(a==='ideanext'){ideaOff++;render()}
+    else if(a==='ideaper'){
+      const v=+d.v;if(![1,7,14].includes(v))return;
+      await db.doc('cfg/main').set({ideaPer:v},{merge:true});audit('cfg','غيّر مدة تبديل اقتراح المزايا إلى '+v+' يوم',true);toast('تم الحفظ ✓');
+    }
     else if(a==='newslater'){const z=newsSnz();z[d.k]=Date.now()+NEWS_SNZ_MS;await newsPersist(newsSeen(),z);toast('راح تظهر لك بعد 3 ساعات')}
     else if(a==='stkset'||a==='stkcalc'){
       if(!(me.role==='admin'||can('pts')))return;
