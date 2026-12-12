@@ -773,6 +773,7 @@ const NEWS=[
  {id:'n55',at:1796900000037,aud:'admin',t:'↩️ إلغاء حركة من حركة الرصيد',d:'تحت كل حركة في «حركة الرصيد» زر «إلغاء الحركة» (للمالك فقط). يحذف الحركة نهائيًا من سجل العضو ويرجع رصيده كأنها ما صارت، فلا يظهر له خصم ولا إضافة. تحويل النقاط بين الأعضاء تُلغى معه الحركات المرتبطة به (الصادر والوارد والرسوم). الإلغاء ما يرجّع رصيد التوزيع للمشرف، ويُسجَّل في سجل الإدارة.'},
  {id:'n54',at:1796900000036,aud:'admin',t:'🔗 رابط الأعضاء أقصر',d:'رابط الأعضاء (زر «🔗 رابط الأعضاء») صار أقصر بحوالي النصف: يحذف القيم المتكررة من إعدادات Firebase ويستخدم ترميز أنظف بدون رموز % و=، فيوصل سليم في واتساب وغيره. الروابط القديمة تظل تشتغل. لو تبي أقصر من كذا، الصق الرابط في أي موقع اختصار روابط.'},
  {id:'n53',at:1796900000035,aud:'admin',t:'🏆 منع تكرار جوائز أفضل عضو',d:'جائزة الأسبوع والشهر صارت تتأكد من السيرفر نفسه قبل ما تُمنح، وتحط علامة دائمة بعد المنح بحيث ما تتكرر لنفس الفترة حتى لو انحذفت حركاتها أو انحذف الأعضاء. وزر «فحص النقاط المكررة» في حركة الرصيد صار يكشف الجوائز المكررة لنفس الفترة ويحذف الزائد ويُبقي الجائزة الأولى.'},
+ {id:'n53',at:1796900000035,aud:'admin',t:'🔎 مراجعة التقييمات تتبع إعداد إشعاراتك',d:'في «تغييرات المشرفين تنتظر مراجعتك» ما يظهر لك تقييم مشرف وضع 5/5 أو رفع تقييمًا، إلا إذا طابق خياراتك في «إشعاري لما مشرف يضع أو يغيّر تقييم عضو». يعني مع «ناقص» و«ينزّل» مختارين، تطلع لك فقط التقييمات الأقل من 5 أو اللي نزّلت تقييمًا سابقًا. وبقية تغييرات المشرفين تظهر كالعادة.'},
  {id:'n52',at:1796900000034,aud:'admin',t:'🔔 إصلاح إشعار تقييم المشرفين',d:'إشعارك لـ «لما التقييم ناقص» و«لما ينزّل تقييمًا سابقًا» صار يعتمد على قيمة البند اللي غيّره المشرف نفسه، مو على الإجمالي. فلو وضع 5/5 لبند ما يوصلك إشعار حتى لو إجمالي التقييم أقل من 5 بسبب بنود ثانية، ولو رفع تقييمًا ما يُحسب نزولًا.'},
  {id:'n51',at:1796900000033,aud:'admin',t:'🔎 بحث وتنظيم في الإعدادات',d:'بطاقات الإعدادات صارت مطوية بعناوينها، تفتح البطاقة بلمسة على عنوانها، وفوقها خانة بحث تفتح البطاقات المطابقة وتخفي الباقي. ونموذج «تصويت جديد» صار خلف زر مطوي حتى لا تطول صفحة التصويت.'},
  {id:'n50',at:1796900000032,aud:'all',t:'☰ شريط سفلي أخف وزر «المزيد»',d:'الشريط السفلي صار فيه 4 تبويبات أساسية فقط وزر «المزيد» يفتح شبكة بباقي الأقسام مجمّعة وفيها بحث. والرئيسية صارت ترتّب ما يحتاج انتباهك أولًا وتطوي الأقسام الثانوية (مثل المتصدرين وآخر التسليمات)، وتقدر تفتحها بلمسة. وإذا رتبت الشريط بنفسك من «ترتيب الرئيسية والشريط» فأول 4 عناصر عندك هي الأساسية.'},
@@ -1538,6 +1539,7 @@ function fbHTML(){
 const ratModes=()=>{const v=cfg.ratNotif;return Array.isArray(v)?v:v===undefined?['low']:v==='off'?[]:[v]};
 const ratHit=(x,m)=>{if(!m.length||!x.undo)return false;const u=x.undo,h=u.rn!==undefined,rn=h?+u.rn:(+u.nv||0),ro=h?+u.ro:(+u.old||0),cl=!!u.c&&u.nv!==undefined&&u.old!==undefined,cn=cl?+u.nv:rn,co=cl?+u.old:ro;return m.includes('all')||(m.includes('low')&&cn<5-1e-9)||(m.includes('drop')&&co>0&&cn<co-1e-9)};
 const r2=v=>Math.round(v*100)/100;
+const audNeed=x=>x.rv===false&&(x.cat!=='rate'||!x.undo||ratHit(x,ratModes()));
 function rsnHTML(t,e,i,sup,aid){
   const r=e.rsn,adm=me&&me.role==='admin',stf=adm||(me&&me.role==='sup');
   if(!stf)return (r&&r.appr&&r.show&&r.text)?`<div class="mu" style="width:100%">📝 سبب التقييم: ${esc(r.text)}</div>`:'';
@@ -1564,7 +1566,7 @@ const audRsn=x=>{const u=x.undo;if(!u||u.k!=='rate'||u.p)return '';const t=tasks
 const audBtns=x=>audRsn(x)+`<div class="row" style="margin-top:6px"><button class="p" data-a="audrv" data-id="${esc(x.id)}">✔ تمت المراجعة</button>${x.undo&&!x.undone?`<button data-a="audundo" data-id="${esc(x.id)}">↩ إرجاع</button>`:''}<button data-go="${AUD_GO[x.cat]||'tasks'}">✏️ تعديل</button></div>`;
 function auditHomeHTML(){
   if(!me||me.role!=='admin')return '';
-  const P=audits.filter(x=>x.rv===false);if(!P.length)return '';
+  const P=audits.filter(audNeed);if(!P.length)return '';
   return `<div class="card sum"><div class="sec">🔎 تغييرات المشرفين تنتظر مراجعتك <span class="cnt">${P.length}</span></div><div class="mu">نُفّذت فعلًا، وهذي فقط لتراجعها وتعدّلها أو ترجعها.</div>`+
   P.slice(0,6).map(x=>`<div class="card"><div class="top"><b>${esc(x.byName||'؟')}</b><span class="badge">${AUD_CATS[x.cat]||esc(x.cat||'')}</span></div><div>${esc(x.text||'')}</div><div class="mu">${when(x.at)}</div>${audBtns(x)}</div>`).join('')+
   `<div class="row"><button class="p" data-a="audrvall">✔ مراجعة الكل</button>${P.length>6?`<button data-go="audit">عرض الكل (${P.length})</button>`:''}</div></div>`;
@@ -1577,7 +1579,7 @@ function auditHTML(){
   return `<div class="card"><div class="mu">يسجّل كل ما يفعله المشرفون (يظهر آخر 300 إجراء).</div>
   <div class="row" style="margin-top:8px"><select data-audsup="1" style="flex:1"><option value="all">كل المشرفين</option>${sups.map(s=>`<option value="${esc(s.id)}"${audSup===s.id?' selected':''}>${esc(s.name)}</option>`).join('')}</select></div>
   <div class="row"><button class="chip${audCat==='all'?' cur':''}" data-a="audcat" data-k="all">الكل</button>${Object.entries(AUD_CATS).map(([k,l])=>`<button class="chip${audCat===k?' cur':''}" data-a="audcat" data-k="${k}">${l}</button>`).join('')}</div></div>`+
-  (shown.map(x=>`<div class="card"><div class="top"><b>${esc(x.byName||'؟')}</b><span class="badge">${AUD_CATS[x.cat]||esc(x.cat||'')}</span></div><div>${esc(x.text||'')}</div><div class="mu">${when(x.at)}${x.rv===false?' · 🟠 لم تُراجع':x.rv?' · ✅ روجعت'+(x.undone?' (أُرجعت)':''):''}</div>${x.rv===false?audBtns(x):''}</div>`).join('')||'<div class="mu">لا توجد إجراءات مسجّلة</div>')+
+  (shown.map(x=>`<div class="card"><div class="top"><b>${esc(x.byName||'؟')}</b><span class="badge">${AUD_CATS[x.cat]||esc(x.cat||'')}</span></div><div>${esc(x.text||'')}</div><div class="mu">${when(x.at)}${audNeed(x)?' · 🟠 لم تُراجع':x.rv===true?' · ✅ روجعت'+(x.undone?' (أُرجعت)':''):''}</div>${audNeed(x)?audBtns(x):''}</div>`).join('')||'<div class="mu">لا توجد إجراءات مسجّلة</div>')+
   (list.length>audMax?`<div class="row"><button data-a="audmore">عرض المزيد (${list.length-audMax})</button></div>`:'')+
   (audits.length?`<div class="row"><button class="d" data-a="audclear">🗑 مسح السجل بالكامل</button></div>`:'');
 }
@@ -3840,7 +3842,7 @@ document.addEventListener('click',async e=>{
     else if(a==='ratn'){const c=ratModes(),nx=c.includes(d.v)?c.filter(z=>z!==d.v):[...c,d.v];await db.doc('cfg/main').set({ratNotif:nx},{merge:true})}
     else if(a==='audcat'){audCat=d.k;audMax=60}
     else if(a==='audrv'){await db.doc('audit/'+d.id).update({rv:true});toast('تمت المراجعة ✓')}
-    else if(a==='audrvall'){for(const x of audits.filter(z=>z.rv===false))await db.doc('audit/'+x.id).update({rv:true});toast('تمت مراجعة الكل ✓')}
+    else if(a==='audrvall'){for(const x of audits.filter(audNeed))await db.doc('audit/'+x.id).update({rv:true});toast('تمت مراجعة الكل ✓')}
     else if(a==='audundo'){
       const x=audits.find(z=>z.id===d.id),u=x&&x.undo;if(!u||u.k!=='rate')return;
       const t=tasks.find(z=>z.id===u.t);if(!t||!t.history||!t.history[u.i])return toast('تعذّر إيجاد هذا التقييم');
