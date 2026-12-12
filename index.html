@@ -382,8 +382,18 @@ function toast(m){
   clearTimeout(toast._tm);
   toast._tm=setTimeout(()=>{$('#toast').textContent=''},4000);
 }
+// اتصال Firestore انغلق (يصير بالجوال لما المتصفح يقفل قاعدة التخزين المحلي): نعيد تحميل الموقع مرة وحدة تلقائيًا
+function fsTermRecover(){
+  let last=0;try{last=+sessionStorage.getItem('fsTermAt')||0}catch(e){}
+  if(Date.now()-last<30000){toast('انقطع اتصال قاعدة البيانات. أغلق الموقع تمامًا وافتحه من جديد ثم أعد المحاولة.');return}
+  try{sessionStorage.setItem('fsTermAt',String(Date.now()))}catch(e){}
+  toast('انقطع اتصال قاعدة البيانات، جارٍ إعادة التحميل… أعد التغيير بعدها');
+  setTimeout(()=>location.reload(),1200);
+}
+window.addEventListener('unhandledrejection',e=>{const m=String((e.reason&&e.reason.message)||e.reason||'');if(/already been terminated/i.test(m))fsTermRecover()});
 function handleDbErr(err){
   const code=(err&&err.code)||'';
+  if(/already been terminated/i.test(String((err&&err.message)||err||''))){fsTermRecover();return}
   if(code==='permission-denied'){
     toast('صلاحيات Firestore تمنع الكتابة! تأكد من قواعد Firestore (Rules).');
   }else{
@@ -554,7 +564,7 @@ async function enableWebPush(silent){
 }
 
 async function budLog(uid,amt,reason){try{if(!uid)return;await db.collection('blog').add({uid,amt:Math.round(+amt||0),reason:String(reason||'').slice(0,200),kind:'budget',by:me?me.id:'',at:Date.now()})}catch(e){}}
-const LG_KIND={manual:'تعديل يدوي',stage:'إنجاز مرحلة',late:'خصم تأخير',streak:'مكافأة التزام',award:'جائزة',swap:'رسوم تبديل',away:'رسوم انسحاب',self_skip:'حذف من الدورة',purchase:'شراء',gift_out:'تحويل صادر',gift_in:'تحويل وارد',gift_fee:'رسوم تحويل',once:'مهمة عامة',budget:'رصيد توزيع'};
+const LG_KIND={manual:'تعديل يدوي',stage:'إنجاز مرحلة',late:'خصم تأخير',streak:'مكافأة التزام',award:'جائزة',swap:'رسوم تبديل',away:'رسوم انسحاب',self_skip:'حذف من الدورة',purchase:'شراء',gift_out:'تحويل صادر',gift_in:'تحويل وارد',gift_fee:'رسوم تحويل',once:'مهمة عامة',budget:'رصيد توزيع',chal:'تحدي جماعي'};
 function ledgerEntries(){
   const a=pts.map(p=>({...p,src:'pts'})).concat(blogs.map(b=>({...b,src:'bud'})));
   const per={'24h':864e5,'7d':7*864e5,'30d':30*864e5}[lgF.per]||0,now=Date.now(),q=(lgF.q||'').trim().toLowerCase();
@@ -757,6 +767,9 @@ function onceAlerts(){
 // ===== المميزات الجديدة (aud: member | sup | admin | all) =====
 let newsAll=false,newsDocs=[],newsEd=null;
 const NEWS=[
+ {id:'n66',at:1796900000048,aud:'all',t:'🛠 إصلاح رسالة «The client has already been terminated»',d:'أحيانًا بالجوال المتصفح يقفل الاتصال بقاعدة البيانات لما يكون الموقع بالخلفية، فيطلع عند حفظ أي تغيير (مثل مراحل التسليمات المتتالية 🔥) «تعذّر حفظ التغيير: The client has already been terminated». الحين الموقع يكتشف هذي الحالة ويعيد تحميل نفسه تلقائيًا مرة وحدة، وبعدها تعيد التغيير ويتحفظ. وإذا تكرر الخطأ يطلع لك تنبيه تغلق الموقع تمامًا وتفتحه من جديد. الأجهزة تحتاج «تحديث التطبيق» عشان تاخذ الإصلاح.'},
+ {id:'n65',at:1796900000047,aud:'all',t:'🎯 التحدي الجماعي',d:'ميزة جديدة: المالك يحدد هدف مشترك للجميع، مثل ٢٠ تسليم في الوقت خلال الأسبوع أو الشهر، ويظهر لك في الرئيسية شريط تقدم يوريك كم تحقق من الهدف وكم باقي وكم يوم يخلص التحدي. أول ما يتحقق الهدف تنضاف المكافأة لكل عضو شارك بتسليم واحد في الوقت على الأقل، ومن يشارك بعدها في نفس الفترة ياخذها هو بعد. التسليم المتأخر ما يُحسب في التحدي. الأجهزة تحتاج «تحديث التطبيق» عشان تاخذ التعديل.'},
+ {id:'n65b',at:1796900000047,aud:'admin',t:'🎯 التحدي الجماعي: إعداد الهدف والمكافأة',d:'في الإعدادات ← بطاقة النقاط ← «نقاط أخرى» أربع خانات: هدف التحدي الأسبوعي وهدف التحدي الشهري (عدد التسليمات في الوقت، 0 = إيقاف)، ومكافأة كل واحد لكل عضو مشارك بالنقاط (0 = بدون مكافأة). التحدي يتجدد تلقائيًا كل أسبوع وشهر، ويبدأ الأسبوع من أول يوم مضبوط للإحصائيات. أول ما يتحقق الهدف تُمنح المكافأة تلقائيًا (لما تفتح الموقع أنت أو مشرف) لكل عضو له تسليم في الوقت واحد على الأقل، ومن يشارك بعدها في نفس الفترة ياخذها أيضًا. تظهر في حركة الرصيد باسم «تحدي جماعي» ويوصل العضو إشعار داخل الموقع. كل عضو ياخذ المكافأة مرة وحدة لكل فترة حتى لو انحذفت حركتها. الأجهزة تحتاج «تحديث التطبيق» عشان تاخذ التعديل.'},
  {id:'n64',at:1796900000046,aud:'all',t:'🏅 تغيير اسم بطاقة «لوحة الشرف» القديمة',d:'عشان ما تتلخبط مع قسم «لوحة الشرف» الجديد، البطاقة اللي في أعلى الإحصائيات صار اسمها «أفضل ٣ في آخر الفترات» (تعرض المراكز الثلاثة الأولى لآخر الفترات المحفوظة)، وتبويب «ترتيب لوحة الشرف» صار «ترتيب الفترة الحالية». الوظيفة نفسها بدون تغيير. الأجهزة تحتاج «تحديث التطبيق» عشان تاخذ التعديل.'},
  {id:'n64b',at:1796900000046,aud:'admin',t:'🏅 تغيير اسم خيار «لوحة الشرف» في الإعدادات',d:'الخيار اللي يحدد الفترة (موسمية أو شهرية أو أسبوعية) صار اسمه «أفضل ٣ في آخر الفترات»، وكذلك اسمه في «حجم البيانات المحمّلة» وعنوان مشاركة ترتيب الفترة الحالية. اسم «لوحة الشرف» صار خاص بالقسم الجديد اللي يعرض فائزي جوائز الأسبوع والشهر. الأجهزة تحتاج «تحديث التطبيق» عشان تاخذ التعديل.'},
  {id:'n63',at:1796900000045,aud:'all',t:'🏆 لوحة الشرف',d:'قسم جديد «لوحة الشرف» (من «المزيد» ← الأعضاء والنقاط) يعرض كل من فاز بجائزة أفضل عضو في الأسبوع أو الشهر، مرتبين من الأحدث للأقدم مع تاريخ الفترة اللي فاز فيها. تقدر تفلتر بين الأسبوعي والشهري، وإذا كنت من الفائزين يظهر اسمك بإطار ذهبي 🎉. وإذا تعادل أكثر من عضو يظهرون كلهم. النقاط ما تظهر في اللوحة. الأجهزة تحتاج «تحديث التطبيق» عشان تاخذ التعديل.'},
@@ -1077,6 +1090,7 @@ function check(){
     });
   });
   runAwards();
+  runChallenges();
   autoHonor();
   remindCheck();
   touchSeen();
@@ -1112,6 +1126,7 @@ function check(){
     if(a.uid===me.id&&a.status&&a.status!=='pending')onc('apd'+a.id+a.status,(a.status==='ok'?'تم قبول اعتراضك':'تم رفض اعتراضك')+(a.reply?': '+a.reply:''),a.status==='no');
   });
   pts.filter(p=>p.kind==='gift_in'&&p.uid===me.id&&p.at>Date.now()-7*864e5).forEach(p=>onc('gf'+p.id,'🎁 '+p.reason+' (+'+p.amt+' نقطة)'));
+  pts.filter(p=>p.kind==='chal'&&p.uid===me.id&&p.at>Date.now()-7*864e5).forEach(p=>onc('ch'+p.id,p.reason+' (+'+p.amt+' نقطة)'));
   if(me.role==='member')shop.forEach(p=>{if(p.visible!==false&&(+p.endsAt>0||+p.stock>0)&&offerState(p).ok)onc('of'+p.id+':'+(p.endsAt||0)+':'+(p.stock||0),'عرض جديد في المتجر: '+p.name+' — '+p.price+' نقطة'+offerTag(p))});
   if(can('mapprove'))users.filter(u=>u.role==='member'&&u.status==='pending').forEach(u=>onc('u'+u.id,'طلب انضمام جديد: '+nm(u.id)));
   tasks.forEach(t=>{
@@ -1327,6 +1342,51 @@ async function doImport(txt){
   for(const [c,arr] of [['users',j.users],['tasks',j.tasks],['pts',j.pts],['shop',j.shop],['orders',j.orders],['once',j.once],['appeals',j.appeals],['penlog',j.penlog]])for(const o of(arr||[])){const {id,...r}=o;if(id)await db.doc(c+'/'+id).set(r)}
   if(j.cfg)await db.doc('cfg/main').set(j.cfg,{merge:true});
   toast('تم الاستيراد');
+}
+
+// ===== التحدي الجماعي (أسبوعي/شهري): هدف مشترك بعدد التسليمات في الوقت، والمكافأة لكل من شارك =====
+const CH=[['w','الأسبوعي','chalWG','chalWP'],['m','الشهري','chalMG','chalMP']];
+const chMk=new Map(),chTry=k=>{const x=chMk.get(k);if(x&&Date.now()-x<6e4)return false;chMk.set(k,Date.now());return true};
+function chalRange(k){const f=periodFrom(k),d=new Date(f);if(k==='w')d.setDate(d.getDate()+7);else d.setMonth(d.getMonth()+1);return [f,d.getTime()]}
+function chalCount(from,to){
+  const act=new Set(users.filter(u=>u.role==='member'&&isAct(u)).map(u=>u.id)),w=new Map();let n=0;
+  tasks.forEach(t=>(t.history||[]).forEach(e=>{
+    if(!e.end||e.skippedBySelf||e.late||!act.has(e.uid)||e.end<from||e.end>=to)return;
+    n++;w.set(e.uid,(w.get(e.uid)||0)+1);
+  }));
+  return {n,w};
+}
+function chalHomeHTML(){
+  if(!me)return '';
+  const rows=CH.filter(([,,g])=>+cfg[g]>0).map(([k,l,g,p])=>{
+    const [a,b]=chalRange(k),{n,w}=chalCount(a,b),goal=+cfg[g],rw=+cfg[p]||0,done=n>=goal,pct=Math.min(100,Math.round(100*n/goal)),left=Math.max(0,Math.ceil((b-Date.now())/864e5));
+    const msg=done?'🎉 تحقق الهدف!'+(rw>0?' انضافت '+rw+' نقطة لكل عضو شارك':''):'باقي '+(goal-n)+' تسليم في الوقت'+(rw>0?' وتنضاف '+rw+' نقطة لكل عضو شارك':'');
+    return `<div style="margin-top:10px"><div class="top"><b>${k==='w'?'📅':'🗓'} التحدي ${l}</b><span class="badge">${n} / ${goal}</span></div><div style="height:14px;border-radius:9px;background:var(--bd);overflow:hidden;margin:6px 0"><div style="width:${pct}%;height:100%;background:${done?'#16a34a':'var(--ac)'};transition:width .4s"></div></div><div class="mu">${msg}</div><div class="mu">${left<=1?'ينتهي اليوم':'باقي '+left+' أيام'} · شارك ${w.size} عضو${me.role==='member'?' · مشاركتك: '+(w.get(me.id)||0):''}</div></div>`;
+  }).join('');
+  return rows?`<div class="card sum"><div class="sec">🎯 التحدي الجماعي</div><div class="mu">يُحسب فيه التسليم في الوقت فقط</div>${rows}</div>`:'';
+}
+function runChallenges(){
+  if(!staff()||!ptsReady||!ready.t)return;
+  CH.forEach(([k,l,g,p])=>{
+    const goal=+cfg[g]||0,amt=+cfg[p]||0;
+    if(!(goal>0&&amt>0))return;
+    const [a,b]=chalRange(k),{n,w}=chalCount(a,b);
+    if(n<goal)return;
+    const id='ch_'+k+'_'+a,done=cfg.chalDone||{};
+    // أول ما يتحقق الهدف: كل عضو شارك ياخذ مكافأته مرة وحدة، ومن يشارك بعدها في نفس الفترة ياخذها أيضًا
+    [...w.keys()].forEach(uid=>{
+      const key=id+'_'+uid;
+      if(done[key]||!chTry(key))return;
+      (async()=>{
+        try{
+          const got=await db.tx('cfg/main',c=>((c&&c.chalDone)||{})[key]?null:{['chalDone.'+key]:Date.now()});
+          if(!got)return;
+          try{await db.doc('pts/'+key).set({uid,amt,reason:'🎯 مكافأة التحدي الجماعي '+l+' (تحقق هدف '+goal+' تسليم)',kind:'chal',by:'',at:Date.now(),ps:+a,pe:+b,pt:k})}
+          catch(e){await db.doc('cfg/main').set({chalDone:{[key]:0}},{merge:true}).catch(()=>{})}
+        }catch(e){}
+      })();
+    });
+  });
 }
 
 const awMk=new Map();
@@ -1744,8 +1804,8 @@ function penReqStaffHTML(){
 
 const DEF_CL={bal:1,top:1,rec:1,next:1,my:1};
 const HOME_LBL={
-  staff:{tiles:'الملخص والاختصارات',pend:'طلبات تنتظر موافقتك',aud:'🔎 تغييرات المشرفين للمراجعة',rq:'📝 طلبات سبب التقييم',att:'تنبيهات',rate:'تقييمات باقية عليك',act:'مهام شغّالة الآن',polls:'🗳 ملخص التصويتات',bal:'الأرصدة',top:'متصدرو الأسبوع',rec:'آخر التسليمات'},
-  member:{alerts:'تحتاج انتباهك',tiles:'الملخص',rate:'تقييمات باقية عليك',mine:'مهامي الآن',once:'🎯 مهام عامة متاحة (لمرة واحدة)',next:'قادمة إليّ',my:'طلباتي المعلّقة',polls:'🗳 ملخص التصويتات'}
+  staff:{tiles:'الملخص والاختصارات',pend:'طلبات تنتظر موافقتك',aud:'🔎 تغييرات المشرفين للمراجعة',rq:'📝 طلبات سبب التقييم',att:'تنبيهات',rate:'تقييمات باقية عليك',act:'مهام شغّالة الآن',chal:'🎯 التحدي الجماعي',polls:'🗳 ملخص التصويتات',bal:'الأرصدة',top:'متصدرو الأسبوع',rec:'آخر التسليمات'},
+  member:{alerts:'تحتاج انتباهك',tiles:'الملخص',rate:'تقييمات باقية عليك',mine:'مهامي الآن',chal:'🎯 التحدي الجماعي',once:'🎯 مهام عامة متاحة (لمرة واحدة)',next:'قادمة إليّ',my:'طلباتي المعلّقة',polls:'🗳 ملخص التصويتات'}
 };
 function layGet(){try{if(!me)return {};const o=JSON.parse(storeGet('lay'+me.id)||'{}');return o&&typeof o==='object'?o:{}}catch(e){return {}}}
 function laySet(o){try{if(me)storeSet('lay'+me.id,JSON.stringify(o))}catch(e){}}
@@ -2599,6 +2659,8 @@ function pointsPanelHTML(){
     <div class="row"><span style="flex:1">تنبيه قرب انتهاء الوقت: النسبة المتبقية % (0 = إيقاف)</span><input type="number" min="0" data-cfgn="warnPct" value="${cfg.warnPct??20}" style="width:90px"></div>
     <div class="mu" style="margin-top:8px"><b>نقاط أخرى</b></div>
     ${[['ptsStage','نقاط إنجاز كل مرحلة'],['ptsOnTime','نقاط إضافية للتسليم في الوقت'],['ptsWeek','جائزة أفضل عضو في الأسبوع'],['ptsMonth','جائزة أفضل عضو في الشهر']].map(([k,l])=>`<div class="row"><span style="flex:1">${l}</span><input type="number" min="0" data-cfgn="${k}" value="${cfg[k]||0}" style="width:90px"></div>`).join('')}
+    <div class="mu" style="margin-top:8px"><b>🎯 التحدي الجماعي</b> — هدف مشترك بعدد التسليمات في الوقت لكل الأعضاء. أول ما يتحقق في الأسبوع أو الشهر تنضاف المكافأة لكل عضو شارك بتسليم واحد في الوقت على الأقل (0 = إيقاف)</div>
+    ${[['chalWG','هدف التحدي الأسبوعي (عدد التسليمات في الوقت)'],['chalWP','مكافأة التحدي الأسبوعي لكل مشارك (نقاط)'],['chalMG','هدف التحدي الشهري (عدد التسليمات في الوقت)'],['chalMP','مكافأة التحدي الشهري لكل مشارك (نقاط)']].map(([k,l])=>`<div class="row"><span style="flex:1">${l}</span><input type="number" min="0" data-cfgn="${k}" value="${cfg[k]||0}" style="width:90px"></div>`).join('')}
   </div>` : '';
 
   const adjBox = can('pts') ? members.map(u=>{
@@ -3055,7 +3117,7 @@ function staffHomeHTML(){
   rec.sort((a,b)=>b[1].end-a[1].end);
   if(rec.length)h+=`<div class="card sum"><div class="sec">🕘 آخر التسليمات</div>${rec.slice(0,5).map(([t,e])=>`<div class="sr">${e.late?'⚠️':'✓'} <span style="flex:1">${W(nm(e.uid))} سلّم «${esc(t.title)}»</span><span class="mu">${when(e.end)}</span></div>`).join('')}</div>`;
   S.rec=h;
-  S.aud=auditHomeHTML();S.rq=rsnPendHTML();S.polls=pollSummaryHTML();return homeAssemble(S,'staff');
+  S.aud=auditHomeHTML();S.rq=rsnPendHTML();S.chal=chalHomeHTML();S.polls=pollSummaryHTML();return homeAssemble(S,'staff');
 }
 
 function memberAlerts(){
@@ -3131,7 +3193,7 @@ function memberHomeHTML(){
   appeals.filter(a=>a.uid===me.id&&a.status==='pending').forEach(a=>my.push(a.kind==='penreq'?'⚖️ طلب العقوبة بانتظار القرار':'📣 اعتراضك بانتظار قرار المالك'));
   if(my.length)h+=`<div class="card sum"><div class="sec">طلباتي المعلّقة</div>${my.map(x=>`<div class="sr">${x}</div>`).join('')}</div>`;
   S.my=h;
-  S.polls=pollSummaryHTML();return homeAssemble(S,'member');
+  S.chal=chalHomeHTML();S.polls=pollSummaryHTML();return homeAssemble(S,'member');
 }
 
 document.addEventListener('click',e=>{
