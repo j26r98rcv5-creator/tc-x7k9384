@@ -757,6 +757,8 @@ function onceAlerts(){
 // ===== المميزات الجديدة (aud: member | sup | admin | all) =====
 let newsAll=false,newsDocs=[],newsEd=null;
 const NEWS=[
+ {id:'n63',at:1796900000045,aud:'all',t:'🏆 لوحة الشرف',d:'قسم جديد «لوحة الشرف» (من «المزيد» ← الأعضاء والنقاط) يعرض كل من فاز بجائزة أفضل عضو في الأسبوع أو الشهر، مرتبين من الأحدث للأقدم مع تاريخ الفترة اللي فاز فيها. تقدر تفلتر بين الأسبوعي والشهري، وإذا كنت من الفائزين يظهر اسمك بإطار ذهبي 🎉. وإذا تعادل أكثر من عضو يظهرون كلهم. النقاط ما تظهر في اللوحة. الأجهزة تحتاج «تحديث التطبيق» عشان تاخذ التعديل.'},
+ {id:'n63b',at:1796900000045,aud:'admin',t:'🏆 لوحة الشرف',d:'اللوحة تنبني من سجل الجوائز الموجود (جوائز الأسبوع والشهر في حركة الرصيد)، فتشمل الجوائز اللي انمنحت قبل اليوم، وتواريخها القديمة تُستنتج من وقت المنح. ومن اليوم كل جائزة جديدة تحفظ بداية الفترة ونهايتها فيظهر تاريخها بدقة. تظهر فقط لمن يحق له رؤية الترتيب الماضي حسب إعداد «من يرى الترتيب الماضي» في إعدادات الإحصائيات، ولا تظهر جوائز الأعضاء المحذوفين، وإذا حذفت حركة جائزة من حركة الرصيد تختفي من اللوحة. الأجهزة تحتاج «تحديث التطبيق» عشان تاخذ التعديل.'},
  {id:'n62',at:1796900000044,aud:'admin',t:'✨ اقتراح المزايا',d:'قسم جديد «اقتراح المزايا» (من «المزيد» ← التواصل) يعرض لك فكرة ميزة كل فترة مع فايدتها وطريقة عملها. تحت الفكرة أزرار: «نسخ الفكرة» تنسخها جاهزة لإرسالها وتنفيذها، «تم» و«تجاهل» عشان ما ترجع، و«فكرة ثانية الحين». تختار مدة التبديل (يومي أو أسبوعي أو كل أسبوعين) والافتراضي أسبوعي، وتشوف كل الأفكار وتغيّر حالتها. وفي الصلاحيات صلاحية جديدة «عرض اقتراح المزايا» تفعّلها للمشرفين المحددين فقط. الأجهزة تحتاج «تحديث التطبيق» عشان تاخذ التعديل.'},
  {id:'n62b',at:1796900000044,aud:'sup',t:'✨ اقتراح المزايا',d:'إذا فعّل لك المالك صلاحية «عرض اقتراح المزايا» يظهر لك قسم «اقتراح المزايا» في «المزيد» ← التواصل، تشوف فيه فكرة ميزة كل فترة مع فايدتها وطريقة عملها، وتقدر تنسخها أو تحدد أنها منفّذة أو متجاهلة.'},
  {id:'n61',at:1796900000043,aud:'admin',t:'🗂 طيّ التقييم وسجل الأحداث منفصل لكل مهمة',d:'فتح أو طيّ «التقييم» أو «سجل الأحداث» في مهمة ما يغيّر باقي المهام. كل مهمة صار لها طيّها الخاص وتتذكره على جوالك. الأجهزة تحتاج «تحديث التطبيق» عشان تاخذ التعديل.'},
@@ -856,6 +858,50 @@ function ideasHTML(){
   const lab={open:'جديدة',done:'✅ منفّذة',skip:'🚫 متجاهلة'};
   const all=IDEAS.map(x=>{const s=ideaSt(x.id);return `<div class="card"><div class="top"><b>${esc(x.t)}</b><span class="badge">${lab[s]}</span></div><div class="mu">${esc(x.b)}</div><div class="row">${['open','done','skip'].filter(v=>v!==s).map(v=>`<button data-a="ideast" data-k="${x.id}" data-v="${v}">${{open:'↩️ إرجاع',done:'✅ تم',skip:'🚫 تجاهل'}[v]}</button>`).join('')}<button data-a="ideacopy" data-k="${x.id}">📋 نسخ</button></div></div>`}).join('');
   return card+per_+fsec('ideas_all','📚 كل الأفكار ('+IDEAS.length+') — منفّذة '+st('done')+' · متجاهلة '+st('skip'),all,false);
+}
+// ===== لوحة الشرف: فائزو جوائز الأسبوع والشهر (تنبني من سجل الجوائز في pts) =====
+let fameF='all',fameLim=20;
+function fameList(){
+  const g=new Map();
+  pts.filter(p=>p.kind==='award'&&p.uid).forEach(p=>{
+    const lab=String(p.reason||''),t=/الأسبوع/.test(lab)?'w':/الشهر/.test(lab)?'m':'';
+    if(!t)return;
+    let s=+p.ps||0,e=+p.pe||0;
+    if(!(s>0&&e>s)){
+      // جوائز قديمة بدون تاريخ الفترة: نستنتجه من المعرّف أو من وقت المنح (الجائزة تُمنح دائمًا للفترة السابقة)
+      const m=String(p.id||'').match(/^aw_m_(\d{4})_(\d{1,2})_/),d=new Date(+p.at||0);
+      if(t==='m'){
+        if(m){s=new Date(+m[1],+m[2]-1,1).getTime();e=new Date(+m[1],+m[2],1).getTime()}
+        else{s=new Date(d.getFullYear(),d.getMonth()-1,1).getTime();e=new Date(d.getFullYear(),d.getMonth(),1).getTime()}
+      }else{
+        const w=new Date(d.getFullYear(),d.getMonth(),d.getDate());w.setDate(w.getDate()-(w.getDay()-(+(cfg.weekStart??6))+7)%7);
+        e=w.getTime();w.setDate(w.getDate()-7);s=w.getTime();
+      }
+    }
+    const k=t+s,o=g.get(k)||g.set(k,{t,s,e,ids:new Set()}).get(k);
+    o.ids.add(p.uid);
+  });
+  return [...g.values()].sort((a,b)=>b.e-a.e||(a.t===b.t?0:a.t==='m'?-1:1));
+}
+function famePeriodLabel(x){
+  const f=(d,o)=>d.toLocaleDateString('ar',o);
+  if(x.t==='m')return f(new Date(x.s),{month:'long',year:'numeric'});
+  const a=new Date(x.s),b=new Date(x.e-432e5);
+  return a.getMonth()===b.getMonth()&&a.getFullYear()===b.getFullYear()
+    ?f(a,{day:'numeric'})+' – '+f(b,{day:'numeric',month:'long',year:'numeric'})
+    :f(a,{day:'numeric',month:'long'})+' – '+f(b,{day:'numeric',month:'long',year:'numeric'});
+}
+function fameHTML(){
+  if(!me)return '';
+  if(!(statsVis('pm')&&(me.role!=='member'||mcan('stats'))))return '<div class="card"><div class="mu">هذا القسم غير متاح لك.</div></div>';
+  if(!ptsReady)return '<div class="mu">جارٍ التحميل…</div>';
+  const all=fameList().map(x=>({...x,ids:[...x.ids].filter(id=>U(id))})).filter(x=>x.ids.length),
+    cw=all.filter(x=>x.t==='w').length,cm=all.length-cw,
+    l=all.filter(x=>fameF==='all'||x.t===fameF),sh=l.slice(0,fameLim);
+  const tb=`<div class="tabs" style="margin-bottom:12px">${[['all','الكل ('+all.length+')'],['w','الأسبوع ('+cw+')'],['m','الشهر ('+cm+')']].map(([k,t])=>`<button class="${fameF===k?'on':''}" data-a="famef" data-k="${k}">${t}</button>`).join('')}</div>`;
+  const card=x=>{const mine=x.ids.includes(me.id);return `<div class="card"${mine?' style="border:2px solid #e8a317"':''}><div class="top"><b>${x.t==='m'?'🏆 أفضل عضو في الشهر':'🥇 أفضل عضو في الأسبوع'}</b><span class="badge">${esc(famePeriodLabel(x))}</span></div>${x.ids.map(id=>`<div style="margin-top:6px">${id===me.id?'🎉 ':''}<b>${esc(nm(id))}</b></div>`).join('')}${x.ids.length>1?'<div class="mu">فوز مشترك (تعادل)</div>':''}</div>`};
+  const off=me.role==='admin'&&!(cfg.ptsWeek>0||cfg.ptsMonth>0)?'<div class="mu" style="margin-top:6px">جوائز الأسبوع والشهر مطفية حاليًا. فعّلها بتحديد نقاط لها في الإعدادات وتبدأ اللوحة تمتلي.</div>':'';
+  return tb+(sh.length?sh.map(card).join(''):'<div class="card"><div class="mu">ما فيه فائزون بعد. تظهر هنا جوائز أفضل عضو في الأسبوع والشهر أول ما تُمنح.</div>'+off+'</div>')+(l.length>sh.length?`<div class="row"><button data-a="famemore">عرض المزيد (${l.length-sh.length})</button></div>`:'');
 }
 const NEWS_AUD={member:'الأعضاء',sup:'المشرفون',admin:'المالك فقط',all:'الجميع'};
 const newsAllList=()=>{
@@ -1326,7 +1372,7 @@ function runAwards(){
         const got=await db.tx('cfg/main',c=>((c&&c.awardDone)||{})[id]?null:{['awardDone.'+id]:Date.now()});
         if(!got)return;
         try{
-          await Promise.all(top.map(x=>db.doc('pts/'+id+'_'+x.u.id).set({uid:x.u.id,amt,reason:lab+(top.length>1?' (مشترك)':''),kind:'award',by:'',at:Date.now()})));
+          await Promise.all(top.map(x=>db.doc('pts/'+id+'_'+x.u.id).set({uid:x.u.id,amt,reason:lab+(top.length>1?' (مشترك)':''),kind:'award',by:'',at:Date.now(),ps:+a,pe:+b,pt:k})));
         }catch(e){
           // فشلت الكتابة: فك القفل عشان تنعاد المحاولة بدل ما تضيع الجائزة
           await db.doc('cfg/main').set({awardDone:{[id]:0}},{merge:true}).catch(()=>{});
@@ -1705,10 +1751,10 @@ function layApply(arr,saved,kf){
   return arr.map((x,i)=>[x,i]).sort((a,b)=>pos(kf(a[0]))-pos(kf(b[0]))||a[1]-b[1]).map(x=>x[0]);
 }
 function layNavBase(){const st=staff();return (st
-    ? [['home','🏠','الرئيسية'],['tasks','📋','المهام'],['ratings','⭐','التقييمات'],['stats','📊','الإحصائيات'],['once','🎯','لمرة واحدة'],['past','🗂️','الماضية'],can('rcrit')?['rating','⚙️','بنود التقييم']:null,['people','👥','الأعضاء'],['points','💰','الأرصدة'],(me.role==='admin'||can('pts'))?['ledger','📒','حركة الرصيد']:null,(me.role==='admin'||can('news'))?['news','🆕','المميزات الجديدة']:null,(me.role==='admin'||can('ideas'))?['ideas','✨','اقتراح المزايا']:null,['punish','⚖️','العقوبات'],['shop','🛒','المتجر'],(me.role==='admin'||can('mperm'))?['settings','🔧','الإعدادات']:null,['fb','💡','اقتراحات ومشاكل'],['notif','🔔','سجل الإشعارات'],['polls','🗳','التصويت'],me.role==='admin'?['audit','🧾','سجل الإدارة']:null]
-    : [['home','🏠','الرئيسية'],['tasks','📋','مهامي'],['ratings','⭐','التقييمات'],['points','💰','رصيدي'],['once','🎯','لمرة واحدة'],mcan('propose')?['prop','➕','اقتراح']:null,['punish','⚖️','عقوباتي'],['shop','🛒','المتجر'],mcan('stats')?['stats','📊','الترتيب']:null,['fb','💡','اقتراحات ومشاكل'],['notif','🔔','الإشعارات'],['polls','🗳','التصويت'],['hist','📜','سجلي'],['me','👤','حسابي']]).filter(Boolean)}
+    ? [['home','🏠','الرئيسية'],['tasks','📋','المهام'],['ratings','⭐','التقييمات'],['stats','📊','الإحصائيات'],statsVis('pm')?['fame','🏆','لوحة الشرف']:null,['once','🎯','لمرة واحدة'],['past','🗂️','الماضية'],can('rcrit')?['rating','⚙️','بنود التقييم']:null,['people','👥','الأعضاء'],['points','💰','الأرصدة'],(me.role==='admin'||can('pts'))?['ledger','📒','حركة الرصيد']:null,(me.role==='admin'||can('news'))?['news','🆕','المميزات الجديدة']:null,(me.role==='admin'||can('ideas'))?['ideas','✨','اقتراح المزايا']:null,['punish','⚖️','العقوبات'],['shop','🛒','المتجر'],(me.role==='admin'||can('mperm'))?['settings','🔧','الإعدادات']:null,['fb','💡','اقتراحات ومشاكل'],['notif','🔔','سجل الإشعارات'],['polls','🗳','التصويت'],me.role==='admin'?['audit','🧾','سجل الإدارة']:null]
+    : [['home','🏠','الرئيسية'],['tasks','📋','مهامي'],['ratings','⭐','التقييمات'],['points','💰','رصيدي'],['once','🎯','لمرة واحدة'],mcan('propose')?['prop','➕','اقتراح']:null,['punish','⚖️','عقوباتي'],['shop','🛒','المتجر'],mcan('stats')?['stats','📊','الترتيب']:null,(mcan('stats')&&statsVis('pm'))?['fame','🏆','لوحة الشرف']:null,['fb','💡','اقتراحات ومشاكل'],['notif','🔔','الإشعارات'],['polls','🗳','التصويت'],['hist','📜','سجلي'],['me','👤','حسابي']]).filter(Boolean)}
 function layNavItems(){return layApply(layNavBase(),layGet().nav,x=>x[0])}
-const NAV_MAIN=4,NAV_GRP=[['📋 المهام',['tasks','once','past','prop','rating','hist','ratings']],['💰 الأعضاء والنقاط',['people','points','ledger','punish','shop','me']],['💬 التواصل',['polls','fb','notif','news','ideas']],['📊 الإدارة والتقارير',['stats','settings','audit']]];
+const NAV_MAIN=4,NAV_GRP=[['📋 المهام',['tasks','once','past','prop','rating','hist','ratings']],['💰 الأعضاء والنقاط',['people','points','ledger','punish','shop','me','fame']],['💬 التواصل',['polls','fb','notif','news','ideas']],['📊 الإدارة والتقارير',['stats','settings','audit']]];
 function buildNav(){const all=layNavItems(),main=all.slice(0,NAV_MAIN),inMore=all.slice(NAV_MAIN).some(x=>x[0]===tab);
   return `<nav class="bnav">${main.map(([k,ic,l])=>`<button class="${tab===k?'on':''}" data-a="tab" data-k="${k}"><i>${ic}</i>${l}${k==='home'?'<span class="nb" id="hb"></span>':''}</button>`).join('')}<button class="${inMore?'on':''}" data-a="more"><i>☰</i>المزيد</button></nav>`}
 function moreClose(){const e=document.getElementById('moreSheet');if(e)e.remove()}
@@ -1922,6 +1968,8 @@ service cloud.firestore {
     body = '<h2>🔔 سجل الإشعارات</h2><div id="notifList"></div>';
   }else if(tab==='ideas'&&(me.role==='admin'||can('ideas'))){
     body = '<h2>✨ اقتراح المزايا</h2><div id="ideasBox"></div>';
+  }else if(tab==='fame'){
+    body = '<h2>🏆 لوحة الشرف</h2><div class="mu" style="margin-bottom:8px">كل من فاز بجائزة أفضل عضو في الأسبوع أو الشهر، من الأحدث للأقدم.</div><div id="fameBox"></div>';
   }else if(tab==='fb'){
     body = fbForm + (can('fbview') ? '<h2>📥 الوارد</h2><div id="fbList"></div>' : '');
   }else if(st){
@@ -3123,6 +3171,7 @@ function lists(){
   put('#ledgerList',ledgerHTML());
   put('#newsMgr',newsMgrHTML());
   put('#ideasBox',ideasHTML());
+  put('#fameBox',fameHTML());
   put('#pushLogList',pushLogHTML());
   put('#pollList',pollListHTML());
   put('#fbList',fbHTML());
@@ -4612,6 +4661,8 @@ document.addEventListener('click',async e=>{
       await db.doc('cfg/main').set({ideaSt:{[d.k]:d.v}},{merge:true});
     }
     else if(a==='ideanext'){ideaOff++;render()}
+    else if(a==='famef'){if(['all','w','m'].includes(d.k)){fameF=d.k;fameLim=20;put('#fameBox',fameHTML())}}
+    else if(a==='famemore'){fameLim+=20;put('#fameBox',fameHTML())}
     else if(a==='ideaper'){
       const v=+d.v;if(![1,7,14].includes(v))return;
       await db.doc('cfg/main').set({ideaPer:v},{merge:true});audit('cfg','غيّر مدة تبديل اقتراح المزايا إلى '+v+' يوم',true);toast('تم الحفظ ✓');
