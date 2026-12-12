@@ -767,6 +767,7 @@ function onceAlerts(){
 // ===== المميزات الجديدة (aud: member | sup | admin | all) =====
 let newsAll=false,newsDocs=[],newsEd=null;
 const NEWS=[
+ {id:'n69',at:1796900000051,aud:'admin',t:'🔄 إعادة فتح مكافآت التحدي للفترة الحالية',d:'في «إعدادات النقاط والتبديل» تحت خانات التحدي زر «إعادة فتح مكافآت الفترة الحالية». يفتح المنح للأسبوع والشهر الحاليين، وكل عضو يستحق المكافأة حسب النمط الحالي (جماعي أو فردي) تنمنح له تلقائيًا. اللي مكافأته لسا موجودة في حركة الرصيد ما تتكرر له، واللي ألغيت حركته ياخذها من جديد. مفيد لو جرّبت النمط الجماعي وألغيت الحركات وبغيت تبدأ بالفردي. الأجهزة تحتاج «تحديث التطبيق» عشان تاخذ التعديل.'},
  {id:'n68',at:1796900000050,aud:'all',t:'🎯 التحدي الفردي لكل عضو',d:'صار تقدر ترى تحدّيك أنت: إذا فعّل المالك النمط الفردي يظهر لك في الرئيسية شريط بهدفك الخاص (أسبوعي وشهري) من تسليماتك في الوقت، وأول ما توصل هدفك تنضاف لك المكافأة مباشرة بدون ما تنتظر غيرك. الأجهزة تحتاج «تحديث التطبيق» عشان تاخذ التعديل.'},
  {id:'n68b',at:1796900000050,aud:'admin',t:'🎯 نمط التحدي: جماعي أو فردي',d:'في «إعدادات النقاط والتبديل» فوق خانات التحدي زرّان: «جماعي (هدف مشترك)» و«فردي (هدف لكل عضو)». في الفردي الخانات تصير الهدف الافتراضي والمكافأة لكل عضو، وفيه قسم مطوي «هدف خاص لكل عضو» تحدد فيه هدف أسبوعي وشهري لأي عضو لوحده (فاضي أو 0 = الافتراضي). كل عضو ياخذ مكافأته أول ما يوصل هدفه، ويشوف شريطه هو فقط، وأنت والمشرفين تشوفون قائمة الكل في الرئيسية. تغيير النمط في نص الفترة ما يكرر مكافأة أخذها العضو. النمط الافتراضي جماعي. الأجهزة تحتاج «تحديث التطبيق» عشان تاخذ التعديل.'},
  {id:'n67',at:1796900000049,aud:'all',t:'🎯 المهام العامة في التحدي الجماعي',d:'إذا فعّل المالك الخيار، المهمة العامة (لمرة واحدة) اللي تنعتمد لك بدون خصم تأخير تنحسب تسليم في التحدي الجماعي وتزيد الشريط وتحسبك مشارك. الأجهزة تحتاج «تحديث التطبيق» عشان تاخذ التعديل.'},
@@ -2692,6 +2693,7 @@ function pointsPanelHTML(){
     <div class="tabs" style="margin:6px 0"><button class="${cfg.chalMode==='solo'?'':'on'}" data-a="cfg" data-k="chalMode" data-v="team">جماعي (هدف مشترك)</button><button class="${cfg.chalMode==='solo'?'on':''}" data-a="cfg" data-k="chalMode" data-v="solo">فردي (هدف لكل عضو)</button></div>
     ${(cfg.chalMode==='solo'?[['chalWG','الهدف الافتراضي لكل عضو — أسبوعي (تسليمات في الوقت)'],['chalWP','مكافأة كل عضو يحقق هدفه الأسبوعي (نقاط)'],['chalMG','الهدف الافتراضي لكل عضو — شهري (تسليمات في الوقت)'],['chalMP','مكافأة كل عضو يحقق هدفه الشهري (نقاط)']]:[['chalWG','هدف التحدي الأسبوعي (عدد التسليمات في الوقت)'],['chalWP','مكافأة التحدي الأسبوعي لكل مشارك (نقاط)'],['chalMG','هدف التحدي الشهري (عدد التسليمات في الوقت)'],['chalMP','مكافأة التحدي الشهري لكل مشارك (نقاط)']]).map(([k,l])=>`<div class="row"><span style="flex:1">${l}</span><input type="number" min="0" data-cfgn="${k}" value="${cfg[k]||0}" style="width:90px"></div>`).join('')}
     ${cfg.chalMode==='solo'?`<details class="card" style="margin:6px 0"${chgOpen?' open':''} ontoggle="chgOpen=this.open"><summary><b>هدف خاص لكل عضو</b> (فاضي أو 0 = الهدف الافتراضي)</summary>${users.filter(u=>u.role==='member'&&isAct(u)).map(u=>`<div class="row"><span style="flex:1">${esc(nm(u.id))}</span><input type="number" min="0" data-chg="${esc(u.id)}|w" value="${+(((cfg.chalUG||{})[u.id]||{}).w)||''}" placeholder="أسبوعي" style="width:80px"><input type="number" min="0" data-chg="${esc(u.id)}|m" value="${+(((cfg.chalUG||{})[u.id]||{}).m)||''}" placeholder="شهري" style="width:80px"></div>`).join('')}</details>`:''}
+    <div class="row"><button data-a="chalreset">🔄 إعادة فتح مكافآت الفترة الحالية</button></div>
     <label class="row"><input type="checkbox" data-a="cfg" data-k="chalOnce"${cfg.chalOnce?' checked':''}> احتساب المهام العامة (لمرة واحدة) في التحدي: كل مهمة معتمدة بدون خصم تأخير = تسليم</label>
   </div>` : '';
 
@@ -4727,6 +4729,15 @@ document.addEventListener('click',async e=>{
       const rs=[...document.querySelectorAll('[data-sre]')].map(e=>{const i=e.dataset.sre,g=k=>+((document.querySelector('['+k+'="'+i+'"]')||{}).value)||0;return{every:Math.max(0,Math.round(+e.value||0)),upTo:Math.max(0,Math.round(g('data-sru'))),p:Math.max(0,Math.round(g('data-srp')))}});
       if(rs.some(r=>r.every<1||r.upTo<1))return toast('اكتب «كل كم» و«إلى كم» لكل مرحلة');
       await db.doc('cfg/main').set({streakRules:rs},{merge:true});toast('تم حفظ المراحل ✓');
+    }
+    else if(a==='chalreset'){
+      if(!me||me.role!=='admin')return;
+      const pre=CH.map(([k])=>'ch_'+k+'_'+chalRange(k)[0]+'_'),dn=cfg.chalDone||{},ks=Object.keys(dn).filter(x=>dn[x]&&pre.some(q=>x.startsWith(q)));
+      if(!ks.length)return toast('ما فيه مكافآت ممنوحة في الفترة الحالية');
+      if(!await askConfirm('تنفتح المكافآت للأسبوع والشهر الحاليين، وكل عضو يستحقها حسب النمط الحالي ينمنحها تلقائيًا. اللي مكافأته موجودة ما تتكرر له، واللي انلغت حركته ياخذها من جديد. متأكد؟'))return;
+      const o={};ks.forEach(x=>{o[x]=0});
+      await db.doc('cfg/main').set({chalDone:o},{merge:true});
+      audit('pts','أعاد فتح مكافآت التحدي للفترة الحالية');toast('تمت إعادة الفتح ✓');
     }
     else if(a==='newsall'){newsAll=!newsAll}
     else if(a==='newsedit'){newsEd=d.id||null}
