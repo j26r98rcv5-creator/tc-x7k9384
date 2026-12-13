@@ -1,6 +1,6 @@
 import admin from 'firebase-admin';
 import { createHash } from 'node:crypto';
-import { buildEvents, buildReminders, resolveAudience, weekWindow, buildWeekSummary } from './events.mjs';
+import { buildEvents, buildReminders, resolveAudience, weekWindow, buildWeekSummary, aucCandidates, isAct } from './events.mjs';
 
 // نسخة موفّرة للقراءات: تشغيلة "فارغة" تكلّف ~3 قراءات فقط، والتشغيلة الكاملة ~25.
 // السرعة تتحكم بها من الموقع: cfg.pushInstant (فورية) و cfg.pushTime (زمنية) بالدقائق.
@@ -172,6 +172,39 @@ if (needEvents) {
         }
       }
     }
+  }
+
+  // المزاد الأسبوعي: إعلان الفائز وخصم نقاطه عند انتهاء المدة (نفس منطق التطبيق، ومقفل بحالة المزاد فلا يتكرر)
+  if (due.time) {
+    const openA = (await db.collection('auctions').where('status', '==', 'open').get().catch(() => ({ docs: [] }))).docs.map(d => ({ id: d.id, ...d.data() }));
+    const closedNow = new Set();
+    const ptsOf = async uid => (await db.collection('pts').where('uid', '==', uid).get()).docs.reduce((s, d) => s + (+d.data().amt || 0), 0);
+    const pendOf = async uid => (await db.collection('orders').where('uid', '==', uid).where('status', '==', 'pending').get()).docs.reduce((s, d) => s + (+d.data().price || 0), 0);
+    const holdOf = (uid, skipId) => openA.filter(x => x.id !== skipId && !closedNow.has(x.id) && x.topUid === uid).reduce((s, x) => s + (+x.topAmt || 0), 0);
+    let settled = 0;
+    for (const a of openA.filter(x => now >= (+x.endsAt || 0)).sort((x, y) => x.endsAt - y.endsAt)) {
+      let win = null;
+      for (const c of aucCandidates(a)) {
+        const u = users.find(x => x.id === c.uid);
+        if (!u || !isAct(u)) continue;
+        if ((await ptsOf(c.uid)) - (await pendOf(c.uid)) - holdOf(c.uid, a.id) >= c.amt) { win = c; break; }
+      }
+      const ref = db.doc('auctions/' + a.id);
+      const got = await db.runTransaction(async tx => {
+        const s = await tx.get(ref), x = s.exists ? s.data() : null;
+        if (!x || x.status !== 'open') return false;
+        tx.update(ref, { status: 'closed', winner: win ? { uid: win.uid, amt: win.amt } : null, noFund: !win && (a.bids || []).length > 0, settledAt: Date.now() });
+        return true;
+      });
+      if (!got) continue;
+      closedNow.add(a.id); settled++;
+      if (win) {
+        const by = a.by || (users.find(u => u.role === 'admin') || {}).id || '';
+        await db.doc('pts/auc_' + a.id).set({ uid: win.uid, amt: -win.amt, reason: 'فوز بمزاد: ' + a.title, kind: 'auction', by, aucId: a.id, at: Date.now() });
+        await deliver(win.uid, { title: '🏆 فزت بالمزاد', body: 'فزت بجائزة «' + a.title + '» بمزايدة ' + win.amt + ' نقطة، وتم خصمها من رصيدك.', key: 'auc' + a.id, tag: 'auc' + a.id });
+      }
+    }
+    if (settled) console.log('auctions settled:', settled);
   }
   if (due.instant) last.instant = now;
   if (due.time) last.time = now;

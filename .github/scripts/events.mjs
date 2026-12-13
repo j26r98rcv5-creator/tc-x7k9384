@@ -335,3 +335,10 @@ export function buildWeekSummary(users, tasks, once, cfg, from, to) {
   });
   return { items, nAct: act.length, awaiting: used && pend > 0, lab };
 }
+
+// ===== المزاد الأسبوعي: مرشّحو الفوز مرتبين (أعلى مزايدة لكل عضو، الأعلى أولًا، وعند التساوي الأسبق) =====
+export function aucCandidates(a) {
+  const best = {};
+  (a.bids || []).forEach(b => { if (!best[b.uid] || b.amt > best[b.uid].amt) best[b.uid] = b; });
+  return Object.values(best).sort((x, y) => y.amt - x.amt || x.at - y.at);
+}
