@@ -767,6 +767,7 @@ function onceAlerts(){
 // ===== المميزات الجديدة (aud: member | sup | admin | all) =====
 let newsAll=false,newsDocs=[],newsEd=null;
 const NEWS=[
+ {id:'n80b',at:1796900000062,aud:'admin',t:'🛠 إصلاح تكرار ظهور المميزات الجديدة',d:'كان النظام يحفظ آخر 80 ميزة مقروءة فقط، ومع زيادة عدد المميزات (للمالك أكثر من 70) كانت القديمة تسقط من القائمة وترجع تظهر في الرئيسية على دفعات، وكل ما تضغط «فهمت» ترجع غيرها. الحين يحفظ كل المقروء لكل المميزات الموجودة (ويشيل تلقائيًا مفاتيح المحذوف)، فبعد ضغطة «فهمت للكل» وحدة ما ترجع.'},
  {id:'n79b',at:1796900000061,aud:'admin',t:'🏅 زيادة تباعد المستويات',d:'زدت المسافة بين المستويات أكثر لأن عدد المهام والنقاط بيزيد مع الوقت. الحدود الافتراضية الجديدة: ناشئ 50، مستجد 130، نشط 250، متحمّس 430، متقدم 680، متمكّن 1000، مثابر 1400، خبير 1950، محترف 2600، متميز 3400، بطل 4400، قائد 5500، أسطورة 6800، خالد 8400. بمعدل اليوم (حوالي 4.7 نقطة باليوم) يوصل العضو المتوسط ناشئ بعد حوالي 11 يوم، ومتقدم بعد حوالي 5 أشهر، وخبير بعد سنة وشوي، وخالد بعد حوالي 5 سنوات، ومع زيادة النقاط بيصير أسرع. اضغط «↩ الافتراضي» ثم «حفظ المستويات» لتاخذها، وتقدر تعدّل أي حد قبل الحفظ.'},
  {id:'n78b',at:1796900000060,aud:'admin',t:'🏅 تباعد المستويات صار أوسع',d:'وسّعت المسافة بين المستويات الافتراضية على أساس متوسط حوالي 56 نقطة كل 12 يوم. التفاصيل والحدود النهائية في المدخل الأحدث «زيادة تباعد المستويات».'},
  {id:'n77',at:1796900000059,aud:'all',t:'🏅 المستويات صارت 15',d:'زادت مستويات الأعضاء إلى 15 مستوى والمسافة بينها تكبر كل ما ارتفعت: مبتدئ، ناشئ، مستجد، نشط، متحمّس، متقدم، متمكّن، مثابر، خبير، محترف، متميز، بطل، قائد، أسطورة، خالد. كل مستوى جديد خطوة أوضح في تقدمك.'},
@@ -954,7 +955,7 @@ const NEWS_SNZ_MS=3*3600e3;
 const newsSeen=()=>{const a=new Set();try{JSON.parse(storeGet('news_'+(me?me.id:''))||'[]').forEach(k=>a.add(k))}catch(e){}((me&&me.newsSeen)||[]).forEach(k=>a.add(k));return a};
 const newsSnz=()=>{let o={};try{o=JSON.parse(storeGet('newsz_'+(me?me.id:''))||'{}')}catch(e){}const m=(me&&me.newsSnz)||{};Object.keys(m).forEach(k=>{if((+m[k]||0)>(+o[k]||0))o[k]=+m[k]});return o};
 async function newsPersist(seenSet,snz){
-  const now=Date.now(),seen=[...seenSet].slice(-80),sz={};Object.keys(snz).forEach(k=>{if(snz[k]>now)sz[k]=snz[k]});
+  const now=Date.now(),valid=new Set(newsAllList().map(nkey)),seen=[...seenSet].filter(k=>valid.has(k)).slice(-500),sz={};Object.keys(snz).forEach(k=>{if(snz[k]>now)sz[k]=snz[k]});
   try{storeSet('news_'+me.id,JSON.stringify(seen));storeSet('newsz_'+me.id,JSON.stringify(sz))}catch(e){}
   try{await db.doc('users/'+me.id).update({newsSeen:seen,newsSnz:sz})}catch(e){}
 }
