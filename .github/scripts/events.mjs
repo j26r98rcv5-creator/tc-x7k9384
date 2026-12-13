@@ -236,3 +236,64 @@ export function buildReminders(users, tasks, once, cfg, now, polls = []) {
   }
   return out;
 }
+
+// ===== الملخص الأسبوعي التلقائي (نفس حسابات statsRange / awaitRatings في index.html) =====
+// حدود الأسبوع بتوقيت المنطقة الزمنية للتشغيلة (TZ في push.yml) وبحسب cfg.weekStart (الافتراضي السبت = 6)
+export function weekWindow(now, cfg) {
+  const n = new Date(now), d0 = new Date(n.getFullYear(), n.getMonth(), n.getDate());
+  const ws = new Date(d0); ws.setDate(d0.getDate() - (d0.getDay() - (+((cfg && cfg.weekStart) ?? 6)) + 7) % 7);
+  const pw = new Date(ws); pw.setDate(ws.getDate() - 7);
+  return { pw: +pw, ws: +ws, id: 'ws_' + pw.getFullYear() + '_' + (pw.getMonth() + 1) + '_' + pw.getDate() };
+}
+
+export function buildWeekSummary(users, tasks, once, cfg, from, to) {
+  const peer = cfg.statsSrc === 'peer';
+  const critsOf = t => (Array.isArray(t.criteria) && t.criteria.length) ? t.criteria
+    : (Array.isArray(cfg.criteria) && cfg.criteria.length) ? cfg.criteria.map(c => ({ scope: 'all', ...c }))
+    : [{ id: 'main', name: 'التقييم العام', scope: 'all', users: [] }];
+  const rate = (e, t) => {
+    const key = peer ? 'pratings' : 'ratings', o = e[key];
+    if (o && typeof o === 'object') {
+      const vals = critsOf(t).map(c => +o[c.id]).filter(v => v > 0);
+      if (vals.length) return vals.reduce((a, b) => a + b, 0) / vals.length;
+    }
+    return +(peer ? e.prate : e.rating) || 0;
+  };
+  const m = {};
+  users.filter(u => u.role === 'member' && isAct(u)).forEach(u => { m[u.id] = { u, n: 0, ok: 0, r: 0, rs: 0, oc: 0 }; });
+  for (const b of once) for (const k of (b.takers || [])) {
+    const x = m[k.uid];
+    if (x && k.state === 'paid' && (+k.paidAt || 0) >= from && (+k.paidAt || 0) < to) x.oc++;
+  }
+  let used = false, pend = 0;
+  for (const t of tasks) for (const e of (t.history || [])) {
+    const rv = rate(e, t);
+    if (rv > 0) used = true; else if (m[e.uid] && e.end >= from && e.end < to) pend++;
+    const x = m[e.uid];
+    if (!x || e.end < from || e.end >= to) continue;
+    x.n++; if (!e.late) x.ok++;
+    if (rv > 0) { x.r++; x.rs += rv; }
+  }
+  const mn = +(cfg.statsMin || 0);
+  const rows = Object.values(m).map(x => ({ ...x, avg: x.r ? x.rs / x.r : 0, pts: Math.round((x.rs + x.ok + (cfg.statsOnce ? x.oc : 0)) * 10) / 10, lt: x.n - x.ok }))
+    .sort((a, b) => {
+      const ea = a.r >= mn ? 1 : 0, eb = b.r >= mn ? 1 : 0;
+      if (ea !== eb) return eb - ea;
+      return cfg.statsSort === 'avg' ? (b.avg - a.avg || b.pts - a.pts || b.n - a.n) : (b.pts - a.pts || b.avg - a.avg || b.n - a.n);
+    });
+  const act = rows.filter(x => x.n > 0);
+  const rk = {}; { let r = 0, pk = null; act.forEach(x => { const k = x.pts + '|' + x.avg.toFixed(2) + '|' + x.n; if (k !== pk) { r++; pk = k; } rk[x.u.id] = r; }); }
+  const fm = x => new Date(x).toLocaleDateString('ar', { day: 'numeric', month: 'long' });
+  const lab = fm(from) + ' – ' + fm(to - 1);
+  const showRank = (cfg.statsVisPrev || 'all') === 'all';
+  const items = rows.map(x => {
+    let body;
+    if (!x.n) body = 'ما سجّلت تسليمات في أسبوع ' + lab + '. أسبوع جديد وفرصة جديدة 💪';
+    else {
+      body = 'أسبوع ' + lab + ': سلّمت ' + (x.n === 2 ? '' : x.n) + (x.n === 1 ? ' مهمة' : x.n === 2 ? ' مهمتين' : ' مهام') + ' (' + x.ok + ' في الوقت' + (x.lt ? ' و' + x.lt + ' متأخرة' : '') + ')';
+      if (showRank) body += ' · نقاط الترتيب: ' + x.pts + ' · ترتيبك: ' + rk[x.u.id] + ' من ' + act.length + (rk[x.u.id] === 1 ? ' 🥇' : '');
+    }
+    return { uid: x.u.id, body };
+  });
+  return { items, nAct: act.length, awaiting: used && pend > 0, lab };
+}

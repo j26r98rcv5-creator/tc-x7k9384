@@ -1,6 +1,6 @@
 import admin from 'firebase-admin';
 import { createHash } from 'node:crypto';
-import { buildEvents, buildReminders, resolveAudience } from './events.mjs';
+import { buildEvents, buildReminders, resolveAudience, weekWindow, buildWeekSummary } from './events.mjs';
 
 // نسخة موفّرة للقراءات: تشغيلة "فارغة" تكلّف ~3 قراءات فقط، والتشغيلة الكاملة ~25.
 // السرعة تتحكم بها من الموقع: cfg.pushInstant (فورية) و cfg.pushTime (زمنية) بالدقائق.
@@ -128,6 +128,50 @@ if (needEvents) {
       remind[u.id] = now; changed = true; rsent++;
     }
     console.log('reminders sent:', rsent);
+  }
+
+  // الملخص الأسبوعي التلقائي: مرة واحدة لكل أسبوع، لكل عضو (تسليمات + نقاط الترتيب + المركز)
+  if (due.time && cfg.weekSum !== false) {
+    const w = weekWindow(now, cfg);
+    const hourMs = Math.min(23, Math.max(0, +(cfg.weekSumHour ?? 9))) * 3600e3;
+    if (!(cfg.awardDone || {})[w.id] && now >= w.ws + hourMs) {
+      const cfgRef = db.doc('cfg/main');
+      if (now >= w.ws + 2 * 864e5) {
+        // ملخص قديم ما له فايدة: نعلّمه منتهيًا بدون إرسال
+        await cfgRef.set({ awardDone: { [w.id]: now } }, { merge: true });
+        console.log('weekly summary: stale, skipped', w.id);
+      } else {
+        const s = buildWeekSummary(users, tasks, onceList, cfg, w.pw, w.ws);
+        if (s.awaiting && now < w.ws + 864e5) console.log('weekly summary: waiting for ratings');
+        else if (!s.nAct) {
+          await cfgRef.set({ awardDone: { [w.id]: now } }, { merge: true });
+          console.log('weekly summary: no deliveries, skipped');
+        } else {
+          // قفل: لا يرسل الملخص إلا جهة واحدة (هذا المرسل أو تطبيق المشرف الاحتياطي)
+          const got = await db.runTransaction(async tx => {
+            const snap = await tx.get(cfgRef), c = snap.exists ? snap.data() : {};
+            if ((c.awardDone || {})[w.id]) return false;
+            tx.set(cfgRef, { awardDone: { [w.id]: now } }, { merge: true });
+            return true;
+          });
+          if (got) {
+            const title = '📊 ملخص أسبوعك';
+            const okIds = [];
+            try {
+              for (const it of s.items) {
+                await deliver(it.uid, { title, body: it.body, key: 'ws' + w.id + ':' + it.uid, tag: 'ws' + it.uid });
+                okIds.push(it.uid);
+              }
+            } catch (e) {
+              console.error('weekly summary failed:', e.message);
+              if (!okIds.length) await cfgRef.set({ awardDone: { [w.id]: 0 } }, { merge: true }); // نفك القفل لتنعاد المحاولة
+            }
+            if (okIds.length) await db.collection('pushLog').add({ title, body: 'ملخص أسبوع ' + s.lab + ' (تلقائي)', aud: 'members', n: okIds.length, uids: okIds, kind: 'weeksum', by: '', at: now });
+            console.log('weekly summary sent to', okIds.length, 'members');
+          }
+        }
+      }
+    }
   }
   if (due.instant) last.instant = now;
   if (due.time) last.time = now;
