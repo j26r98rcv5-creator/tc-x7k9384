@@ -767,6 +767,8 @@ function onceAlerts(){
 // ===== المميزات الجديدة (aud: member | sup | admin | all) =====
 let newsAll=false,newsDocs=[],newsEd=null;
 const NEWS=[
+ {id:'n75',at:1796900000057,aud:'all',t:'🏅 مستويات الأعضاء',d:'صار لكل عضو مستوى (مبتدئ، نشط، متقدم، خبير، أسطورة...) يتحدد من مجموع نقاط الترتيب التراكمية لكل تسليماته. يظهر كشارة بجانب الاسم في الإحصائيات وقائمة الأعضاء وبطاقة المهمة، وفي «بطاقة الأداء» تشوف مستواك مع شريط يوضح كم باقي للمستوى اللي بعده.'},
+ {id:'n75b',at:1796900000057,aud:'admin',t:'🏅 إعداد مستويات الأعضاء',d:'في «الإعدادات» بطاقة «مستويات الأعضاء»: تشغّل المستويات أو توقفها، وتحدد من يشوف الشارة (الجميع، أو صاحبها والإدارة فقط)، وتعدّل اسم كل مستوى ورمزه وحدّه الأدنى من النقاط، وتضيف أو تحذف مستويات (حتى 12). اضغط «حفظ المستويات» بعد التعديل، و«الافتراضي» يرجّع القائمة الأصلية (مبتدئ 0، نشط 30، متقدم 100، خبير 250، أسطورة 600). النقاط المحسوبة هي نقاط الترتيب (حسب مصدر التقييم اللي اخترته في إعدادات الإحصائيات)، مو رصيد المتجر.'},
  {id:'n74',at:1796900000056,aud:'admin',t:'💡 اقتراح مدة المهمة',d:'في ✏️ تعديل أي مهمة قسم «اقتراح مدة المهمة» (للمالك فقط): يحسب متوسط وقت التسليم الفعلي في آخر 10 تسليمات، ويعرض لك المتوسط وأقصر وأطول تسليم وعدد المتأخر، ويقترح مدة أنسب (المتوسط + هامش 20% مقرّبًا). تقدر تعدّل القيمة ثم تضغط «تطبيق المقترح» فتتغيّر مدة كل عضو في المهمة. يحتاج 3 تسليمات مسجّلة على الأقل، وما يُقترح لمهام «يوم وساعة التسليم». ويُسجَّل التطبيق في سجل الإدارة.'},
  {id:'n73',at:1796900000055,aud:'admin',t:'📘 دليل المهمة عند إنشاء المهمة',d:'نموذج «مهمة جديدة» صار فيه حقل «دليل المهمة» وصورة اختيارية تحت الوصف، فتضيف التعليمات من أول ما تنشئ المهمة بدل ما ترجع لزر «تعديل». وتقدر دائمًا تعدّل الدليل أو تحذفه بعدين من ✏️ تعديل. الأجهزة تحتاج «تحديث التطبيق» عشان تاخذ التعديل.'},
  {id:'n73b',at:1796900000055,aud:'sup',t:'📘 دليل المهمة عند إنشاء المهمة',d:'إذا تنشئ مهام، نموذج «مهمة جديدة» فيه الحين حقل «دليل المهمة» وصورة اختيارية تحت الوصف. تظهر لصاحب الدور في بطاقة المهمة. الأجهزة تحتاج «تحديث التطبيق» عشان تاخذ التعديل.'},
@@ -1656,7 +1658,7 @@ function perfHTML(uid){
   const hf=h=>{try{return new Date(2000,0,1,h).toLocaleTimeString('ar',{hour:'numeric',hour12:true})}catch(e){return h+':00'}};
   const sk=u.streak||{};
   return `<div class="card cur"><div class="top"><b>📇 بطاقة أداء ${esc(nm(uid))}</b></div>
-  <div class="tabs" style="margin:8px 0">${['w','m','all'].map(k=>`<button class="${pcPer===k?'on':''}" data-a="pcper" data-k="${k}">${lab[k]}</button>`).join('')}</div>
+  ${lvPerfHTML(uid)}<div class="tabs" style="margin:8px 0">${['w','m','all'].map(k=>`<button class="${pcPer===k?'on':''}" data-a="pcper" data-k="${k}">${lab[k]}</button>`).join('')}</div>
   ${n?`<div class="mu">مراحل مكتملة: <b>${n}</b> · في الوقت: <b>${pct}%</b> · متوسط التقييم: <b>${av?av.toFixed(1)+' ★':'—'}</b></div>
   <div class="mu">🔥 الالتزام المتتالي الآن: <b>${sk.cur||0}</b> · أفضل رقم: <b>${sk.best||0}</b></div>
   <div style="margin-top:8px"><b>💪 نقاط القوة</b></div>${strengths.length?strengths.map(s=>`<div class="mu">${esc(s.k)} — ${'★'.repeat(Math.round(s.a))} (${s.a.toFixed(1)} من ${s.n} تقييم)</div>`).join(''):'<div class="mu">لا توجد بنود بمستوى مرتفع بعد (3.5 نجمة فأكثر)</div>'}
@@ -1768,6 +1770,29 @@ function durSuggestHTML(t){
   }
   return `<div class="mu" style="margin-top:8px"><b>💡 اقتراح مدة المهمة</b></div>${body}`;
 }
+// ===== مستويات الأعضاء: تُحسب من مجموع نقاط الترتيب التراكمية وتظهر كشارة بجانب الاسم =====
+const LV_DEF=[{e:'🌱',n:'مبتدئ',m:0},{e:'⚡',n:'نشط',m:30},{e:'🚀',n:'متقدم',m:100},{e:'🏅',n:'خبير',m:250},{e:'👑',n:'أسطورة',m:600}];
+const lvList=()=>{const a=Array.isArray(cfg.levels)&&cfg.levels.length?cfg.levels:LV_DEF;return a.map(x=>({e:String((x&&x.e)||'').slice(0,4),n:String((x&&x.n)||'').slice(0,20),m:Math.max(0,+(x&&x.m)||0)})).sort((a,b)=>a.m-b.m)};
+let lvMk={at:0,map:{}},lvDraft=null;
+function lvPts(uid){
+  if(Date.now()-lvMk.at>3000){const m={};statsRange(0,Infinity).forEach(r=>{m[r.u.id]=r.pts});lvMk={at:Date.now(),map:m}}
+  return lvMk.map[uid]||0;
+}
+function lvInfo(uid){const pts=lvPts(uid),l=lvList();let i=0;l.forEach((x,k)=>{if(pts>=x.m)i=k});return {pts,lv:l[i],next:l[i+1]||null}}
+const lvShow=uid=>{const u=U(uid);if(!u||u.role!=='member'||cfg.lvlOn===false||!me)return false;return (cfg.lvlVis||'all')==='all'||uid===me.id||me.role==='admin'||me.role==='sup'};
+const lvBadge=uid=>{if(!lvShow(uid))return '';const x=lvInfo(uid).lv;return ` <span class="badge">${esc(x.e)} ${esc(x.n)}</span>`};
+function lvPerfHTML(uid){
+  if(!lvShow(uid))return '';
+  const x=lvInfo(uid),nx=x.next,pct=nx?Math.max(0,Math.min(100,Math.round(100*(x.pts-x.lv.m)/Math.max(1,nx.m-x.lv.m)))):100;
+  return `<div class="card" style="margin:8px 0"><div class="top"><b>${esc(x.lv.e)} ${uid===(me&&me.id)?'مستواك':'المستوى'}: ${esc(x.lv.n)}</b><span class="badge">⭐ ${x.pts} نقطة ترتيب تراكمية</span></div><div style="height:8px;background:var(--bd);border-radius:6px;margin:8px 0"><div style="width:${pct}%;height:8px;background:var(--ac);border-radius:6px"></div></div><div class="mu">${nx?'باقي '+(Math.ceil((nx.m-x.pts)*10)/10)+' نقطة للوصول إلى «'+esc(nx.e)+' '+esc(nx.n)+'»':'وصلت لأعلى مستوى 🎉'}</div></div>`;
+}
+const lvCur=()=>lvDraft||lvList().map(x=>({...x}));
+function levelsCfgHTML(){
+  if(!me||me.role!=='admin')return '';
+  const l=lvCur(),on=cfg.lvlOn!==false,vis=cfg.lvlVis||'all';
+  return `<div class="card"><h3>🏅 مستويات الأعضاء</h3><div class="mu">يُحسب مستوى كل عضو من مجموع نقاط الترتيب التراكمية (كل تسليماته السابقة: مجموع النجوم + التسليمات في الوقت)، ويظهر كشارة بجانب اسمه. أنت تحدد اسم كل مستوى ورمزه والحد الأدنى من النقاط للوصول له.</div><div class="tabs" style="margin:8px 0"><button class="${on?'on':''}" data-a="cfg" data-k="lvlOn" data-v="1">مفعّلة</button><button class="${on?'':'on'}" data-a="cfg" data-k="lvlOn" data-v="0">متوقفة</button></div><div class="mu">من يشوف الشارة:</div><div class="tabs" style="margin:6px 0 10px"><button class="${vis==='all'?'on':''}" data-a="cfg" data-k="lvlVis" data-v="all">الجميع</button><button class="${vis==='own'?'on':''}" data-a="cfg" data-k="lvlVis" data-v="own">صاحبها والإدارة فقط</button></div>${l.map((x,i)=>`<div class="row"><input data-lve="${i}" value="${esc(x.e)}" maxlength="4" style="width:52px;text-align:center"><input data-lvn="${i}" value="${esc(x.n)}" maxlength="20" placeholder="اسم المستوى" style="flex:1;min-width:90px"><input type="number" min="0" data-lvm="${i}" value="${x.m}" style="width:80px"${i===0?' disabled':''}><button class="d" data-a="lvdel" data-i="${i}"${l.length>1?'':' disabled'}>✕</button></div>`).join('')}<div class="mu">الرقم = الحد الأدنى من النقاط للوصول للمستوى، والمستوى الأول يبدأ من 0.</div><div class="row"><button data-a="lvadd">+ إضافة مستوى</button><button class="p" data-a="lvsave">حفظ المستويات</button><button data-a="lvreset">↩ الافتراضي</button></div></div>`;
+}
+document.addEventListener('input',e=>{const d=(e.target&&e.target.dataset)||{};const k=d.lve!==undefined?'e':d.lvn!==undefined?'n':d.lvm!==undefined?'m':null;if(!k)return;const i=+(d.lve!==undefined?d.lve:d.lvn!==undefined?d.lvn:d.lvm);const c=lvCur();if(!c[i])return;lvDraft=c;c[i][k]=k==='m'?(+e.target.value||0):e.target.value});
 function ctl(t){
   const id=esc(t.id),act=t.status==='active';let h='';
   if(act&&can('pause'))h+=`<button data-a="pausetask" data-id="${id}">${t.pausedAt?'▶ استئناف':'⏸ إيقاف مؤقت'}</button>`;
@@ -2654,7 +2679,7 @@ function statsHTML(){
   const shareBtn=ready+(canShareRank()?'<div class="row" style="margin-bottom:10px"><button data-a="statshare">📤 مشاركة الترتيب المعروض</button></div>':'');
   return cf+statsInsightsHTML()+t3c+shareBtn+`<div class="tabs" style="margin-bottom:12px">${['w','pw','m','pm','all'].filter(statsVis).map(k=>`<button class="${per===k?'on':''}" data-a="per" data-k="${k}">${lab[k]}</button>`).join('')}</div><div class="mu" style="margin:0 2px 10px">⭐ نقاط الأداء = مجموع نجوم التقييم + عدد التسليمات في الوقت. هي للترتيب فقط، وليست رصيدك في المتجر والنقاط.</div>`+
   (rows.map((x,i)=>{const k=x.pts+'|'+x.avg.toFixed(2)+'|'+x.n;if(k!==pk){pr++;pk=k}
-    return `<div class="card${me&&x.u.id===me.id?' cur':''}"><div class="top"><b>${medal[pr-1]||pr+'.'} ${esc(nm(x.u.id))}${arr(x)}</b>${staff()||(me&&x.u.id===me.id)?`<span class="badge">⭐ ${x.pts} نقطة أداء</span>`:''}</div><div class="mu">مراحل مكتملة: ${x.n} · في الوقت: ${x.pct}%${x.lt?' · متأخرة: '+x.lt+' ('+x.ltp+'%)':''}${x.oc?' · 🎯 مهام عامة: '+x.oc:''} · متوسط النجوم: ${x.r?x.avg.toFixed(1)+' ★ ('+x.r+' تقييم)':'—'}${(x.u.streak&&x.u.streak.cur)?' · 🔥 '+x.u.streak.cur:''}</div></div>`}).join('')||'<div class="mu">لا يوجد أعضاء</div>');
+    return `<div class="card${me&&x.u.id===me.id?' cur':''}"><div class="top"><b>${medal[pr-1]||pr+'.'} ${esc(nm(x.u.id))}${lvBadge(x.u.id)}${arr(x)}</b>${staff()||(me&&x.u.id===me.id)?`<span class="badge">⭐ ${x.pts} نقطة أداء</span>`:''}</div><div class="mu">مراحل مكتملة: ${x.n} · في الوقت: ${x.pct}%${x.lt?' · متأخرة: '+x.lt+' ('+x.ltp+'%)':''}${x.oc?' · 🎯 مهام عامة: '+x.oc:''} · متوسط النجوم: ${x.r?x.avg.toFixed(1)+' ★ ('+x.r+' تقييم)':'—'}${(x.u.streak&&x.u.streak.cur)?' · 🔥 '+x.u.streak.cur:''}</div></div>`}).join('')||'<div class="mu">لا يوجد أعضاء</div>');
 }
 
 function swapBlock(t){
@@ -2693,7 +2718,7 @@ function taskCard(t){
   const ahEff=getAutoHandMs(t);
   const ahTxt=(p&&ahEff>0&&!t.pausedAt)?` · تسليم تلقائي خلال <span data-cd="${p.at+ahEff}">${fmtCd(p.at+ahEff-Date.now())}</span>`:'';
   const sts=t.pausedAt?'<span class="wr">⏸ متوقفة مؤقتًا</span>':t.rev&&t.rev.status==='pending'?'<span class="wr">📝 سلّم الشغل وبانتظار المراجعة</span>':t.rev&&t.rev.status==='back'?'<span class="wr">↩️ أُعيد للتعديل</span>':p?'<span class="wr">طلب تسليم إلى '+esc(nm(p.to))+' بانتظار الرد'+ahTxt+'</span>':sw?'<span class="wr">طلب تبديل بين '+esc(nm(sw.from))+' و'+esc(nm(sw.to))+(sw.status==='sup'?' بانتظار موافقة المشرف':' بانتظار الرد')+'</span>':er&&er.status==='pending'?'<span class="wr">طلب تسليم مبكر بانتظار الموافقة</span>':wait?'<span class="mu">لا يسلّم قبل '+((t.handoffDay!==undefined&&t.handoffDay!==null?weekLabel(t.handoffDay,t.handoffTime):t.handoffAt?when(t.handoffAt):dur(t.startedAt+t.minMs-Date.now())))+'</span>':'<span class="mu">لم يطلب التسليم بعد</span>';
-  const cur=sch?`<div class="st"><span>⏰</span><b>تبدأ ${when(t.startAt)}</b>${can('tcreate')?`<button class="p" data-a="tstart" data-id="${id}">ابدأ الآن</button>`:''}</div>`:act?`<div class="st cur"><span>●</span><b>${esc(nm(t.chain[t.idx]))}</b>${timer(t)}${sts}</div>${can('force')?`<div class="row" style="margin-top:6px"><button class="p" data-a="force" data-id="${id}">${nx?'سلّمها إلى '+esc(nm(nx))+' الآن':'إنهاء المهمة'}</button></div>`:''}`:'';
+  const cur=sch?`<div class="st"><span>⏰</span><b>تبدأ ${when(t.startAt)}</b>${can('tcreate')?`<button class="p" data-a="tstart" data-id="${id}">ابدأ الآن</button>`:''}</div>`:act?`<div class="st cur"><span>●</span><b>${esc(nm(t.chain[t.idx]))}${lvBadge(t.chain[t.idx])}</b>${timer(t)}${sts}</div>${can('force')?`<div class="row" style="margin-top:6px"><button class="p" data-a="force" data-id="${id}">${nx?'سلّمها إلى '+esc(nm(nx))+' الآن':'إنهاء المهمة'}</button></div>`:''}`:'';
   const cand=users.filter(u=>u.role==='member'&&isAct(u)&&!t.chain.includes(u.id));
   const crits=getTaskCriteria(t);
   const allPeople=users.filter(u=>isAct(u));
@@ -3389,7 +3414,7 @@ function lists(){
       const mpRow=can('mperm')?`<div class="row"><button data-a="mpx" data-id="${id}">${ed['mp'+u.id]?'إغلاق الصلاحيات':'صلاحيات هذا العضو'}</button></div>`+(ed['mp'+u.id]?Object.keys(MP).map(k=>{const o=u.mp&&u.mp[k],eff=typeof o==='boolean'?o:(cfg.mp||{})[k]!==false;return `<label class="row"><input type="checkbox" data-a="mpu" data-id="${id}" data-k="${k}"${eff?' checked':''}> ${MP[k]}</label>`}).join('')+`<div class="row"><button data-a="mpr" data-id="${id}">إعادة للافتراضي</button></div>`:''):'';
       const nickEdit = can('nick') ? `<div class="row"><input data-nick="${id}" value="${esc(u.nickname||'')}" placeholder="اللقب الظاهر للعضو" style="flex:1"><button data-a="savenick" data-id="${id}">حفظ اللقب</button></div>` : '';
       const tagEdit = can('nick') ? `<div class="row"><input data-tag="${id}" value="${esc(u.tag||'')}" placeholder="🏷️ تسمية خاصة (تظهر للمالك والمشرفين فقط)" maxlength="60" style="flex:1"><button data-a="savetag" data-id="${id}">حفظ التسمية</button></div>` : '';
-      return `<div class="card"><div class="top"><b>${esc(nm(u.id))}</b><span class="mu">التقييم: ${avg(u.id)} · الرصيد: ${bal(u.id)} · 🔥 ${(u.streak||{}).cur||0}</span></div>${lowRun(u)?'<div class="rd">⚠️ آخر 3 تقييمات سيئة (نجمتان أو أقل)</div>':''}${u.away&&u.away.status==='ok'?`<div class="${isUserAwayNow(u)?'wr':'mu'}">⏸ انسحاب مؤقت معتمد (${esc(awayRangeLabel(u.away))}${u.away.fee?' · '+u.away.fee+' نقطة':''})${isUserAwayNow(u)?' — فعّال الآن':''}</div>`:''}${nickEdit}${tagEdit}${pwRow(u)}${mpRow}${(me.role==='admin'||can('pts'))?(()=>{const c=calcStreak(u.id),cs=(u.streak||{}).cur||0;return `<div class="card"><div class="mu">🔥 الالتزام الحالي: <b>${cs}</b> · المحسوب من سجل التسليمات: <b>${c.cur}</b> (أفضل ${c.best})</div><div class="row"><input type="number" min="0" data-stk="${id}" value="${cs}" style="width:80px"><button data-a="stkset" data-id="${id}">ضبط الرقم</button>${c.cur!==cs?`<button class="p" data-a="stkcalc" data-id="${id}">اعتماد المحسوب (${c.cur})</button>`:''}</div></div>`})():''}${me.role==='admin'?`<div class="row"><button data-a="promote" data-id="${id}">⬆️ ترقية إلى مشرف</button></div>`:''}<div class="row"><button data-a="pcx" data-id="${id}">${ed['pc'+u.id]?'إغلاق بطاقة الأداء':'📇 بطاقة الأداء'}</button></div>${ed['pc'+u.id]?perfHTML(u.id):''}${can('mdel')?`<div class="row"><button class="d" data-a="delu" data-id="${id}">حذف العضو</button></div>`:''}</div>`;
+      return `<div class="card"><div class="top"><b>${esc(nm(u.id))}${lvBadge(u.id)}</b><span class="mu">التقييم: ${avg(u.id)} · الرصيد: ${bal(u.id)} · 🔥 ${(u.streak||{}).cur||0}</span></div>${lowRun(u)?'<div class="rd">⚠️ آخر 3 تقييمات سيئة (نجمتان أو أقل)</div>':''}${u.away&&u.away.status==='ok'?`<div class="${isUserAwayNow(u)?'wr':'mu'}">⏸ انسحاب مؤقت معتمد (${esc(awayRangeLabel(u.away))}${u.away.fee?' · '+u.away.fee+' نقطة':''})${isUserAwayNow(u)?' — فعّال الآن':''}</div>`:''}${nickEdit}${tagEdit}${pwRow(u)}${mpRow}${(me.role==='admin'||can('pts'))?(()=>{const c=calcStreak(u.id),cs=(u.streak||{}).cur||0;return `<div class="card"><div class="mu">🔥 الالتزام الحالي: <b>${cs}</b> · المحسوب من سجل التسليمات: <b>${c.cur}</b> (أفضل ${c.best})</div><div class="row"><input type="number" min="0" data-stk="${id}" value="${cs}" style="width:80px"><button data-a="stkset" data-id="${id}">ضبط الرقم</button>${c.cur!==cs?`<button class="p" data-a="stkcalc" data-id="${id}">اعتماد المحسوب (${c.cur})</button>`:''}</div></div>`})():''}${me.role==='admin'?`<div class="row"><button data-a="promote" data-id="${id}">⬆️ ترقية إلى مشرف</button></div>`:''}<div class="row"><button data-a="pcx" data-id="${id}">${ed['pc'+u.id]?'إغلاق بطاقة الأداء':'📇 بطاقة الأداء'}</button></div>${ed['pc'+u.id]?perfHTML(u.id):''}${can('mdel')?`<div class="row"><button class="d" data-a="delu" data-id="${id}">حذف العضو</button></div>`:''}</div>`;
     }).join('')||'<div class="mu">لا يوجد أعضاء</div>');
 
     put('#sups',users.filter(u=>u.role==='sup'||(u.role==='admin'&&u.id===me.id)).map(u=>`<div class="card"><div class="top"><b>${esc(nm(u.id))}</b><span class="badge">${u.role==='admin'?'مالك':'مشرف'}</span></div><div class="row"><input data-sn="${esc(u.id)}" value="${esc(u.name)}" placeholder="الاسم" style="flex:1;min-width:110px"><input data-snk="${esc(u.id)}" value="${esc(u.nickname||'')}" placeholder="اللقب" style="flex:1;min-width:110px"><button class="p" data-a="savesup" data-id="${esc(u.id)}">حفظ الاسم واللقب</button></div>${u.role==='sup'?fsec('sp_'+u.id,'🔐 الصلاحيات',Object.keys(PERMS).map(k=>`<label class="row"><input type="checkbox" data-a="perm" data-id="${esc(u.id)}" data-k="${k}"${effPerm(u,k)?' checked':''}> ${PERMS[k]}</label>`).join('')+`<div class="row"><span class="mu">أقصى نقاط في كل تعديل (0 = بلا حد):</span><input type="number" min="0" data-lim="${esc(u.id)}" value="${(u.perms||{}).ptsMax||0}" style="width:90px"></div>`,false)+fsec('sb_'+u.id,'💰 الرصيد والتعبئة التلقائية',`<div class="row"><span class="mu">رصيد التوزيع المتبقي: <b>${u.budget==null?'بلا حد':u.budget}</b></span><input type="number" min="0" data-bg="${esc(u.id)}" placeholder="الكمية" style="width:90px"><button class="p" data-a="bgadd" data-id="${esc(u.id)}">إضافة للرصيد</button><button data-a="bgset" data-id="${esc(u.id)}">تعيين</button>${u.budget!=null?`<button data-a="bgoff" data-id="${esc(u.id)}">إلغاء الحد</button>`:''}</div>${(()=>{const au=u.auto&&u.auto.amt>0?u.auto:null;return `<div class="row"><span class="mu">🔁 تعبئة تلقائية:</span><input type="number" min="1" data-ba="${esc(u.id)}" value="${au?au.amt:''}" placeholder="نقاط" style="width:75px"><select data-bp="${esc(u.id)}" style="width:105px"><option value="d"${au&&au.per==='d'?' selected':''}>كل يوم</option><option value="w"${au&&au.per!=='m'&&au.per!=='d'||!au?' selected':''}>كل أسبوع</option><option value="m"${au&&au.per==='m'?' selected':''}>كل شهر</option></select><input type="number" min="0" data-bc="${esc(u.id)}" value="${au&&au.cap?au.cap:''}" placeholder="السقف" style="width:75px"><button class="p" data-a="bgauto" data-id="${esc(u.id)}">${au?'تحديث':'تفعيل'}</button>${au?`<button data-a="bgautooff" data-id="${esc(u.id)}">إيقاف</button>`:''}</div><div class="mu">${au?'مفعّلة: +'+au.amt+' '+perL(au.per)+(au.cap?' (لا يتجاوز الرصيد '+au.cap+')':'')+' · الإضافة التالية '+when(nextAuto(au)):'السقف اختياري (فارغ = بلا سقف). تحتاج رصيدًا محددًا للمشرف أولاً، وتقدر تضيف يدويًا بأي وقت بزر «إضافة للرصيد».'}</div>`})()}`,false):'<div class="mu">كل الصلاحيات</div>'}${pwRow(u)}${u.role==='sup'?`<div class="row"><button class="d" data-a="delsup" data-id="${esc(u.id)}">حذف المشرف</button><button data-a="demote" data-id="${esc(u.id)}">⬇️ تخفيض لعضو</button></div>`:''}</div>`).join(''));
@@ -3410,7 +3435,7 @@ function lists(){
     );
 
     put('#settings',
-      adminCfgHTML()+(can('mperm')?`<div class="card"><h3>صلاحيات الأعضاء (الافتراضية للجميع)</h3>${Object.keys(MP).map(k=>`<label class="row"><input type="checkbox" data-a="mpg" data-k="${k}"${(cfg.mp||{})[k]!==false?' checked':''}> ${MP[k]}</label>`).join('')}<div class="mu">لتخصيص عضو معيّن افتح بطاقته من قسم الأعضاء.</div></div>`:'') +
+      adminCfgHTML()+levelsCfgHTML()+(can('mperm')?`<div class="card"><h3>صلاحيات الأعضاء (الافتراضية للجميع)</h3>${Object.keys(MP).map(k=>`<label class="row"><input type="checkbox" data-a="mpg" data-k="${k}"${(cfg.mp||{})[k]!==false?' checked':''}> ${MP[k]}</label>`).join('')}<div class="mu">لتخصيص عضو معيّن افتح بطاقته من قسم الأعضاء.</div></div>`:'') +
       `<div class="card"><h3>بنود التقييم</h3><div class="mu">لها خانة مستقلة: تبويب ⭐ التقييم، وكل مهمة لها بنودها الخاصة.</div></div>`
     );
   }else{
@@ -4170,7 +4195,7 @@ document.addEventListener('click',async e=>{
     }
     else if(a==='per'){per=d.k;if(d.go){tab=d.go}}
     else if(a==='rkhide'){storeSet(d.k,'1')}
-    else if(a==='cfg'){const val=(d.k==='statsSrc'||d.k==='statsSort'||d.k==='statsMin'||d.k==='statsVisCur'||d.k==='statsVisPrev'||d.k==='shTop'||d.k==='cardTop'||d.k==='homeTop'||d.k==='shWho'||d.k==='penReqImg'||d.k==='ratNotif'||d.k==='chalMode')?(['statsMin','shTop','cardTop','homeTop'].includes(d.k)?(+d.v||0):d.v):d.v!==undefined?(d.v==='1'||d.v==='true'):b.checked;await db.doc('cfg/main').set({[d.k]:val},{merge:true})}
+    else if(a==='cfg'){const val=(d.k==='statsSrc'||d.k==='statsSort'||d.k==='statsMin'||d.k==='statsVisCur'||d.k==='statsVisPrev'||d.k==='shTop'||d.k==='cardTop'||d.k==='homeTop'||d.k==='shWho'||d.k==='penReqImg'||d.k==='ratNotif'||d.k==='chalMode'||d.k==='lvlVis')?(['statsMin','shTop','cardTop','homeTop'].includes(d.k)?(+d.v||0):d.v):d.v!==undefined?(d.v==='1'||d.v==='true'):b.checked;await db.doc('cfg/main').set({[d.k]:val},{merge:true})}
     else if(a==='prate'){
       const t=tasks.find(x=>x.id===d.t),i=+d.i,e0=t&&t.history[i];if(!e0)return toast('تعذّر إيجاد هذا التقييم، حدّث التطبيق وجرّب مرة ثانية');
       const adm=me.role==='admin';if(e0.to!==me.id&&!adm)return toast('هذا التقييم ليس لك: التقييم لمن سلّمك المهمة فقط');
@@ -4222,6 +4247,21 @@ document.addEventListener('click',async e=>{
     }
     else if(a==='ted'){ed[d.id]=!ed[d.id]}
     else if(a==='tedpanel'){ed['x'+d.id]=!ed['x'+d.id]}
+    else if(a==='lvadd'){const c=lvCur();if(c.length>=12)return toast('الحد الأقصى 12 مستوى');lvDraft=c;c.push({e:'⭐',n:'مستوى جديد',m:(c.length?Math.max(...c.map(x=>+x.m||0)):0)+100});render()}
+    else if(a==='lvdel'){const c=lvCur();if(c.length<=1)return;c.splice(+d.i,1);c[0].m=0;lvDraft=c;render()}
+    else if(a==='lvreset'){lvDraft=LV_DEF.map(x=>({...x}));render();toast('تم تحميل المستويات الافتراضية، اضغط «حفظ المستويات» لاعتمادها')}
+    else if(a==='lvsave'){
+      if(!me||me.role!=='admin')return;
+      const c=lvCur().map(x=>({e:String(x.e||'').trim().slice(0,4),n:String(x.n||'').trim().slice(0,20),m:Math.max(0,Math.round((+x.m||0)*10)/10)}));
+      if(!c.length)return toast('أضف مستوى واحدًا على الأقل');
+      if(c.some(x=>!x.n))return toast('اكتب اسمًا لكل مستوى');
+      c.sort((a,b)=>a.m-b.m);c[0].m=0;
+      if(c.some((x,i)=>i&&x.m<=c[i-1].m))return toast('الحدود لازم تكون مختلفة ومرتبة تصاعديًا');
+      await db.doc('cfg/main').set({levels:c},{merge:true});
+      lvDraft=null;lvMk={at:0,map:{}};
+      audit('cfg','عدّل مستويات الأعضاء ('+c.length+' مستويات)');
+      toast('تم حفظ المستويات');
+    }
     else if(a==='tdursug'){
       const t=tasks.find(x=>x.id===d.id);if(!t||!me||me.role!=='admin')return;
       const du=Math.round((+((fi('data-tsgv',d.id)||{}).value)||0)*(+((fi('data-tsgu',d.id)||{}).value)||36e5));
