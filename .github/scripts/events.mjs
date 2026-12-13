@@ -54,6 +54,33 @@ const ratHit = (x, m) => {
   return m.includes('all') || (m.includes('low') && rn < 5 - 1e-9) || (m.includes('drop') && ro > 0 && rn < ro - 1e-9);
 };
 
+
+// ===== تنبيه «أنت التالي»: يحدد التالي في السلسلة (نفس منطق route() في index.html بدون التبديلات المؤجلة) =====
+const awayNow = (u, now) => !!(u && u.away && u.away.status === 'ok' && u.away.fromMs && u.away.toMs && now >= u.away.fromMs && now <= u.away.toMs);
+export function nextHolder(t, byId, now) {
+  const n = t.chain.length;
+  if (n < 2) return null;
+  const sk = { ...(t.skip || {}) }, csk = { ...(t.cycleSkip || {}) };
+  const cur = t.chain[t.idx];
+  let ch = t.chain, i = t.idx;
+  for (let step = 0; step < n * 2 + 2; step++) {
+    i++;
+    if (i >= ch.length) {
+      if (!t.loop) return null;
+      if ((t.nsw || []).length) return null; // تبديلات مؤجلة عند بداية الدورة الجديدة: لا نخمّن
+      i = 0; Object.keys(csk).forEach(k => delete csk[k]);
+      if (t.base) ch = t.base;
+    }
+    const u = ch[i];
+    if (u === cur) return null;
+    if (awayNow(byId.get(u), now)) continue;
+    if (csk[u]) continue;
+    if ((sk[u] || 0) > 0) { sk[u]--; continue; }
+    return u;
+  }
+  return null;
+}
+
 export function buildEvents(users, tasks, cfg, now, once = [], audits = []) {
   const ev = [];
   const act = users.filter(isAct);
@@ -81,6 +108,17 @@ export function buildEvents(users, tasks, cfg, now, once = [], audits = []) {
       if (l !== null && !revWait(t) && l < 0) push(curId, 'o' + sid, 'تأخرت في مهمة: ' + t.title, 'o' + t.id, 'time');
     } else if (l !== null && !revWait(t) && l < 0) {
       for (const s of staff) push(s.id, 'o' + sid, 'تأخر ' + nameOf(cur) + ' في مهمة: ' + t.title, 'o' + t.id, 'time');
+    }
+
+    // تنبيه مسبق «أنت التالي» قبل وصول الدور بوقت يحدده المالك (cfg.nextMin بالدقائق، 0 = إيقاف، الافتراضي 60)
+    const nxMin = +(cfg.nextMin ?? 60);
+    if (nxMin > 0 && l !== null && l > 0 && !t.pausedAt && !revWait(t) && cur) {
+      const lead = Math.min(nxMin * 60000, t.durMs / 2);
+      if (l <= lead) {
+        const nid = nextHolder(t, byId, now), nu = nid && byId.get(nid);
+        if (nu && isAct(nu) && !isStaff(nu))
+          push(nid, 'nx' + sid + ':' + nid, '⏳ أنت التالي في «' + t.title + '»: دورك يبدأ خلال نحو ' + dur(l) + ' (أو أبكر لو سلّم ' + nameOf(cur) + ' قبل). جهّز نفسك.', 'nx' + t.id, 'time');
+      }
     }
 
     if (t.pending && t.pending.to && isAct(byId.get(t.pending.to) || {}))
