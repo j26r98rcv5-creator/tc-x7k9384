@@ -20,4 +20,5 @@ jobs:
       - run: npm install --no-save firebase-admin@12
       - run: node .github/scripts/send-push.mjs
         env:
+          TZ: Asia/Riyadh
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
