@@ -437,6 +437,8 @@ function canSeeCrit(c, u){
   return false;
 }
 
+const critTag=c=>!c?'':(c.id==='main'?'⭐ '+c.name+' (عام)':'🎯 بند: '+c.name);
+const critChip=c=>`<span style="display:inline-block;padding:2px 10px;border-radius:10px;font-weight:700;background:rgba(127,127,127,.18)">${esc(critTag(c))}</span>`;
 function canRateCrit(c, u, mode){
   if(!u)return false;
   if(u.role==='admin')return true;
@@ -767,6 +769,7 @@ function onceAlerts(){
 // ===== المميزات الجديدة (aud: member | sup | admin | all) =====
 let newsAll=false,newsDocs=[],newsEd=null;
 const NEWS=[
+ {id:'n87',at:1796900000069,aud:'all',t:'🏷 توضيح التقييم العام وتقييم كل بند',d:'في التقييمات صار اسم التقييم يظهر بشكل واضح: «⭐ التقييم العام (عام)» للتقييم العام، و«🎯 بند: اسم البند» لأي بند ثاني. ينطبق على تبويب التقييمات (المطلوب منك، اللي قيّمته، اللي وصلك) وعلى قسم التقييم داخل بطاقة المهمة وعلى قائمة «تقييمات باقية عليك» في الرئيسية. الأجهزة تحتاج «تحديث التطبيق» عشان تاخذ التعديل.'},
  {id:'n86',at:1796900000068,aud:'all',t:'🧹 إخفاء تكرار «يبدأ بعد» في الرئيسية',d:'في المهام المفعّلة بالرئيسية، إذا كان تسليم المهمة في يوم وساعة محددة، كان يظهر سطرين بنفس المعلومة: «⏳ يبدأ بعد…» و«🔒 ما يقدر يسلّم قبل…». الحين يظهر سطر «🔒 ما يقدر يسلّم قبل» فقط، وأول ما يحين وقت التسليم يظهر عدّاد الوقت ويبدأ الحساب.'},
  {id:'n85',at:1796900000067,aud:'all',t:'📋 تقرير شهري قابل للمشاركة',d:'في الإحصائيات بجانب زر مشاركة الترتيب صار فيه زر «تقرير شهري». تختار الشهر الماضي أو الحالي ثم نص أو صورة جاهزة للقروب، وفيها أفضل الأعضاء وعدد التسليمات وكم منها في الوقت ونسبة التأخير ومتوسط التقييم والإنجازات. التقرير يعرض نسبة التأخير الإجمالية فقط بدون أسماء المتأخرين.'},
  {id:'n85b',at:1796900000067,aud:'admin',t:'📋 التقرير الشهري: الإعدادات اللي يمشي عليها',d:'زر «تقرير شهري» يظهر في الإحصائيات لمن يقدر يشارك الترتيب حسب «من يقدر يشارك الترتيب»، ويمشي على نفس إعدادات مشاركة الترتيب: عدد المراكز في «المشاركون في النص/الصورة المشاركة»، وما يظهر من الاسم أو اللقب أو التسمية الخاصة، وإظهار النقاط (للإدارة فقط). والشهر الماضي والحالي يظهران حسب خيارات «من يرى الترتيب». الإنجازات في التقرير: التسليمات والتسليمات في الوقت، ونسبة التأخير مع مقارنتها بالشهر السابق، ومتوسط التقييم، والمهام العامة المنجزة، وعدد الأعضاء بلا أي تأخير، والأكثر تسليمًا في الوقت. نسبة التأخير إجمالية بدون أسماء.'},
@@ -2930,20 +2933,20 @@ function taskCard(t){
       const stfVal = (e.ratings && e.ratings[c.id]) || (c.id==='main' ? (e.rating||0) : 0);
       const peerVal = (e.pratings && e.pratings[c.id]) || (c.id==='main' ? (e.prate||0) : 0);
       if(adm && isMemberOnly){
-        return `<div class="row" style="margin:2px 0"><span class="mu" style="min-width:130px">${esc(c.name)} <small>(${esc(critScopeSummary(c))})</small>:</span>${stars(peerVal,t.id,i,true,c.id,'prate')}${peerVal>0?`<button class="d" data-a="ratedel" data-t="${id}" data-i="${i}" data-c="${esc(c.id)}" data-p="1">🗑</button>`:''}</div>`;
+        return `<div class="row" style="margin:2px 0"><span class="mu" style="min-width:130px">${esc(critTag(c))} <small>(${esc(critScopeSummary(c))})</small>:</span>${stars(peerVal,t.id,i,true,c.id,'prate')}${peerVal>0?`<button class="d" data-a="ratedel" data-t="${id}" data-i="${i}" data-c="${esc(c.id)}" data-p="1">🗑</button>`:''}</div>`;
       }
       const rv = stfVal;
       const canStfRate = adm || (canRateCrit(c, me, 'staff') && !ratingLocked(e,c.id,false));
       const extraPeerForAdmin = (adm && peerVal > 0)
         ? ` <span class="mu">· زميل:</span>${stars(peerVal,t.id,i,true,c.id,'prate')}<button class="d" data-a="ratedel" data-t="${id}" data-i="${i}" data-c="${esc(c.id)}" data-p="1">🗑</button>`
         : '';
-      return `<div class="row" style="margin:2px 0"><span class="mu" style="min-width:130px">${esc(c.name)} <small>(${esc(critScopeSummary(c))})</small>:</span>${stars(rv,t.id,i,canStfRate,c.id)}${adm&&rv>0?`<button class="d" data-a="ratedel" data-t="${id}" data-i="${i}" data-c="${esc(c.id)}" data-p="0">🗑</button>`:(rv>0&&!adm&&!canStfRate&&canRateCrit(c,me,'staff')?'<span class="mu">🔒</span>':'')}${extraPeerForAdmin}</div>`;
+      return `<div class="row" style="margin:2px 0"><span class="mu" style="min-width:130px">${esc(critTag(c))} <small>(${esc(critScopeSummary(c))})</small>:</span>${stars(rv,t.id,i,canStfRate,c.id)}${adm&&rv>0?`<button class="d" data-a="ratedel" data-t="${id}" data-i="${i}" data-c="${esc(c.id)}" data-p="0">🗑</button>`:(rv>0&&!adm&&!canStfRate&&canRateCrit(c,me,'staff')?'<span class="mu">🔒</span>':'')}${extraPeerForAdmin}</div>`;
     }).join('');
     const peerVisibleCrits = crits.filter(c=>canSeeCrit(c,me) && ((e.pratings && e.pratings[c.id]>0) || (c.id==='main' && e.prate>0)) && !(me.role==='admin'&&c.scope==='members'));
     const peerSummary = peerVisibleCrits.length && me.role==='admin'
-      ? `<div style="width:100%"><div class="mu">تقييم الزميل${e.pby?' ('+esc(nm(e.pby))+')':''}:</div>${peerVisibleCrits.map(c=>{const pv=(e.pratings&&e.pratings[c.id])||e.prate;return `<div class="row" style="margin:2px 0"><span class="mu" style="min-width:110px">${esc(c.name)}:</span>${stars(pv,t.id,i,true,c.id,'prate')}<button class="d" data-a="ratedel" data-t="${id}" data-i="${i}" data-c="${esc(c.id)}" data-p="1">🗑</button></div>`}).join('')}${e.pnote?'<div class="mu">'+esc(e.pnote)+'</div>':''}</div>`
+      ? `<div style="width:100%"><div class="mu">تقييم الزميل${e.pby?' ('+esc(nm(e.pby))+')':''}:</div>${peerVisibleCrits.map(c=>{const pv=(e.pratings&&e.pratings[c.id])||e.prate;return `<div class="row" style="margin:2px 0"><span class="mu" style="min-width:130px">${esc(critTag(c))}:</span>${stars(pv,t.id,i,true,c.id,'prate')}<button class="d" data-a="ratedel" data-t="${id}" data-i="${i}" data-c="${esc(c.id)}" data-p="1">🗑</button></div>`}).join('')}${e.pnote?'<div class="mu">'+esc(e.pnote)+'</div>':''}</div>`
       : peerVisibleCrits.length
-      ? `<div class="mu" style="width:100%">تقييم الزميل${e.pby?' ('+esc(nm(e.pby))+')':''}: ${peerVisibleCrits.map(c=>`${esc(c.name)}: ${(e.pratings&&e.pratings[c.id])||e.prate} ★`).join(' · ')}${e.pnote?' — '+esc(e.pnote):''}</div>`
+      ? `<div class="mu" style="width:100%">تقييم الزميل${e.pby?' ('+esc(nm(e.pby))+')':''}: ${peerVisibleCrits.map(c=>`${esc(critTag(c))}: ${(e.pratings&&e.pratings[c.id])||e.prate} ★`).join(' · ')}${e.pnote?' — '+esc(e.pnote):''}</div>`
       : '';
     return `<div class="st"><b>${esc(nm(e.uid))}</b><span class="mu">${dur(e.end-e.start)}${e.late?' (تأخر)':''}</span><div style="width:100%">${critHtml||'<span class="mu">لا توجد بنود متاحة لصلاحيتك</span>'}</div>${rsnHTML(t,e,i)}${can('rate')?`<input data-n="${id}" data-i="${i}" value="${esc(e.note||'')}" placeholder="ملاحظة" style="flex:1;min-width:120px">`:`<span class="mu">${esc(e.note||'')}</span>`}${peerSummary}</div>`;
   }).join('');
@@ -3268,8 +3271,9 @@ function ratingsPanelHTML(){
     return `<div class="card${isDone?'':' cur'}">
       <div class="top">
         <b>${esc(it.t.title)}</b>
-        <span class="badge">${esc(it.label)} · ${esc(it.c.name)}</span>
+        <span class="badge">${esc(it.label)}</span>
       </div>
+      <div style="margin:6px 0">${critChip(it.c)}</div>
       <div style="margin:4px 0">👤 المُقيَّم: <b>${esc(nm(it.e.uid))}</b></div>
       <div style="margin:4px 0">✍️ المُقيِّم: <b>${esc(raterName(it,isDone))}</b></div>
       <div class="mu">${when(it.e.end)}${it.e.late?' <span class="rd">(تأخر)</span>':''}</div>
@@ -3288,7 +3292,7 @@ function ratingsPanelHTML(){
         const parts = [];
         if(sv>0) parts.push(`${'★'.repeat(sv)}${'☆'.repeat(5-sv)} (${sv}/5)`);
         if(pv>0) parts.push(`زميل: ${'★'.repeat(pv)}${'☆'.repeat(5-pv)} (${pv}/5)`);
-        return `<div class="row" style="margin:3px 0"><span class="mu" style="min-width:120px">${esc(c.name)}:</span><b class="wr">${parts.join(' · ')}</b></div>`;
+        return `<div class="row" style="margin:3px 0"><span class="mu" style="min-width:150px">${esc(critTag(c))}:</span><b class="wr">${parts.join(' · ')}</b></div>`;
       }).join('');
       return `<div class="card cur">
         <div class="top"><b>${esc(t.title)}</b><span class="mu">${when(e.end)}${e.late?' <span class="rd">(تأخر)</span>':''}</span></div>
@@ -3326,7 +3330,7 @@ function pendingRatings(){
 function pendRateHTML(PR){
   PR=PR||pendingRatings();
   if(!PR.length)return '';
-  const rows=PR.slice(0,5).map(it=>`<div class="sr"><b>${esc(it.t.title)}</b><span>${W(nm(it.e.uid))}</span><span class="mu">${esc(it.c.name)}${it.isPeer?' (تقييم زميل)':''} · ${when(it.e.end)}${it.e.late?' <span class="rd">تأخر</span>':''}</span><span style="margin-inline-start:auto">${stars(0,esc(it.t.id),it.i,true,esc(it.c.id),it.isPeer?'prate':'rate')}</span></div>`).join('');
+  const rows=PR.slice(0,5).map(it=>`<div class="sr"><b>${esc(it.t.title)}</b><span>${W(nm(it.e.uid))}</span><span class="mu">${esc(critTag(it.c))}${it.isPeer?' (تقييم زميل)':''} · ${when(it.e.end)}${it.e.late?' <span class="rd">تأخر</span>':''}</span><span style="margin-inline-start:auto">${stars(0,esc(it.t.id),it.i,true,esc(it.c.id),it.isPeer?'prate':'rate')}</span></div>`).join('');
   return `<div class="card sum"><div class="sec" id="sumRate">⭐ تقييمات باقية عليك <span class="cnt">${PR.length}</span></div>${rows}${PR.length>5?srow('⭐','عرض الكل ('+PR.length+')','ratings'):''}</div>`;
 }
 const handSt=t=>{
@@ -3639,7 +3643,7 @@ function lists(){
       if(!tCrits.length)return '';
       const pCritHtml=tCrits.map(c=>{
         const rv=(e.pratings&&e.pratings[c.id])||(c.id==='main'?(e.prate||0):0),lk=ratingLocked(e,c.id,true);
-        return `<div class="row" style="margin:2px 0"><span class="mu" style="min-width:110px">${esc(c.name)}:</span>${[1,2,3,4,5].map(v=>lk?(v<=rv?'★':'☆'):`<button class="star" data-a="prate" data-t="${esc(t.id)}" data-i="${i}" data-v="${v}" data-c="${esc(c.id)}">${v<=rv?'★':'☆'}</button>`).join('')}${lk?'<span class="mu">🔒 انتهت مدة التعديل</span>':''}</div>`;
+        return `<div class="row" style="margin:2px 0"><span class="mu" style="min-width:130px">${esc(critTag(c))}:</span>${[1,2,3,4,5].map(v=>lk?(v<=rv?'★':'☆'):`<button class="star" data-a="prate" data-t="${esc(t.id)}" data-i="${i}" data-v="${v}" data-c="${esc(c.id)}">${v<=rv?'★':'☆'}</button>`).join('')}${lk?'<span class="mu">🔒 انتهت مدة التعديل</span>':''}</div>`;
       }).join('');
       return `<div class="card"><div>قيّم <b>${esc(nm(e.uid))}</b> على «${esc(t.title)}»</div>${pCritHtml}<div class="row"><input data-pn="${esc(t.id)}" data-i="${i}" value="${esc(e.pnote||'')}" placeholder="ملاحظة (اختياري)" style="flex:1"></div></div>`;
     }).filter(Boolean).join('')||'<div class="mu">لا توجد تقييمات مطلوبة</div>');
