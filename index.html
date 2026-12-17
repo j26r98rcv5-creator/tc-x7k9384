@@ -769,6 +769,8 @@ function onceAlerts(){
 // ===== المميزات الجديدة (aud: member | sup | admin | all) =====
 let newsAll=false,newsDocs=[],newsEd=null;
 const NEWS=[
+ {id:'n95',at:1796900000077,aud:'admin',t:'🧱 تحليل نقاط الاختناق',d:'في «الإحصائيات» صار فيه قسم «🧱 تحليل نقاط الاختناق» (يفتح ويقفل) يبين أي مهمة أو عضو يبطّئ السلسلة أكثر. يرتب المهام والأعضاء حسب نسبة التأخير ثم متوسط التأخير، ويعرض لكل مهمة متوسط وقت الاحتفاظ بها مقابل مدتها، وتختار الفترة: آخر 30 يوم، آخر 90 يوم، أو كل الفترة، وفيه قسم للمهام اللي مدتها مريحة زيادة. ويكتب تحت كل حالة اقتراح حل: ترفع المدة إذا كانت ضيقة (ومعها زر «تطبيق المدة»)، أو تقلّصها إذا كانت مريحة زيادة، أو متابعة عضو يتركز عنده التأخير، أو تفعيل التسليم التلقائي. يحتاج 3 تسليمات على الأقل لكل مهمة أو عضو، ومتوسط التأخير يحسب للمهام بمدة محددة فقط. زر تطبيق المدة للمالك فقط.'},
+ {id:'n95s',at:1796900000077,aud:'sup',t:'🧱 تحليل نقاط الاختناق',d:'في «الإحصائيات» قسم «🧱 تحليل نقاط الاختناق» يرتب المهام والأعضاء حسب التأخير ومتوسطه، ويكتب اقتراح حل لكل حالة مثل تعديل المدة أو متابعة عضو متأخر. تطبيق المدة الجديدة من المالك فقط.'},
  {id:'n94',at:1796900000076,aud:'admin',t:'📌 الإعلان المثبت في الرئيسية',d:'من الإعدادات ← «📌 الإعلان المثبت» تكتب رسالة مهمة (نص حتى ٦٠٠ حرف وصورة اختيارية)، وتختار مدة الظهور (٦ ساعات، يوم، ٣ أيام، أسبوع، أو بلا نهاية)، وتضغط «نشر الإعلان». يظهر شريط «📌 إعلان من الإدارة» أعلى الرئيسية للأعضاء والمشرفين، ويبقى عندهم لين يضغط كل واحد «فهمت» فيختفي عنده هو فقط. وتشوف في نفس القسم «قرأه X من Y» مع قائمة من قرأ ووقت قراءته ومن لسه ما قرأ، وتقدر توقف الإعلان في أي وقت. نشر إعلان جديد يستبدل الحالي ويظهر للجميع من جديد، وإذا انتهت المدة يختفي تلقائيًا. أنت كمالك تشوف الإعلان في الرئيسية مع عدد من قرأه. الأجهزة تحتاج «تحديث التطبيق» عشان تاخذ التعديل.'},
  {id:'n94m',at:1796900000076,aud:'member',t:'📌 إعلانات الإدارة تثبت في الرئيسية',d:'لما ينشر المالك رسالة مهمة تظهر لك في أعلى الرئيسية بشريط «📌 إعلان من الإدارة» (وأحيانًا معها صورة)، وتبقى لين تضغط «فهمت» فتختفي عندك. المالك يعرف من قرأها. الأجهزة تحتاج «تحديث التطبيق» عشان تاخذ التعديل.'},
  {id:'n94s',at:1796900000076,aud:'sup',t:'📌 إعلانات الإدارة تثبت في الرئيسية',d:'رسائل المالك المهمة تظهر لك أعلى الرئيسية بشريط «📌 إعلان من الإدارة» وتبقى لين تضغط «فهمت»، والمالك يشوف من قرأها.'},
@@ -2963,6 +2965,61 @@ function statsInsightsHTML(){
   ${sup}</details>`;
 }
 
+/* ===== تحليل نقاط الاختناق: أي مهمة أو عضو يبطّئ السلسلة أكثر (من سجل التسليمات) مع اقتراح حل ===== */
+let btlDays=90,btlOpen=false;
+function btlData(days){
+  const from=days>0?Date.now()-days*864e5:0,T={},M={};
+  tasks.forEach(t=>(t.history||[]).forEach(e=>{
+    if(!e||e.skippedBySelf||!(+e.end>0)||e.end<from||!U(e.uid))return;
+    const wk=isWk(t),turn=+e.start>0&&e.end>e.start?e.end-e.start:0,late=!!e.late;
+    const over=(!wk&&late&&turn>0&&t.durMs>0)?Math.max(0,turn-t.durMs):0;
+    const a=T[t.id]||(T[t.id]={t,n:0,late:0,over:0,turn:0,nT:0,by:{}});
+    a.n++;if(late){a.late++;a.over+=over}if(turn>0){a.turn+=turn;a.nT++}
+    const b=a.by[e.uid]||(a.by[e.uid]={n:0,late:0});b.n++;if(late)b.late++;
+    const m=M[e.uid]||(M[e.uid]={u:U(e.uid),n:0,late:0,over:0,turn:0,nT:0,tk:{}});
+    m.n++;if(late){m.late++;m.over+=over}if(turn>0){m.turn+=turn;m.nT++}
+    const k=m.tk[t.id]||(m.tk[t.id]={t,late:0});if(late)k.late++;
+  }));
+  const rank=(x,y)=>(y.late/y.n-x.late/x.n)||((y.over/Math.max(1,y.late))-(x.over/Math.max(1,x.late)))||(y.late-x.late);
+  const tl=Object.values(T).filter(x=>x.n>=3&&x.late>0).sort(rank),ml=Object.values(M).filter(x=>x.n>=3&&x.late>0).sort(rank);
+  const easy=Object.values(T).filter(x=>x.n>=3&&x.late/x.n<0.2).map(x=>({x,tp:btlTaskTip(x)})).filter(o=>o.tp.ms>0&&o.tp.ms<o.x.t.durMs).sort((a,b)=>(b.x.t.durMs-b.tp.ms)-(a.x.t.durMs-a.tp.ms));
+  return {tl,ml,easy,total:Object.values(T).reduce((a,x)=>a+x.n,0)};
+}
+function btlTaskTip(x){
+  const t=x.t,wk=isWk(t),rate=x.late/x.n,avgT=x.nT?x.turn/x.nT:0,d=durStats(t);
+  let tip='',ms=0;
+  const top=Object.entries(x.by).sort((a,b)=>b[1].late-a[1].late)[0];
+  if(rate>=0.4){
+    if(top&&top[1].late>=2&&top[1].late>=0.6*x.late)tip=`التأخير يتركز عند ${nm(top[0])} (${top[1].late} من ${x.late} تأخير). تابع معه أو بدّل ترتيبه في السلسلة.`;
+    else if(wk)tip='المهمة بيوم وساعة تسليم محددين وتتأخر كثير: راجع الموعد أو فعّل التسليم التلقائي.';
+    else if(t.durMs>0&&avgT>=0.9*t.durMs&&d.sug&&d.sug>t.durMs){ms=d.sug;tip=`المدة ضيقة: الأعضاء يستهلكون تقريبًا كل الوقت. ارفعها إلى ${dur(ms)} (متوسطهم الفعلي + هامش).`}
+    else tip='تأخر متكرر رغم أن المتوسط أقل من المدة: فعّل التسليم التلقائي أو راجع التذكير قبل انتهاء الوقت.';
+  }else if(!wk&&rate<0.2&&t.durMs>0&&avgT>0&&avgT<0.5*t.durMs&&d.sug&&d.sug<t.durMs&&d.sug>=(t.minMs||0)){
+    ms=d.sug;tip=`المدة مريحة زيادة (المتوسط ${dur(avgT)} من ${dur(t.durMs)}). قلّصها إلى ${dur(ms)} عشان تتحرك السلسلة أسرع.`;
+  }
+  return {tip,ms};
+}
+function btlMemberTip(x){
+  const rate=x.late/x.n,top=Object.values(x.tk).sort((a,b)=>b.late-a.late)[0];
+  if(rate<0.4)return '';
+  if(top&&top.late>=2&&top.late>=0.6*x.late)return `تأخره يتركز في «${top.t.title}» (${top.late} من ${x.late}). راجع مدة هذه المهمة أو سبب صعوبتها عليه.`;
+  return 'تأخره متكرر في أكثر من مهمة: تواصل معه، وفكّر في تقليل مهامه أو انسحاب مؤقت إذا عنده ظرف.';
+}
+function btlHTML(){
+  if(!me||!staff())return '';
+  const D=btlData(btlDays),adm=me.role==='admin',pct=x=>Math.round(100*x.late/x.n)+'%';
+  const tabs=[[30,'آخر 30 يوم'],[90,'آخر 90 يوم'],[0,'كل الفترة']].map(([v,l])=>`<button class="${btlDays===v?'on':''}" data-a="btld" data-k="${v}">${l}</button>`).join('');
+  const tRows=D.tl.slice(0,6).map(x=>{
+    const tp=btlTaskTip(x),avgT=x.nT?x.turn/x.nT:0,ov=x.late?x.over/x.late:0;
+    return `<div class="card"><div class="top"><b>${esc(x.t.title)}</b><span class="badge">متأخر ${x.late} من ${x.n} (${pct(x)})</span></div><div class="mu">${ov>0?'متوسط التأخير: '+dur(ov)+' · ':''}${avgT>0?'متوسط وقت الاحتفاظ: '+dur(avgT)+(!isWk(x.t)&&x.t.durMs>0?' من '+dur(x.t.durMs):''):''}</div>${tp.tip?`<div class="wr" style="margin-top:4px">💡 ${esc(tp.tip)}</div>`:''}${adm&&tp.ms?`<div class="row"><button class="p" data-a="btlapply" data-id="${esc(x.t.id)}" data-ms="${tp.ms}">تطبيق المدة ${dur(tp.ms)}</button></div>`:''}</div>`;
+  }).join('')||'<div class="mu">ما فيه مهام متأخرة بشكل يستحق التحليل في هذه الفترة 🎉</div>';
+  const mRows=D.ml.slice(0,6).map(x=>{
+    const tip=btlMemberTip(x),ov=x.late?x.over/x.late:0;
+    return `<div class="card"><div class="top"><b>${esc(nm(x.u.id))}</b><span class="badge">متأخر ${x.late} من ${x.n} (${pct(x)})</span></div>${ov>0?`<div class="mu">متوسط التأخير: ${dur(ov)}</div>`:''}${tip?`<div class="wr" style="margin-top:4px">💡 ${esc(tip)}</div>`:''}</div>`;
+  }).join('')||'<div class="mu">ما فيه أعضاء متأخرين بشكل يستحق التحليل في هذه الفترة 🎉</div>';
+  const eRows=D.easy.slice(0,5).map(o=>`<div class="card"><div class="top"><b>${esc(o.x.t.title)}</b><span class="badge">متأخر ${o.x.late} من ${o.x.n}</span></div><div class="wr" style="margin-top:4px">💡 ${esc(o.tp.tip)}</div>${adm?`<div class="row"><button class="p" data-a="btlapply" data-id="${esc(o.x.t.id)}" data-ms="${o.tp.ms}">تطبيق المدة ${dur(o.tp.ms)}</button></div>`:''}</div>`).join('');
+  return `<details class="card"${btlOpen?' open':''} ontoggle="btlOpen=this.open"><summary><b>🧱 تحليل نقاط الاختناق</b></summary><div class="mu" style="margin-top:8px">يرتب المهام والأعضاء حسب نسبة التأخير ومتوسطه، ويقترح حل لكل حالة. يحسب من ${D.total} تسليم مسجّل، ويحتاج 3 تسليمات على الأقل لكل مهمة أو عضو. متوسط التأخير يخص المهام بمدة محددة (مو يوم وساعة التسليم).</div><div class="tabs" style="margin:8px 0">${tabs}</div><div class="sec">📋 المهام الأكثر تبطيئًا</div>${tRows}<div class="sec" style="margin-top:8px">👥 الأعضاء الأكثر تأخرًا</div>${mRows}${eRows?`<div class="sec" style="margin-top:8px">⏩ مهام مدتها مريحة زيادة</div>${eRows}`:''}</details>`;
+}
 function statsHTML(){
   if(!statsVis(per))per=['w','pw','m','pm','all'].find(statsVis)||'all';
   const rows=stats(per),pr0=prevRange(per),prRows=pr0?statsRange(pr0[0],pr0[1]):null,prm=prRows?rankMap(prRows):null,prA=prRows?new Set(prRows.filter(y=>y.n>0).map(y=>y.u.id)):null,lab={w:'هذا الأسبوع',pw:'الأسبوع الماضي',m:'هذا الشهر',pm:'الشهر الماضي',all:'ترتيب الفترة الحالية'},medal=['🥇','🥈','🥉'];let pr=0,pk=null;
@@ -2971,7 +3028,7 @@ function statsHTML(){
   const t3=me&&me.role==='member'?(top3Counts(12)[me.id]||0):null,t3c=t3===null?'':`<div class="card"><div class="mu">🏅 دخلت المراكز الثلاثة <b>${t3}</b> ${t3===1?'مرة':'مرات'} في آخر 12 أسبوع</div></div>`;
   const ready=['pw','pm'].map(k=>{if(!statsVis(k))return '';const r=topRanks(stats(k).filter(x=>x.n>0),topN('cardTop',3));if(!r.length)return '';const rk=rankMap(r);return `<div class="card"><div class="top"><b>🗓 ترتيب ${lab[k]} جاهز</b></div><div class="mu" style="margin:6px 0">${r.map(x=>(medal[rk[x.u.id]-1]||rk[x.u.id]+'.')+' '+esc(shN(x.u.id))).join(' · ')}</div><div class="row">${canShareRank()?`<button class="p" data-a="statshare" data-k="${k}">📤 مشاركة</button>`:''}<button data-a="per" data-k="${k}">عرض الترتيب كاملًا</button></div></div>`}).join('');
   const shareBtn=ready+(canShareRank()?'<div class="row" style="margin-bottom:10px"><button data-a="statshare">📤 مشاركة الترتيب المعروض</button>'+((statsVis('pm')||statsVis('m'))?'<button data-a="mreport">📋 تقرير شهري</button>':'')+'</div>':'');
-  return cf+statsInsightsHTML()+t3c+shareBtn+`<div class="tabs" style="margin-bottom:12px">${['w','pw','m','pm','all'].filter(statsVis).map(k=>`<button class="${per===k?'on':''}" data-a="per" data-k="${k}">${lab[k]}</button>`).join('')}</div><div class="mu" style="margin:0 2px 10px">⭐ نقاط الأداء = مجموع نجوم التقييم + عدد التسليمات في الوقت. هي للترتيب فقط، وليست رصيدك في المتجر والنقاط.</div>`+
+  return cf+statsInsightsHTML()+btlHTML()+t3c+shareBtn+`<div class="tabs" style="margin-bottom:12px">${['w','pw','m','pm','all'].filter(statsVis).map(k=>`<button class="${per===k?'on':''}" data-a="per" data-k="${k}">${lab[k]}</button>`).join('')}</div><div class="mu" style="margin:0 2px 10px">⭐ نقاط الأداء = مجموع نجوم التقييم + عدد التسليمات في الوقت. هي للترتيب فقط، وليست رصيدك في المتجر والنقاط.</div>`+
   (rows.map((x,i)=>{const k=x.pts+'|'+x.avg.toFixed(2)+'|'+x.n;if(k!==pk){pr++;pk=k}
     return `<div class="card${me&&x.u.id===me.id?' cur':''}"><div class="top"><b>${medal[pr-1]||pr+'.'} ${esc(nm(x.u.id))}${lvBadge(x.u.id)}${arr(x)}</b>${staff()||(me&&x.u.id===me.id)?`<span class="badge">⭐ ${x.pts} نقطة أداء</span>`:''}</div><div class="mu">مراحل مكتملة: ${x.n} · في الوقت: ${x.pct}%${x.lt?' · متأخرة: '+x.lt+' ('+x.ltp+'%)':''}${x.oc?' · 🎯 مهام عامة: '+x.oc:''} · متوسط النجوم: ${x.r?x.avg.toFixed(1)+' ★ ('+x.r+' تقييم)':'—'}${(x.u.streak&&x.u.streak.cur)?' · 🔥 '+x.u.streak.cur:''}</div></div>`}).join('')||'<div class="mu">لا يوجد أعضاء</div>');
 }
@@ -4607,6 +4664,17 @@ document.addEventListener('click',async e=>{
       lvDraft=null;lvMk={at:0,map:{}};
       audit('cfg','عدّل مستويات الأعضاء ('+c.length+' مستويات)');
       toast('تم حفظ المستويات');
+    }
+    else if(a==='btld'){if([0,30,90].includes(+d.k))btlDays=+d.k}
+    else if(a==='btlapply'){
+      const t=tasks.find(x=>x.id===d.id);if(!t||!me||me.role!=='admin')return;
+      const du=Math.round(+d.ms||0);
+      if(!(du>0)||isWk(t))return toast('تعذّر تطبيق المدة');
+      if((t.minMs||0)>du)return toast('المدة أقل من «أقل مدة قبل التسليم» ('+dur(t.minMs)+')، عدّل الأوقات أولًا');
+      if(!await askConfirm('تغيير مدة «'+t.title+'» من '+dur(t.durMs)+' إلى '+dur(du)+'؟'))return;
+      await db.doc('tasks/'+t.id).update({durMs:du});
+      audit('task','طبّق مدة من تحليل الاختناق على «'+t.title+'»: من '+dur(t.durMs)+' إلى '+dur(du));
+      toast('تم تطبيق المدة: '+dur(du));
     }
     else if(a==='tdursug'){
       const t=tasks.find(x=>x.id===d.id);if(!t||!me||me.role!=='admin')return;
