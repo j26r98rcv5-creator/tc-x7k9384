@@ -283,7 +283,7 @@ const $=s=>document.querySelector(s);
 
 function askConfirm(msg, opts={}){
   return new Promise(res=>{
-    const prev=document.getElementById('cmodWrap');if(prev)prev.remove();
+    const prev=document.getElementById('cmodWrap');if(prev)prev.remove();if(window._cmodRes){try{window._cmodRes(false)}catch(e){}}window._cmodRes=res;
     const wrap=document.createElement('div');wrap.id='cmodWrap';wrap.className='cmod-bg';
     const isDanger=!!opts.danger;
     wrap.innerHTML=`<div class="cmod" role="dialog" aria-modal="true">
@@ -769,6 +769,11 @@ function onceAlerts(){
 // ===== المميزات الجديدة (aud: member | sup | admin | all) =====
 let newsAll=false,newsDocs=[],newsEd=null;
 const NEWS=[
+ {id:'n91',at:1796900000073,aud:'admin',t:'🗂 فلترة وترتيب «كل الأفكار»',d:'في «اقتراح المزايا» ← «كل الأفكار» صارت الأفكار الجديدة تظهر فوق، وبعدها المنفّذة، وفي آخر القائمة المتجاهلة. وفوق القائمة أزرار فلترة: الكل، جديدة، منفّذة، متجاهلة، وعلى كل زر عدد أفكاره. وصار قسم «كل الأفكار» مفتوح تلقائيًا. الأجهزة تحتاج «تحديث التطبيق» عشان تاخذ التعديل.'},
+ {id:'n91b',at:1796900000073,aud:'sup',t:'🗂 فلترة وترتيب «كل الأفكار»',d:'في «اقتراح المزايا» الأفكار الجديدة تظهر فوق والمنفّذة والمتجاهلة تحتها، ومعها أزرار فلترة (الكل، جديدة، منفّذة، متجاهلة).'},
+ {id:'n90',at:1796900000072,aud:'all',t:'🔔 إصلاح تكرار إشعارات المهام العامة',d:'كان يوصلك إشعاران لنفس الحدث في المهام العامة (لمرة واحدة): مهمة عامة جديدة، وتسليم إنجاز ينتظر اعتماد المشرف أو المنشئ، واعتماد الإنجاز، ورفضه. الحين يوصل إشعار واحد فقط لكل حدث. الأجهزة تحتاج «تحديث التطبيق» عشان تاخذ التعديل.'},
+ {id:'n89',at:1796900000071,aud:'admin',t:'🛠 إصلاح تكرار اعتماد المراجعة',d:'كان ممكن اعتماد مراجعة المهمة أو إعادتها للتعديل يتنفّذ مرتين لو ضغطت الزر مرتين أو لو مشرفين ثانيين اعتمدوها بنفس الوقت، فتتكرر الحركة في سجل الإدارة. الحين أول اعتماد هو اللي يمشي، واللي بعده تطلع له رسالة «تمت مراجعة هذه المهمة مسبقًا». نفس الحماية أضفناها على الموافقة على التسليم المبكر، وتبديل الأدوار، والمهام المقترحة، والاعتراضات، وطلبات الانضمام، وطلبات المتجر.'},
+{id:'n89b',at:1796900000071,aud:'sup',t:'🛠 إصلاح تكرار اعتماد المراجعة',d:'إذا اعتمد مشرف ثاني نفس الطلب قبلك أو ضغطت الزر مرتين، يتنفّذ مرة واحدة فقط وتطلع لك رسالة أن الطلب تم البت فيه مسبقًا.'},
  {id:'n88',at:1796900000070,aud:'admin',t:'✨ أفكار جديدة في اقتراح المزايا',d:'أضفنا ١٦ فكرة جديدة لقسم «اقتراح المزايا» في مجالات المهام والإدارة والتحفيز والإشعارات، منها: طلب مساعدة من عضو، ومهام متسلسلة بالشرط، وقوالب المهام، وتوقّع موعد الدور، وإعلان مثبت، ووضع الصيانة، وتحليل نقاط الاختناق، وأرقام قياسية، ومبارزة بين عضوين. الأفكار اللي سبق تحديدها «تم» أو «تجاهل» تبقى على حالها.'},
 {id:'n88b',at:1796900000070,aud:'sup',t:'✨ أفكار جديدة في اقتراح المزايا',d:'إذا كانت لك صلاحية «عرض اقتراح المزايا» ستلاقي ١٦ فكرة جديدة في القسم، وتقدر تنسخها أو تحدد حالتها.'},
  {id:'n87',at:1796900000069,aud:'all',t:'🏷 توضيح التقييم العام وتقييم كل بند',d:'في التقييمات صار اسم التقييم يظهر بشكل واضح: «⭐ التقييم العام (عام)» للتقييم العام، و«🎯 بند: اسم البند» لأي بند ثاني. ينطبق على تبويب التقييمات (المطلوب منك، اللي قيّمته، اللي وصلك) وعلى قسم التقييم داخل بطاقة المهمة وعلى قائمة «تقييمات باقية عليك» في الرئيسية. الأجهزة تحتاج «تحديث التطبيق» عشان تاخذ التعديل.'},
@@ -913,7 +918,7 @@ const IDEAS=[
  {id:"i36",c:"إدارة",t:"تنبيه ضغط المهام",b:"يمنع إثقال عضو بمهام كثيرة في نفس الوقت.",h:"المالك يحدد حدًا أعلى للمهام المتزامنة، وإذا وصله العضو يظهر تنبيه للمشرف قبل إضافة مهمة له."}
 ];
 const IDEA_EPOCH=Date.UTC(2026,11,12);
-let ideaOff=0;
+let ideaOff=0,ideaFlt='all';
 const ideaPer=()=>{const v=+(cfg&&cfg.ideaPer);return v===1||v===14?v:7};
 const ideaSt=id=>((cfg&&cfg.ideaSt)||{})[id]||'open';
 const ideaPn=()=>Math.max(0,Math.floor((Date.now()-IDEA_EPOCH)/(ideaPer()*864e5)));
@@ -925,8 +930,11 @@ function ideasHTML(){
   const card=cur?`<div class="card cur"><div class="top"><b>✨ ${esc(cur.t)}</b><span class="badge">${esc(cur.c)}</span></div><div style="margin-top:6px"><b>الفايدة:</b> ${esc(cur.b)}</div><div style="margin-top:6px"><b>كيف تشتغل:</b> ${esc(cur.h)}</div><div class="row"><button class="p" data-a="ideacopy" data-k="${cur.id}">📋 نسخ الفكرة</button><button data-a="ideast" data-k="${cur.id}" data-v="done">✅ تم</button><button data-a="ideast" data-k="${cur.id}" data-v="skip">🚫 تجاهل</button><button data-a="ideanext">⏭ فكرة ثانية الحين</button></div><div class="mu">الفكرة الجاية تنزل ${nd}</div></div>`:'<div class="card"><div class="mu">خلصت الأفكار الجاهزة 🎉 تقدر ترجّع أي فكرة من «كل الأفكار» أو تطلب مني أفكار جديدة.</div></div>';
   const per_=me.role==='admin'?`<div class="card"><h3>مدة تبديل الفكرة</h3><div class="row">${[[1,'يومي'],[7,'أسبوعي'],[14,'كل أسبوعين']].map(([v,l])=>`<button class="${per===v?'p':''}" data-a="ideaper" data-v="${v}">${l}</button>`).join('')}</div></div>`:'';
   const lab={open:'جديدة',done:'✅ منفّذة',skip:'🚫 متجاهلة'};
-  const all=IDEAS.map(x=>{const s=ideaSt(x.id);return `<div class="card"><div class="top"><b>${esc(x.t)}</b><span class="badge">${lab[s]}</span></div><div class="mu">${esc(x.b)}</div><div class="row">${['open','done','skip'].filter(v=>v!==s).map(v=>`<button data-a="ideast" data-k="${x.id}" data-v="${v}">${{open:'↩️ إرجاع',done:'✅ تم',skip:'🚫 تجاهل'}[v]}</button>`).join('')}<button data-a="ideacopy" data-k="${x.id}">📋 نسخ</button></div></div>`}).join('');
-  return card+per_+fsec('ideas_all','📚 كل الأفكار ('+IDEAS.length+') — منفّذة '+st('done')+' · متجاهلة '+st('skip'),all,false);
+  const _ord={open:0,done:1,skip:2},_fl=[['all','الكل',IDEAS.length],['open','🆕 جديدة',st('open')],['done','✅ منفّذة',st('done')],['skip','🚫 متجاهلة',st('skip')]],
+    flt=`<div class="row" style="margin-bottom:8px">${_fl.map(([v,l,n])=>`<button class="${ideaFlt===v?'p':''}" data-a="ideaflt" data-k="${v}">${l} (${n})</button>`).join('')}</div>`,
+    _list=IDEAS.map((x,i)=>({x,i,s:ideaSt(x.id)})).filter(o=>ideaFlt==='all'||o.s===ideaFlt).sort((a,b)=>(_ord[a.s]-_ord[b.s])||(a.i-b.i)).map(o=>o.x);
+  const all=flt+(_list.length?'':'<div class="mu">لا توجد أفكار في هذا التصنيف</div>')+_list.map(x=>{const s=ideaSt(x.id);return `<div class="card"><div class="top"><b>${esc(x.t)}</b><span class="badge">${lab[s]}</span></div><div class="mu">${esc(x.b)}</div><div class="row">${['open','done','skip'].filter(v=>v!==s).map(v=>`<button data-a="ideast" data-k="${x.id}" data-v="${v}">${{open:'↩️ إرجاع',done:'✅ تم',skip:'🚫 تجاهل'}[v]}</button>`).join('')}<button data-a="ideacopy" data-k="${x.id}">📋 نسخ</button></div></div>`}).join('');
+  return card+per_+fsec('ideas_all','📚 كل الأفكار ('+IDEAS.length+') — جديدة '+st('open')+' · منفّذة '+st('done')+' · متجاهلة '+st('skip'),all,true);
 }
 // ===== لوحة الشرف: فائزو جوائز الأسبوع والشهر (تنبني من سجل الجوائز في pts) =====
 let fameF='all',fameLim=20;
@@ -1135,11 +1143,7 @@ function check(){
       closeBounty(b.id,'done','expired').catch(()=>{setTimeout(()=>actv.delete('boexp_'+b.id+':'+b.endsAt),300000)});
     }
     const tk=b.takers||[];
-    if(b.status==='open'&&me.role==='member'&&canSeeBounty(b,me)&&b.by!==me.id&&tk.length<b.slots&&!tk.some(x=>x.uid===me.id))onc('bo'+b.id,'مهمة عامة جديدة: '+b.title+' — '+b.pts+' نقطة');
     tk.forEach(x=>{
-      if(x.state==='review'&&(me.role==='admin'||b.by===me.id))onc('br'+b.id+x.uid+(x.doneAt||0),nm(x.uid)+' أنجز المهمة العامة: '+b.title);
-      if(x.uid===me.id&&x.state==='paid')onc('bp'+b.id+x.uid,'تم اعتماد إنجازك «'+b.title+'»'+(b.pts?' وأضيفت '+b.pts+' نقطة':''));
-      if(x.uid===me.id&&x.rej&&x.state==='taken')onc('bj'+b.id+x.uid+x.rej.at,'رُفض إنجازك «'+b.title+'»'+(x.rej.reason?': '+x.rej.reason:''),1);
     });
   });
   runAwards();
@@ -3778,14 +3782,17 @@ function lists(){
 }
 
 document.addEventListener('change',e=>{if(e.target&&e.target.dataset&&e.target.dataset.lg&&e.target.tagName==='SELECT'){lgF[e.target.dataset.lg]=e.target.value;lgF.lim=100;put('#ledgerList',ledgerHTML())}if(e.target&&e.target.id==='plA'){const u=$('#plU');if(u)u.style.display=e.target.value==='custom'?'':'none'}if(e.target&&e.target.id==='pushA'){const u=$('#pushU');if(u)u.style.display=e.target.value==='user'?'':'none'}});
+const _busyAct=new Set(),_LOCKACT=new Set(['rvok','rvback','eok','eno','swsup','swno','papp','pno','jok','jno','ook','ono','apok','apno','aok','ano','nrok','nrno','hand']);
 document.addEventListener('click',async e=>{
   const b=e.target.closest('[data-a]');if(!b||!db)return;const a=b.dataset.a,d=b.dataset;
-  const need={addu:'madd',delu:'mdel',mk:'tcreate',tstart:'tcreate',tmetasave:'tmeta',deltask:'tdelete',rate:'rate',force:'force',addsup:'own',delsup:'own',perm:'own',eok:'approve',eno:'approve',mv:'tedit',rmc:'tedit',addc:'tedit',swsup:'swap',swno:'swap',cfg:'own',saveLatePerCfg:'own',papp:'tprop',pno:'tprop',jok:'mapprove',jno:'mapprove',nrok:'nrname',nrno:'nrname',savenick:'nick',savetag:'nick',savesup:'own',copylink:'own',mpg:'mperm',mpu:'mperm',mpr:'mperm',aok:'away',ano:'away',awend:'away',ideaper:'own',ideast:'ideas',ideanext:'ideas',ideacopy:'ideas',pen:'punish',pencl:'punish',padj:'pts',saveSwapCost:'own',saveSkipCfg:'shop',addcrit:'rcrit',delcrit:'rcrit',tcadd:'rcrit',tcdel:'rcrit',tq:'tedit',ttimes:'tedit',tahsave:'tedit',saveAutoHandCfg:'own',saveVapidCfg:'own',sendPush:'push',pollcreate:'push',newsadd:'news',newssave:'news',newsdel:'news',bosave:'once',botsave:'once',botreset:'once',ownerKeep:'own',brandSave:'own',brandNoImg:'own',brandReset:'own',exp:'own',shadd:'shop',shaddq:'shop',shsave:'shop',shvis:'shop',shdel:'shop',shcatadd:'shop',shcatdel:'shop',ook:'orders',ono:'orders',ratedel:d.p==='1'?null:'rate',dfadd:'rcrit',dfdel:'rcrit',tcdef:'rcrit',bgadd:'own',bocreate:'once',bocopy:'once',bgset:'own',bgoff:'own',bgauto:'own',bgautooff:'own',turg:'tedit',trev:'tedit',season:'own',promote:'own',demote:'own',pded:'pts',pausetask:'pause',cyc:'reset',lpsave:'tedit',lppsave:'tedit',lpoff:'tedit',shimgdel:'shop',rvok:'review',rvback:'review',apok:'own',apno:'own',shclr:'shop',audclear:'own'}[a];
+  const _lk=_LOCKACT.has(a)?a+'|'+(d.id||d.k||''):'';let _own=false;
+  const need={addu:'madd',delu:'mdel',mk:'tcreate',tstart:'tcreate',tmetasave:'tmeta',deltask:'tdelete',rate:'rate',force:'force',addsup:'own',delsup:'own',perm:'own',eok:'approve',eno:'approve',mv:'tedit',rmc:'tedit',addc:'tedit',swsup:'swap',swno:'swap',cfg:'own',saveLatePerCfg:'own',papp:'tprop',pno:'tprop',jok:'mapprove',jno:'mapprove',nrok:'nrname',nrno:'nrname',savenick:'nick',savetag:'nick',savesup:'own',copylink:'own',mpg:'mperm',mpu:'mperm',mpr:'mperm',aok:'away',ano:'away',awend:'away',ideaper:'own',ideast:'ideas',ideanext:'ideas',ideacopy:'ideas',ideaflt:'ideas',pen:'punish',pencl:'punish',padj:'pts',saveSwapCost:'own',saveSkipCfg:'shop',addcrit:'rcrit',delcrit:'rcrit',tcadd:'rcrit',tcdel:'rcrit',tq:'tedit',ttimes:'tedit',tahsave:'tedit',saveAutoHandCfg:'own',saveVapidCfg:'own',sendPush:'push',pollcreate:'push',newsadd:'news',newssave:'news',newsdel:'news',bosave:'once',botsave:'once',botreset:'once',ownerKeep:'own',brandSave:'own',brandNoImg:'own',brandReset:'own',exp:'own',shadd:'shop',shaddq:'shop',shsave:'shop',shvis:'shop',shdel:'shop',shcatadd:'shop',shcatdel:'shop',ook:'orders',ono:'orders',ratedel:d.p==='1'?null:'rate',dfadd:'rcrit',dfdel:'rcrit',tcdef:'rcrit',bgadd:'own',bocreate:'once',bocopy:'once',bgset:'own',bgoff:'own',bgauto:'own',bgautooff:'own',turg:'tedit',trev:'tedit',season:'own',promote:'own',demote:'own',pded:'pts',pausetask:'pause',cyc:'reset',lpsave:'tedit',lppsave:'tedit',lpoff:'tedit',shimgdel:'shop',rvok:'review',rvback:'review',apok:'own',apno:'own',shclr:'shop',audclear:'own'}[a];
   if(need&&!can(need))return toast('ليست لديك صلاحية لهذا الإجراء');
   const mn={propose:'propose',swreq:'swap',early:'early',awayreq:'away',prate:'prate',chpw:'chpw',reqNameChange:'chname',saveMyNick:'chnick',apsend:'appeal',apsendpen:'appeal',prsend:'penreq'}[a];
   if(mn&&!mcan(mn))return toast('هذه الميزة غير متاحة لك');
 
   try{
+    if(_lk){if(_busyAct.has(_lk))return;_busyAct.add(_lk);_own=true}
     if(a==='refreshApp'){
       toast('جارٍ التحديث…');
       try{
@@ -3837,7 +3844,7 @@ document.addEventListener('click',async e=>{
       if(ex)await db.doc('users/'+ex.id).update(data);else await db.collection('users').add(data);
       lmode='in';view='';toast('تم إرسال طلبك، انتظر موافقة المشرف ثم سجّل الدخول');
     }
-    else if(a==='jok'){if(!await askConfirm('هل أنت متأكد من قبول انضمام «'+nm(d.id,{forceReal:true})+'»؟'))return;await db.doc('users/'+d.id).update({status:'ok',reason:''});audit('mem','قبل طلب انضمام '+rnm(d.id))}
+    else if(a==='jok'){if(!await askConfirm('هل أنت متأكد من قبول انضمام «'+nm(d.id,{forceReal:true})+'»؟'))return;{const u2=U(d.id);if(!u2||u2.status!=='pending')return toast('تم البت في هذا الطلب مسبقًا')}await db.doc('users/'+d.id).update({status:'ok',reason:''});audit('mem','قبل طلب انضمام '+rnm(d.id))}
     else if(a==='jno'){
       const i=[...document.querySelectorAll('[data-r]')].find(x=>x.dataset.r===d.id),r=i?i.value.trim().slice(0,300):'';
       if(r.length<2)return toast('اكتب سبب الرفض');
@@ -3940,7 +3947,7 @@ document.addEventListener('click',async e=>{
       await db.collection('tasks').add({title,desc,chain:[me.id,...chain.filter(x=>x!==me.id)],idx:0,durMs,startedAt:0,status:'proposed',history:[],log:[],pending:null,loop:false,minMs:0,proposedBy:me.id,createdAt:Date.now()});
       $('#qt').value='';if($('#qdesc'))$('#qdesc').value='';chain=[];toast('تم إرسال اقتراحك للمشرفين');
     }
-    else if(a==='papp'){const t=tasks.find(x=>x.id===d.id);if(!t||t.status!=='proposed')return;if(!await askConfirm('هل أنت متأكد من الموافقة على المهمة المقترحة «'+t.title+'» وبدئها؟'))return;await db.doc('tasks/'+t.id).update({status:'active',startedAt:Date.now()});audit('task','وافق على اقتراح المهمة «'+t.title+'»')}
+    else if(a==='papp'){const t=tasks.find(x=>x.id===d.id);if(!t||t.status!=='proposed')return;if(!await askConfirm('هل أنت متأكد من الموافقة على المهمة المقترحة «'+t.title+'» وبدئها؟'))return;{const t2=tasks.find(x=>x.id===d.id);if(!t2||t2.status!=='proposed')return toast('تم البت في هذا الاقتراح مسبقًا')}await db.doc('tasks/'+t.id).update({status:'active',startedAt:Date.now()});audit('task','وافق على اقتراح المهمة «'+t.title+'»')}
     else if(a==='pno'){
       const t=tasks.find(x=>x.id===d.id);if(!t||t.status!=='proposed')return;
       const i=[...document.querySelectorAll('[data-r]')].find(x=>x.dataset.r===d.id),r=i?i.value.trim().slice(0,300):'';
@@ -4163,6 +4170,7 @@ document.addEventListener('click',async e=>{
       if(bal(o.uid)-auHold(o.uid)<o.price)return toast('رصيد العضو لم يعد كافيًا (جزء منه محجوز لمزاد)');
       const sp=shop.find(x=>x.id===o.pid);if(sp&&+sp.stock>0&&orders.filter(x=>x.pid===sp.id&&x.status==='ok').length>=sp.stock)return toast('نفدت كمية هذا المنتج، ارفض الطلب');
       if(!await askConfirm('هل أنت متأكد من الموافقة على شراء '+nm(o.uid)+' لـ «'+o.name+'» وخصم '+o.price+' نقطة؟'))return;
+      {const o2=orders.find(x=>x.id===d.id);if(!o2||o2.status!=='pending')return toast('تم البت في هذا الطلب مسبقًا')}
       await db.doc('pts/ord_'+o.id).set({uid:o.uid,amt:-o.price,reason:'شراء: '+o.name,kind:'purchase',by:me.id,at:Date.now()});
       await db.doc('orders/'+o.id).update({status:'ok',by:me.id,decided:Date.now()});audit('shop','وافق على شراء '+rnm(o.uid)+' لـ «'+o.name+'» ('+o.price+' نقطة)');
     }
@@ -4190,13 +4198,18 @@ document.addEventListener('click',async e=>{
         const _u={rev:{...t.rev,subAt:(t.rev.subAt||t.rev.at||_now)+_dd,status:'back',reason:r,by:me.id,at:_now},startedAt:t.startedAt+_dd,log:lg(t,'rvback',me.id,h,r)};
         if(isWk(t))_u.handoffAt=taskHandoffAt(t)+_dd;
         if((t.penUntil||0)>(t.rev.at||0))_u.penUntil=t.penUntil+_dd;
-        await db.doc('tasks/'+t.id).update(_u);
+        const _cl=await db.tx('tasks/'+t.id,x=>(!x||x.status!=='active'||!x.rev||x.rev.status!=='pending'||x.rev.at!==t.rev.at)?null:JSON.parse(JSON.stringify(_u)));
+        if(!_cl)return toast('تمت مراجعة هذه المهمة مسبقًا');
         audit('rev','أعاد «'+t.title+'» إلى '+rnm(h)+' للتعديل: '+r);
       }else{
         if(!await askConfirm('هل أنت متأكد من اعتماد تسليم '+nm(h)+' في «'+t.title+'»؟'))return;
         const nx=nextOf(t),rev={...t.rev,status:'ok',by:me.id,okAt:Date.now()};
+        const _fresh=x=>(!x||x.status!=='active'||!x.rev||x.rev.status!=='pending'||x.rev.at!==t.rev.at);
+        let _cl;
+        if(!nx||nx===h)_cl=await db.tx('tasks/'+t.id,x=>_fresh(x)?null:JSON.parse(JSON.stringify({rev})));
+        else _cl=await db.tx('tasks/'+t.id,x=>_fresh(x)?null:JSON.parse(JSON.stringify({rev,pending:{to:nx,at:Date.now()},log:lg(t,'rvok',me.id,h,'')})));
+        if(!_cl)return toast('تمت مراجعة هذه المهمة مسبقًا');
         if(!nx||nx===h)await advance({...t,rev},'done');
-        else await db.doc('tasks/'+t.id).update({rev,pending:{to:nx,at:Date.now()},log:lg(t,'rvok',me.id,h,'')});
         audit('rev','اعتمد تسليم '+rnm(h)+' في «'+t.title+'»');
         toast('تم الاعتماد');
       }
@@ -4243,6 +4256,7 @@ document.addEventListener('click',async e=>{
       const r=((fi('data-apr',d.id)||{}).value||'').trim().slice(0,300);
       if(a==='apno'&&r.length<2)return toast('اكتب سبب الرفض');
       if(!await askConfirm(a==='apok'?'هل أنت متأكد من قبول اعتراض '+nm(ap.uid)+'؟':'هل أنت متأكد من رفض اعتراض '+nm(ap.uid)+'؟',{danger:a==='apno'}))return;
+      {const ap2=appeals.find(x=>x.id===d.id);if(!ap2||ap2.status!=='pending')return toast('تم البت في هذا الاعتراض مسبقًا')}
       if(a==='apok'&&d.k==='cancel'&&ap.kind==='pen'){
         const u=U(ap.uid);
         if(u){
@@ -4546,7 +4560,8 @@ document.addEventListener('click',async e=>{
     }
     else if(a==='eok'||a==='eno'){
       const t=tasks.find(x=>x.id===d.id);if(!t||!t.early||t.early.status!=='pending')return;if(!await askConfirm(a==='eok'?'هل أنت متأكد من الموافقة على التسليم المبكر؟':'هل أنت متأكد من رفض التسليم المبكر؟',{danger:a==='eno'}))return;
-      await db.doc('tasks/'+t.id).update({early:{...t.early,status:a==='eok'?'ok':'no',by:me.id},log:lg(t,a,t.chain[t.idx],me.id)});
+      const _cl=await db.tx('tasks/'+t.id,x=>(!x||!x.early||x.early.status!=='pending')?null:JSON.parse(JSON.stringify({early:{...t.early,status:a==='eok'?'ok':'no',by:me.id},log:lg(t,a,t.chain[t.idx],me.id)})));
+      if(!_cl)return toast('تم البت في هذا الطلب مسبقًا');
       audit('task',(a==='eok'?'وافق على':'رفض')+' التسليم المبكر لـ '+rnm(t.chain[t.idx])+' في «'+t.title+'»');
     }
     else if(a==='swreq'){
@@ -4568,6 +4583,7 @@ document.addEventListener('click',async e=>{
     }
     else if(a==='swsup'){
       const t=tasks.find(x=>x.id===d.id),s=t&&t.swap;if(!s||s.status!=='sup')return;if(!await askConfirm('هل أنت متأكد من الموافقة على التبديل بين '+nm(s.from)+' و'+nm(s.to)+'؟'))return;
+      { const t2=tasks.find(x=>x.id===d.id);if(!t2||!t2.swap||t2.swap.status!=='sup'||t2.swap.from!==s.from||t2.swap.to!==s.to)return toast('تم البت في هذا الطلب مسبقًا'); }
       if(!t.chain.includes(s.from)||!t.chain.includes(s.to)){await db.doc('tasks/'+t.id).update({swap:null});return toast('لم يعد التبديل ممكنًا')}
       await applySwap(t,false);audit('task','وافق على تبديل أدوار '+rnm(s.from)+' و'+rnm(s.to)+' في «'+t.title+'»');
     }
@@ -5130,6 +5146,7 @@ document.addEventListener('click',async e=>{
       await db.doc('cfg/main').set({ideaSt:{[d.k]:d.v}},{merge:true});
     }
     else if(a==='ideanext'){ideaOff++;render()}
+    else if(a==='ideaflt'){if(['all','open','done','skip'].includes(d.k)){ideaFlt=d.k;put('#ideasBox',ideasHTML())}}
     else if(a==='famef'){if(['all','w','m'].includes(d.k)){fameF=d.k;fameLim=20;put('#fameBox',fameHTML())}}
     else if(a==='famemore'){fameLim+=20;put('#fameBox',fameHTML())}
     else if(a==='ideaper'){
@@ -5452,7 +5469,7 @@ document.addEventListener('click',async e=>{
       audit('rate',(had?'غيّر':'وضع')+' تقييم '+rnm(h[ix].uid)+' في «'+t.title+'» (بند '+(critObj?critObj.name:critId)+'): '+(had?oldV+' ← ':'')+d.v+' ★ — إجمالي التقييم '+r2(entryRating(h[ix],t))+' ★',false,{k:'rate',t:t.id,i:ix,c:critId,old:oldV,nv:+d.v,ro:roAll,rn:entryRating(h[ix],t),p:false});
     }
     render();
-  }catch(err){handleDbErr(err)}
+  }catch(err){handleDbErr(err)}finally{if(_own)_busyAct.delete(_lk)}
 });
 
 document.addEventListener('change',async e=>{
