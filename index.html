@@ -769,6 +769,14 @@ function onceAlerts(){
 // ===== المميزات الجديدة (aud: member | sup | admin | all) =====
 let newsAll=false,newsDocs=[],newsEd=null;
 const NEWS=[
+ {id:'n94',at:1796900000076,aud:'admin',t:'📌 الإعلان المثبت في الرئيسية',d:'من الإعدادات ← «📌 الإعلان المثبت» تكتب رسالة مهمة (نص حتى ٦٠٠ حرف وصورة اختيارية)، وتختار مدة الظهور (٦ ساعات، يوم، ٣ أيام، أسبوع، أو بلا نهاية)، وتضغط «نشر الإعلان». يظهر شريط «📌 إعلان من الإدارة» أعلى الرئيسية للأعضاء والمشرفين، ويبقى عندهم لين يضغط كل واحد «فهمت» فيختفي عنده هو فقط. وتشوف في نفس القسم «قرأه X من Y» مع قائمة من قرأ ووقت قراءته ومن لسه ما قرأ، وتقدر توقف الإعلان في أي وقت. نشر إعلان جديد يستبدل الحالي ويظهر للجميع من جديد، وإذا انتهت المدة يختفي تلقائيًا. أنت كمالك تشوف الإعلان في الرئيسية مع عدد من قرأه. الأجهزة تحتاج «تحديث التطبيق» عشان تاخذ التعديل.'},
+ {id:'n94m',at:1796900000076,aud:'member',t:'📌 إعلانات الإدارة تثبت في الرئيسية',d:'لما ينشر المالك رسالة مهمة تظهر لك في أعلى الرئيسية بشريط «📌 إعلان من الإدارة» (وأحيانًا معها صورة)، وتبقى لين تضغط «فهمت» فتختفي عندك. المالك يعرف من قرأها. الأجهزة تحتاج «تحديث التطبيق» عشان تاخذ التعديل.'},
+ {id:'n94s',at:1796900000076,aud:'sup',t:'📌 إعلانات الإدارة تثبت في الرئيسية',d:'رسائل المالك المهمة تظهر لك أعلى الرئيسية بشريط «📌 إعلان من الإدارة» وتبقى لين تضغط «فهمت»، والمالك يشوف من قرأها.'},
+ {id:'n93',at:1796900000075,aud:'admin',t:'⚖️ وزن المهمة حسب الصعوبة',d:'صار لكل مهمة حقل «الصعوبة» (بدون، سهلة، متوسطة، صعبة): تختاره عند إنشاء المهمة، أو من بطاقة إدارة المهمة في أي وقت (أزرار الصعوبة تحت «تفعيل المراجعة»). ومن الإعدادات (قسم النقاط) تحدد معامل كل مستوى وتحفظه، والافتراضي: سهلة ×0.75، متوسطة ×1، صعبة ×1.5، وفيه مفتاح «تفعيل وزن الصعوبة» لإيقاف الميزة كلها. المعامل يُضرب في نقاط الترتيب لكل تسليم (التقييم + نقطة التسليم في الوقت)، ويظهر أثره في الإحصائيات والترتيب والمستويات وجوائز الأسبوع والشهر والملخص الأسبوعي. المهمة بدون صعوبة معاملها ×1 فما يتغير شي في مهامك الحالية. المعامل يُحفظ مع كل تسليم وقت التسليم، فتغيير الصعوبة أو المعاملات لاحقًا يسري على التسليمات القادمة فقط وما يغيّر نقاط الماضي. لا يؤثر على الأرصدة (نقاط المتجر) ولا على متوسط التقييم المعروض. الأجهزة تحتاج «تحديث التطبيق» عشان تاخذ التعديل.'},
+ {id:'n93m',at:1796900000075,aud:'member',t:'⚖️ المهام الصعبة تعطي نقاط ترتيب أكثر',d:'صار على بعض المهام شارة صعوبة (🟢 سهلة، 🟡 متوسطة، 🔴 صعبة) مع المعامل مثل «×1.5». نقاط الترتيب لتسليمك (تقييمك + التسليم في الوقت) تُضرب في هذا المعامل، فالمهمة الصعبة تفيدك في الترتيب أكثر. المهام بدون شارة محسوبة عادي. الأجهزة تحتاج «تحديث التطبيق» عشان تاخذ التعديل.'},
+ {id:'n93s',at:1796900000075,aud:'sup',t:'⚖️ وزن المهمة حسب الصعوبة',d:'إذا عندك صلاحية تعديل المهام تقدر تحدد صعوبة أي مهمة (سهلة/متوسطة/صعبة) من بطاقة إدارتها، أو عند إنشائها، ويُضرب معاملها في نقاط الترتيب للتسليمات القادمة. المعاملات يحددها المالك.'},
+ {id:'n92',at:1796900000074,aud:'member',t:'📅 توقّع موعد دورك',d:'صار يظهر لك موعد تقريبي لوصول دورك (اليوم والتاريخ والساعة) بجانب عدد اللي قبلك، في الرئيسية («قادمة إليك») وفي تبويب المهام داخل بطاقة المهمة. الموعد يُحسب من متوسط وقت تسليم آخر ٨ تسليمات فعلية في المهمة وعدد الأعضاء اللي قبلك، ولو التسليمات قليلة (أقل من ٣) يعتمد على مدة المهمة المحددة، والمهام ذات يوم التسليم الثابت تعتمد على اليوم المحدد. يتحدث تلقائيًا مع كل تسليم، وما يظهر لو المهمة متوقفة مؤقتًا أو لو الترتيب مخفي في هذه المهمة أو عندك. الأجهزة تحتاج «تحديث التطبيق» عشان تاخذ التعديل.'},
+ {id:'n92b',at:1796900000074,aud:'admin',t:'📅 توقّع موعد دورك: كيف يُحسب',d:'الميزة تنبني على «سجل التسليمات» في كل مهمة: متوسط (وقت التسليم – وقت الاستلام) لآخر ٨ تسليمات، مع وضع سقف لكل تسليم بثلاثة أضعاف مدة المهمة عشان تسليم متأخر جدًا ما يخرّب المتوسط. الموعد = الباقي على صاحب الدور الحالي + (عدد اللي قبل العضو − ١) × المتوسط. التسليمات اللي تخطّاها العضو بنفسه والتخطي التلقائي (انسحاب) ما تدخل في المتوسط. تظهر للأعضاء بنفس شرط عرض الترتيب: ما تظهر في مهمة معلّم عليها «بدون ترتيب» أو لمن أخفى الترتيب من عنده.'},
  {id:'n91',at:1796900000073,aud:'admin',t:'🗂 فلترة وترتيب «كل الأفكار»',d:'في «اقتراح المزايا» ← «كل الأفكار» صارت الأفكار الجديدة تظهر فوق، وبعدها المنفّذة، وفي آخر القائمة المتجاهلة. وفوق القائمة أزرار فلترة: الكل، جديدة، منفّذة، متجاهلة، وعلى كل زر عدد أفكاره. وصار قسم «كل الأفكار» مفتوح تلقائيًا. الأجهزة تحتاج «تحديث التطبيق» عشان تاخذ التعديل.'},
  {id:'n91b',at:1796900000073,aud:'sup',t:'🗂 فلترة وترتيب «كل الأفكار»',d:'في «اقتراح المزايا» الأفكار الجديدة تظهر فوق والمنفّذة والمتجاهلة تحتها، ومعها أزرار فلترة (الكل، جديدة، منفّذة، متجاهلة).'},
  {id:'n90',at:1796900000072,aud:'all',t:'🔔 إصلاح تكرار إشعارات المهام العامة',d:'كان يوصلك إشعاران لنفس الحدث في المهام العامة (لمرة واحدة): مهمة عامة جديدة، وتسليم إنجاز ينتظر اعتماد المشرف أو المنشئ، واعتماد الإنجاز، ورفضه. الحين يوصل إشعار واحد فقط لكل حدث. الأجهزة تحتاج «تحديث التطبيق» عشان تاخذ التعديل.'},
@@ -2113,11 +2121,51 @@ function layPanelHTML(keys,lab){
   const nav=layNavItems();
   return `<div class="card sum"><div class="sec" style="margin-top:0">🔀 ترتيب الواجهة</div><div class="mu">حرّك كل عنصر بالأسهم. الترتيب يُحفظ على هذا الجوال لحسابك فقط.</div><div class="sec">أقسام الصفحة الرئيسية</div>${keys.map((k,i)=>`<div class="sr"><span style="flex:1">${lab[k]}</span>${mv('home',k,i,keys.length)}</div>`).join('')}<div class="sec">الشريط السفلي</div>${nav.map(([k,ic,l],i)=>`<div class="sr"><span style="flex:1">${ic} ${l}</span>${mv('nav',k,i,nav.length)}</div>`).join('')}<div class="row" style="margin-top:10px"><button class="p" data-a="layedit">تم</button><button data-a="layrst">↩️ الترتيب الافتراضي</button></div></div>`;
 }
+/* ===== الإعلان المثبت في الرئيسية: رسالة من المالك (نص + صورة اختيارية + مدة) تبقى لين يضغط العضو «فهمت»، ويُعرف من قرأها ===== */
+const annDraft={txt:'',dur:'24',img:''};
+const annOf=()=>{const a=cfg&&cfg.ann;return a&&a.id&&(a.text||a.img)?a:null};
+const annLive=a=>!!a&&(!(+a.endsAt>0)||Date.now()<+a.endsAt);
+const annAud=()=>users.filter(u=>(u.role==='member'||u.role==='sup')&&isAct(u));
+const annSeenAt=(u,id)=>{const m=u&&u.annSeen;return m&&+m[id]>0?+m[id]:0};
+const annRead=a=>{if(!me||!a)return false;if(annSeenAt(me,a.id))return true;try{return storeGet('ann_'+me.id)===a.id}catch(e){return false}};
+function annHomeHTML(){
+  if(!me)return '';
+  const a=annOf();if(!annLive(a))return '';
+  const adm=me.role==='admin';
+  if(!adm&&annRead(a))return '';
+  const img=guideImgOk(a.img)?`<img src="${a.img}" style="max-width:100%;border-radius:10px;margin-top:8px" alt="">`:'';
+  const left=+a.endsAt>0?`<div class="mu" style="margin-top:6px">⏳ يظهر لمدة ${dur(a.endsAt-Date.now())}</div>`:'';
+  let foot;
+  if(adm){const aud=annAud(),rd=aud.filter(u=>annSeenAt(u,a.id)).length;foot=`<div class="mu" style="margin-top:6px">قرأه ${rd} من ${aud.length} — التفاصيل وإيقاف الإعلان من الإعدادات ← الإعلان المثبت</div>`}
+  else foot=`<div class="row" style="margin-top:8px"><button class="p" data-a="annok" data-k="${esc(a.id)}">✅ فهمت</button></div>`;
+  return `<div class="card cur" style="border-inline-start:4px solid var(--ac)"><div class="top"><b>📌 إعلان من الإدارة</b><span class="mu">${when(a.at)}</span></div><div style="white-space:pre-wrap;margin-top:6px">${esc(a.text||'')}</div>${img}${left}${foot}</div>`;
+}
+function annPrevHTML(){const i=guideImgOk(annDraft.img)?annDraft.img:'';return i?`<img src="${i}" style="max-width:100%;max-height:180px;border-radius:10px;margin:6px 0" alt=""><div class="row"><button data-a="annimgx">🗑 إزالة الصورة</button></div>`:''}
+function annAdminHTML(){
+  if(!me||me.role!=='admin')return '';
+  const a=annOf(),f=annDraft;let st='';
+  if(annLive(a)){
+    const aud=annAud(),rd=aud.filter(u=>annSeenAt(u,a.id)).sort((x,y)=>annSeenAt(y,a.id)-annSeenAt(x,a.id)),nr=aud.filter(u=>!annSeenAt(u,a.id));
+    const img=guideImgOk(a.img)?`<img src="${a.img}" style="max-width:100%;max-height:140px;border-radius:10px;margin-top:6px" alt="">`:'';
+    st=`<div class="card cur"><div class="top"><b>📌 الإعلان الحالي</b><span class="badge">قرأه ${rd.length} من ${aud.length}</span></div><div class="mu" style="white-space:pre-wrap;margin-top:6px">${esc(a.text||'')}</div>${img}<div class="mu" style="margin-top:6px">نُشر ${when(a.at)}${+a.endsAt>0?' · ينتهي بعد '+dur(a.endsAt-Date.now()):' · بلا مدة محددة'}</div><details style="margin-top:6px"><summary>✅ من قرأه (${rd.length})</summary>${rd.map(u=>`<div class="sr"><b>${esc(nm(u.id))}</b><span class="mu">${when(annSeenAt(u,a.id))}</span></div>`).join('')||'<div class="mu">ما أحد قرأه لسه</div>'}</details><details><summary>⏳ ما قرأه (${nr.length})</summary>${nr.map(u=>`<div class="sr"><b>${esc(nm(u.id))}</b></div>`).join('')||'<div class="mu">الكل قرأه 🎉</div>'}</details><div class="row"><button class="d" data-a="annstop">🗑 إيقاف الإعلان</button></div></div>`;
+  }else if(a)st='<div class="mu" style="margin-bottom:6px">انتهت مدة الإعلان السابق.</div>';
+  const durs=[['6','6 ساعات'],['24','يوم'],['72','3 أيام'],['168','أسبوع'],['0','بلا نهاية (لين توقفه)']];
+  return st+`<div class="card"><div class="mu">اكتب رسالة مهمة تظهر أعلى الرئيسية للأعضاء والمشرفين، وتبقى لين يضغط كل واحد «فهمت». نشر إعلان جديد يستبدل الحالي ويظهر للجميع من جديد.</div><div class="row"><textarea id="annTxt" rows="3" maxlength="600" placeholder="نص الإعلان" style="flex:1;width:100%">${esc(f.txt||'')}</textarea></div><div class="row"><span>مدة الظهور:</span><select id="annDur">${durs.map(([v,l])=>`<option value="${v}"${String(f.dur)===v?' selected':''}>${l}</option>`).join('')}</select></div><div class="row"><span>صورة (اختياري):</span><input type="file" id="annImg" accept="image/*"></div><div id="annPrev">${annPrevHTML()}</div><div class="row"><button class="p" data-a="annpub">📌 نشر الإعلان</button></div></div>`;
+}
+document.addEventListener('input',e=>{if(e.target&&e.target.id==='annTxt')annDraft.txt=e.target.value});
+document.addEventListener('change',async e=>{
+  const t=e.target;if(!t)return;
+  if(t.id==='annDur')annDraft.dur=t.value;
+  else if(t.id==='annImg'&&t.files&&t.files[0]){
+    try{const d=await readImg(t.files[0],720);if(d.length>350000){toast('الصورة كبيرة، اختر صورة أصغر');t.value='';return}annDraft.img=d;const pv=$('#annPrev');if(pv)pv.innerHTML=annPrevHTML()}catch(err){toast('تعذّر قراءة الصورة')}
+    t.value='';
+  }
+});
 function homeAssemble(S,role){
   const lab=HOME_LBL[role],lay=layGet(),fo=lay.fold||{};
   const keys=layApply(Object.keys(lab),lay.home,k=>k);
   const top=layEdit?layPanelHTML(keys,lab):`<div class="row" style="justify-content:space-between;margin-bottom:12px"><button data-a="layedit">🔀 ترتيب الرئيسية والشريط</button><button data-a="newsall">🆕 المميزات</button><button class="p" data-a="refreshApp">🔄 تحديث التطبيق</button></div>`;
-  return top+pollHomeHTML()+newsHomeHTML()+keys.map(k=>S[k]?`<div class="hs${(fo[k]===undefined?DEF_CL[k]:fo[k]===1)?' cl':''}" data-hs="${k}">${S[k]}</div>`:'').join('');
+  return top+annHomeHTML()+pollHomeHTML()+newsHomeHTML()+keys.map(k=>S[k]?`<div class="hs${(fo[k]===undefined?DEF_CL[k]:fo[k]===1)?' cl':''}" data-hs="${k}">${S[k]}</div>`:'').join('');
 }
 document.addEventListener('click',e=>{
   const h=e.target.closest('.fsec>.fh');
@@ -2192,6 +2240,7 @@ function shell(v){
    <label class="row"><input type="checkbox" id="tl"> تكرار السلسلة بلا نهاية (بعد آخر عضو تعود إلى الأول)</label>
    <label class="row"><input type="checkbox" id="turg"> 🔥 مهمة عاجلة (تظهر بلون أحمر وتتقدم في القائمة)</label>
    <label class="row"><input type="checkbox" id="trev"> ✅ تحتاج مراجعة واعتماد المشرف قبل انتقالها للتالي</label>
+   ${cfg.diffOn===false?'':`<div class="row"><span>⚖️ الصعوبة:</span><select id="tdiff"><option value="">بدون (عادية ×1)</option>${DIFF.map(([k,l])=>`<option value="${k}">${l} ×${fmtF(diffF(k))}</option>`).join('')}</select><span class="mu">تُضرب في نقاط الترتيب</span></div>`}
    <div class="mu">اضغط على الأعضاء بالترتيب لبناء السلسلة:</div><div id="pick"></div>
    <div class="mu">السلسلة (اضغط للإزالة):</div><div id="chain"></div>
    <hr style="border:0;border-top:1px dashed var(--bd);margin:10px 0">
@@ -2324,7 +2373,7 @@ service cloud.firestore {
       body = '<h2>سجل التغييرات الإدارية</h2><div id="auditl"></div>';
     }else if(tab==='settings'){
       body = ownCard + fh2('set_main','الإعدادات','settings') +
-             (me.role==='admin' ? fsec('set_brand','🏷️ اسم التطبيق وأيقونته',brandCard,false,true) + fsec('set_bk','نسخة احتياطية',bkCard,false,true) + fsec('set_sup','المشرفون',fsec('set_addsup','➕ إضافة مشرف',addS,false)+'<div id="sups"></div>',true,true) : '');
+             (me.role==='admin' ? fsec('set_brand','🏷️ اسم التطبيق وأيقونته',brandCard,false,true) + fsec('set_ann','📌 الإعلان المثبت',annAdminHTML(),false,true) + fsec('set_bk','نسخة احتياطية',bkCard,false,true) + fsec('set_sup','المشرفون',fsec('set_addsup','➕ إضافة مشرف',addS,false)+'<div id="sups"></div>',true,true) : '');
     }else{
       body = (can('push') ? pushForm : '') + (me.role==='admin' ? fh2('pp_app','الاعتراضات','appeals') : '') + ((can('mapprove')||can('nrname')) ? fh2('pp_join','طلبات الانضمام وتغيير الأسماء','joins') : '') +
              (can('madd') ? '<h2>إضافة عضو</h2>' + addP : '') +
@@ -2491,7 +2540,7 @@ async function advance(t,type,reason,now,opts){
   now=now||Date.now();
   const subBase=(t.rev&&t.rev.subAt)||t.pausedAt||(type==='autohand'&&t.pending&&t.pending.at)||now;
   const r=route(t),cur=t.chain[t.idx],late=subBase>taskDurationBase(t)+t.durMs;
-  const h=opts.noStats?[...(t.history||[])]:[...(t.history||[]),{uid:cur,to:r?r.uid:'',start:t.startedAt,end:now,late,...(t.hnote?{hnote:t.hnote}:{})}].slice(-250);
+  const h=opts.noStats?[...(t.history||[])]:[...(t.history||[]),{uid:cur,to:r?r.uid:'',start:t.startedAt,end:now,late,...(diffOf(t)!==1?{dw:diffOf(t)}:{}),...(t.hnote?{hnote:t.hnote}:{})}].slice(-250);
   let lgs=lg(t,type,cur,r?r.uid:'',reason);
   if(r&&r.skipped.length)lgs=[...lgs,{type:'skip',from:cur,to:'',reason:r.skipped.map(x=>nm(x)).join('، '),at:now}].slice(-50);
   const nextHandoffAt=(r&&t.handoffDay!==undefined&&t.handoffDay!==null)?nextWeekdayAt(t.handoffDay,t.handoffTime,now):0;
@@ -2660,6 +2709,24 @@ const handWait=t=>(isWk(t)||t.handoffAt>0)?taskHandoffAt(t)-Date.now():(t.starte
 const nextSlot=(t,now)=>isWk(t)?{handoffAt:nextWeekdayAt(t.handoffDay,t.handoffTime,now)}:{};
 // estimated wait for the member `ahead` places away (ahead includes the current holder)
 const etaMs=(t,ahead)=>isWk(t)?Math.max(0,handWait(t))+(ahead-1)*7*864e5:Math.max(0,left(t))+(ahead-1)*t.durMs;
+/* ---- توقّع موعد الدور: يحسب من متوسط آخر التسليمات الفعلية (أو مدة المهمة لو التاريخ قليل) وعدد اللي قبلك ---- */
+function turnAvg(t){
+  if(isWk(t))return{ms:7*864e5,n:0,wk:true};
+  const h=(t.history||[]).filter(x=>!x.skippedBySelf&&+x.start>0&&+x.end>+x.start).slice(-8);
+  if(h.length<3||!(t.durMs>0))return{ms:t.durMs||0,n:0,wk:false};
+  const cap=3*t.durMs,ms=Math.round(h.reduce((a,x)=>a+Math.min(x.end-x.start,cap),0)/h.length);
+  return{ms:Math.max(ms,60000),n:h.length,wk:false};
+}
+function expEta(t,ahead){
+  if(t.pausedAt||!(ahead>0))return null;
+  const a=turnAvg(t),now=Date.now();
+  if(a.wk)return{ts:now+etaMs(t,ahead),a};
+  const l=Math.max(0,left(t)),r=t.startedAt+a.ms-now,rem=r>0?Math.min(r,l):l/2;
+  return{ts:now+rem+(ahead-1)*a.ms,a};
+}
+const expDate=ts=>{try{return new Date(ts).toLocaleString('ar',{weekday:'long',day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})}catch(e){return ''}};
+const expShort=(t,ahead)=>{const e=expEta(t,ahead);return e?' · 📅 '+expDate(e.ts):''};
+const expLine=(t,ahead)=>{const e=expEta(t,ahead);if(!e)return '';return `<div class="mu">📅 الموعد المتوقع لدورك: <b>${expDate(e.ts)}</b> (تقريبي — ${e.a.wk?'حسب يوم التسليم المحدد':e.a.n?'من متوسط آخر '+e.a.n+' تسليمات فعلية':'من مدة المهمة المحددة'})</div>`};
 const timer=t=>{const l=left(t),th=warnThr(t),w=isWk(t)&&!t.pausedAt?handWait(t):0;if(w>0)return `<span class="wr">⏳ يبدأ بعد ${dur(w)}</span>`;return `<span class="${l<0?'rd':'wr'}">${t.pausedAt?'⏸ متوقف · ':revWait(t)?'⏸ متوقف للمراجعة · ':''}${l<0?'متأخر '+dur(l):'متبقي '+dur(l)}${!t.pausedAt&&l>=0&&th>0&&l<=th?' ⚠️ قرب انتهاء الوقت':''}</span>`};
 
 const autoHandTxt = t => {const p=t&&t.pending,ah=getAutoHandMs(t);if(!p||!(ah>0)||t.pausedAt)return '';return `<span class="wr" style="flex:0 0 100%;width:100%">⏱ تسليم تلقائي خلال <span data-cd="${p.at+ah}">${fmtCd(p.at+ah-Date.now())}</span></span>`};
@@ -2712,17 +2779,30 @@ function statsVis(p){const k=(p==='pw'||p==='pm')?'statsVisPrev':(p==='w'||p==='
 function prevOfRange(p){if(p==='w'||p==='m')return prevRange(p);const r=periodRange(p);if(!isFinite(r[0]))return null;const d=new Date(r[0]);if(p==='pw'){d.setDate(d.getDate()-7);return [d.getTime(),r[0]]}if(p==='pm')return [new Date(d.getFullYear(),d.getMonth()-1,1).getTime(),r[0]];return null}
 function stats(p){const r=periodRange(p);return statsRange(r[0],r[1])}
 const denseRanks=rows=>{let r=0,pk=null;return rows.map(x=>{const k=x.pts+'|'+x.avg.toFixed(2)+'|'+x.n;if(k!==pk){r++;pk=k}return r})};
+/* ---- وزن المهمة حسب الصعوبة: معامل يُضرب في نقاط الترتيب (التقييم + التسليم في الوقت) ---- */
+const DIFF=[['easy','🟢 سهلة',0.75],['mid','🟡 متوسطة',1],['hard','🔴 صعبة',1.5]];
+function diffF(k){
+  if(!k||cfg.diffOn===false)return 1;
+  const d=DIFF.find(x=>x[0]===k);if(!d)return 1;
+  const raw=(cfg.diffW||{})[k],v=+raw;
+  return (raw!==undefined&&raw!==null&&raw!==''&&isFinite(v)&&v>=0)?Math.min(10,v):d[2];
+}
+const diffOf=t=>diffF(t&&t.diff);
+const diffLabPlain=k=>((DIFF.find(x=>x[0]===k)||[])[1]||'').replace(/^\S+\s/,'');
+const fmtF=v=>String(Math.round(v*100)/100);
+const diffBadge=t=>{if(!t||!t.diff||cfg.diffOn===false)return '';const d=DIFF.find(x=>x[0]===t.diff);if(!d)return '';const f=diffOf(t);return ` <span class="badge">${d[1]}${f!==1?' ×'+fmtF(f):''}</span>`};
 function statsRange(from,to){
   const m={};
-  users.filter(u=>u.role==='member'&&isAct(u)).forEach(u=>{m[u.id]={u,n:0,ok:0,r:0,rs:0,oc:0}});
+  users.filter(u=>u.role==='member'&&isAct(u)).forEach(u=>{m[u.id]={u,n:0,ok:0,okw:0,r:0,rs:0,rsw:0,oc:0}});
   (typeof bounties!=='undefined'?bounties:[]).forEach(b=>(b.takers||[]).forEach(k=>{const x=m[k.uid];if(x&&k.state==='paid'&&(+k.paidAt||0)>=from&&(+k.paidAt||0)<to)x.oc++}));
   tasks.forEach(t=>(t.history||[]).forEach(e=>{
     const x=m[e.uid];if(!x||e.end<from||e.end>=to)return;
-    x.n++;if(!e.late)x.ok++;
+    const dw=(+e.dw>0)?+e.dw:1;
+    x.n++;if(!e.late){x.ok++;x.okw+=dw}
     const rv=cfg.statsSrc==='peer'?entryPeerRating(e,t):entryRating(e,t);
-    if(rv>0){x.r++;x.rs+=rv}
+    if(rv>0){x.r++;x.rs+=rv;x.rsw+=rv*dw}
   }));
-  return Object.values(m).map(x=>({...x,avg:x.r?x.rs/x.r:0,pts:Math.round((x.rs+x.ok+(cfg.statsOnce?x.oc:0))*10)/10,pct:x.n?Math.round(100*x.ok/x.n):0,lt:x.n-x.ok,ltp:x.n?Math.round(100*(x.n-x.ok)/x.n):0})).sort((a,b)=>{const mn=+(cfg.statsMin||0),ea=a.r>=mn?1:0,eb=b.r>=mn?1:0;if(ea!==eb)return eb-ea;return cfg.statsSort==='avg'?(b.avg-a.avg||b.pts-a.pts||b.n-a.n):(b.pts-a.pts||b.avg-a.avg||b.n-a.n)});
+  return Object.values(m).map(x=>({...x,avg:x.r?x.rs/x.r:0,pts:Math.round((x.rsw+x.okw+(cfg.statsOnce?x.oc:0))*10)/10,pct:x.n?Math.round(100*x.ok/x.n):0,lt:x.n-x.ok,ltp:x.n?Math.round(100*(x.n-x.ok)/x.n):0})).sort((a,b)=>{const mn=+(cfg.statsMin||0),ea=a.r>=mn?1:0,eb=b.r>=mn?1:0;if(ea!==eb)return eb-ea;return cfg.statsSort==='avg'?(b.avg-a.avg||b.pts-a.pts||b.n-a.n):(b.pts-a.pts||b.avg-a.avg||b.n-a.n)});
 }
 
 function shN(id){
@@ -2972,7 +3052,7 @@ function taskCard(t){
       : '';
     return `<div class="st"><b>${esc(nm(e.uid))}</b><span class="mu">${dur(e.end-e.start)}${e.late?' (تأخر)':''}</span><div style="width:100%">${critHtml||'<span class="mu">لا توجد بنود متاحة لصلاحيتك</span>'}</div>${rsnHTML(t,e,i)}${can('rate')?`<input data-n="${id}" data-i="${i}" value="${esc(e.note||'')}" placeholder="ملاحظة" style="flex:1;min-width:120px">`:`<span class="mu">${esc(e.note||'')}</span>`}${peerSummary}</div>`;
   }).join('');
-  return `<div class="card${t.urgent&&t.status!=='done'?' urg':''}"><div class="top"><b>${t.urgent&&t.status!=='done'?'🔥 ':''}${esc(t.title)}${t.loop?' 🔁':''}</b><span>${act?'<span class="wr">قيد التنفيذ</span>':sch?'<span class="wr">مجدولة</span>':'<span class="ok">مكتملة</span>'} ${canEd?`<button data-a="tedpanel" data-id="${id}">${open?'✖ إغلاق التعديل':'✏️ تعديل'}</button>`:''} ${can('tdelete')?`<button class="d" data-a="deltask" data-id="${id}">حذف</button>`:''}</span></div>${t.desc?`<div class="mu">${esc(t.desc)}</div>`:''}${(act&&t.chain[t.idx]===me.id)?guideView(t):''}<div class="mu">مدة كل عضو: ${dur(t.durMs)}${(t.handoffDay!==undefined&&t.handoffDay!==null||t.handoffAt)?' · التسليم متاح '+(t.handoffDay!==undefined&&t.handoffDay!==null?weekLabel(t.handoffDay,t.handoffTime):when(t.handoffAt)):t.minMs?' · أقل مدة قبل التسليم: '+dur(t.minMs):''}${t.loop?' · تتكرر بلا نهاية':''}${t.review?' · تحتاج مراجعة المشرف':''}</div><div>${t.chain.map((c,i)=>`<span class="chip${act&&i===t.idx?' cur':''}">${esc(nm(c))}</span>`).join('')}</div>${(t.nsw||[]).map(w=>`<span class="mu"> 🔁 ${w.cover?((+w.in||1)>1?'بعد '+(+w.in)+' دورات':'الدورة القادمة')+': '+esc(nm(w.hold))+' يأخذ دوره ودور '+esc(nm(w.take)):'تبديل مجدول للدورة القادمة: '+esc(nm(w.a))+' ⇄ '+esc(nm(w.b))+(w.perm?' (دائم)':'')}</span>`).join('')}${Object.keys(t.cycleSkip||{}).filter(k=>t.cycleSkip[k]).map(k=>`<span class="mu"> 🎟️ محذوف من الدورة الحالية: ${esc(nm(k))}</span>`).join('')}${Object.entries(t.skip||{}).filter(([k,v])=>v>0).map(([k,v])=>`<span class="mu"> ⏸ ${esc(nm(k))} (${v})</span>`).join('')}${open&&canEd?`<div class="card" style="margin:8px 0"><div class="mu"><b>✏️ تعديل المهمة</b></div>${can('tmeta')?`<div class="row" style="margin-top:6px"><input data-ttitle="${id}" value="${esc(t.title)}" placeholder="اسم المهمة" style="flex:1;min-width:130px"><input data-tdesc="${id}" value="${esc(t.desc||'')}" placeholder="وصف المهمة" style="flex:1;min-width:150px"><button class="p" data-a="tmetasave" data-id="${id}">حفظ الاسم والوصف</button></div>`:''}${can('tmeta')?guideEditHTML(t):''}${durSuggestHTML(t)}${(act||sch)&&can('tedit')?`<div class="mu" style="margin-top:6px"><b>⏱ الأوقات</b></div><div class="row"><span class="mu">طريقة فتح التسليم:</span><select data-tmode="${id}"><option value="duration"${(t.handoffAt||t.handoffDay!==undefined&&t.handoffDay!==null)?'':' selected'}>بعد حد أدنى بالمدة</option><option value="datetime"${(t.handoffAt||t.handoffDay!==undefined&&t.handoffDay!==null)?' selected':''}>في يوم وساعة محددين</option></select></div><div class="row" data-tminrow="${id}" style="${(t.handoffAt||t.handoffDay!==undefined&&t.handoffDay!==null)?'display:none':''}"><span class="mu">أقل مدة قبل التسليم:</span><input type="number" min="0" step="any" data-tmv="${id}" value="${tv(t.minMs)[0]}" style="width:70px"><select data-tmu="${id}">${unitOpts(tv(t.minMs)[1])}</select></div><div class="row" data-tdaterow="${id}" style="${(t.handoffAt||t.handoffDay!==undefined&&t.handoffDay!==null)?'':'display:none'}"><span class="mu">السماح بالتسليم يوم:</span><select data-thday="${id}">${weekOpts(t.handoffDay!==undefined&&t.handoffDay!==null?t.handoffDay:(t.handoffAt?new Date(t.handoffAt).getDay():new Date().getDay()))}</select><span class="mu">الساعة:</span><input type="time" data-thtime="${id}" value="${t.handoffTime||(t.handoffAt?localDT(t.handoffAt).slice(11,16):'09:00')}"><span class="mu">يتكرر أسبوعيًا لكل عضو</span></div><div class="row"><span class="mu">مدة كل عضو (بعدها يُعتبر متأخر):</span><input type="number" min="0" step="any" data-tdv="${id}" value="${tv(t.durMs)[0]}" style="width:70px"><select data-tdu="${id}">${unitOpts(tv(t.durMs)[1])}</select></div><div class="row"><button class="p" data-a="ttimes" data-id="${id}">حفظ الأوقات</button></div><div class="mu">في وضع اليوم والساعة، يتاح زر التسليم عند الموعد المحدد، ويقوم العضو بالتسليم بنفسه. مدة كل عضو تبقى كما هي.</div>
+  return `<div class="card${t.urgent&&t.status!=='done'?' urg':''}"><div class="top"><b>${t.urgent&&t.status!=='done'?'🔥 ':''}${esc(t.title)}${t.loop?' 🔁':''}${diffBadge(t)}</b><span>${act?'<span class="wr">قيد التنفيذ</span>':sch?'<span class="wr">مجدولة</span>':'<span class="ok">مكتملة</span>'} ${canEd?`<button data-a="tedpanel" data-id="${id}">${open?'✖ إغلاق التعديل':'✏️ تعديل'}</button>`:''} ${can('tdelete')?`<button class="d" data-a="deltask" data-id="${id}">حذف</button>`:''}</span></div>${t.desc?`<div class="mu">${esc(t.desc)}</div>`:''}${(act&&t.chain[t.idx]===me.id)?guideView(t):''}<div class="mu">مدة كل عضو: ${dur(t.durMs)}${(t.handoffDay!==undefined&&t.handoffDay!==null||t.handoffAt)?' · التسليم متاح '+(t.handoffDay!==undefined&&t.handoffDay!==null?weekLabel(t.handoffDay,t.handoffTime):when(t.handoffAt)):t.minMs?' · أقل مدة قبل التسليم: '+dur(t.minMs):''}${t.loop?' · تتكرر بلا نهاية':''}${t.review?' · تحتاج مراجعة المشرف':''}</div><div>${t.chain.map((c,i)=>`<span class="chip${act&&i===t.idx?' cur':''}">${esc(nm(c))}</span>`).join('')}</div>${(t.nsw||[]).map(w=>`<span class="mu"> 🔁 ${w.cover?((+w.in||1)>1?'بعد '+(+w.in)+' دورات':'الدورة القادمة')+': '+esc(nm(w.hold))+' يأخذ دوره ودور '+esc(nm(w.take)):'تبديل مجدول للدورة القادمة: '+esc(nm(w.a))+' ⇄ '+esc(nm(w.b))+(w.perm?' (دائم)':'')}</span>`).join('')}${Object.keys(t.cycleSkip||{}).filter(k=>t.cycleSkip[k]).map(k=>`<span class="mu"> 🎟️ محذوف من الدورة الحالية: ${esc(nm(k))}</span>`).join('')}${Object.entries(t.skip||{}).filter(([k,v])=>v>0).map(([k,v])=>`<span class="mu"> ⏸ ${esc(nm(k))} (${v})</span>`).join('')}${open&&canEd?`<div class="card" style="margin:8px 0"><div class="mu"><b>✏️ تعديل المهمة</b></div>${can('tmeta')?`<div class="row" style="margin-top:6px"><input data-ttitle="${id}" value="${esc(t.title)}" placeholder="اسم المهمة" style="flex:1;min-width:130px"><input data-tdesc="${id}" value="${esc(t.desc||'')}" placeholder="وصف المهمة" style="flex:1;min-width:150px"><button class="p" data-a="tmetasave" data-id="${id}">حفظ الاسم والوصف</button></div>`:''}${can('tmeta')?guideEditHTML(t):''}${durSuggestHTML(t)}${(act||sch)&&can('tedit')?`<div class="mu" style="margin-top:6px"><b>⏱ الأوقات</b></div><div class="row"><span class="mu">طريقة فتح التسليم:</span><select data-tmode="${id}"><option value="duration"${(t.handoffAt||t.handoffDay!==undefined&&t.handoffDay!==null)?'':' selected'}>بعد حد أدنى بالمدة</option><option value="datetime"${(t.handoffAt||t.handoffDay!==undefined&&t.handoffDay!==null)?' selected':''}>في يوم وساعة محددين</option></select></div><div class="row" data-tminrow="${id}" style="${(t.handoffAt||t.handoffDay!==undefined&&t.handoffDay!==null)?'display:none':''}"><span class="mu">أقل مدة قبل التسليم:</span><input type="number" min="0" step="any" data-tmv="${id}" value="${tv(t.minMs)[0]}" style="width:70px"><select data-tmu="${id}">${unitOpts(tv(t.minMs)[1])}</select></div><div class="row" data-tdaterow="${id}" style="${(t.handoffAt||t.handoffDay!==undefined&&t.handoffDay!==null)?'':'display:none'}"><span class="mu">السماح بالتسليم يوم:</span><select data-thday="${id}">${weekOpts(t.handoffDay!==undefined&&t.handoffDay!==null?t.handoffDay:(t.handoffAt?new Date(t.handoffAt).getDay():new Date().getDay()))}</select><span class="mu">الساعة:</span><input type="time" data-thtime="${id}" value="${t.handoffTime||(t.handoffAt?localDT(t.handoffAt).slice(11,16):'09:00')}"><span class="mu">يتكرر أسبوعيًا لكل عضو</span></div><div class="row"><span class="mu">مدة كل عضو (بعدها يُعتبر متأخر):</span><input type="number" min="0" step="any" data-tdv="${id}" value="${tv(t.durMs)[0]}" style="width:70px"><select data-tdu="${id}">${unitOpts(tv(t.durMs)[1])}</select></div><div class="row"><button class="p" data-a="ttimes" data-id="${id}">حفظ الأوقات</button></div><div class="mu">في وضع اليوم والساعة، يتاح زر التسليم عند الموعد المحدد، ويقوم العضو بالتسليم بنفسه. مدة كل عضو تبقى كما هي.</div>
 <div class="mu" style="margin-top:6px"><b>⏩ التسليم التلقائي عند عدم قبول التالي</b></div>
 <div class="row">
   <select data-tahm="${id}">
@@ -2983,7 +3063,7 @@ function taskCard(t){
   <input type="number" min="1" step="any" data-tahv="${id}" value="${tv(typeof t.autoHandMs==='number'&&t.autoHandMs>0?t.autoHandMs:(cfg.autoHandMs||3600000))[0]}" style="width:70px">
   <select data-tahu="${id}">${unitOpts(tv(typeof t.autoHandMs==='number'&&t.autoHandMs>0?t.autoHandMs:(cfg.autoHandMs||3600000))[1])}</select>
   <button class="p" data-a="tahsave" data-id="${id}">حفظ</button>
-</div>`:''}${can('tedit')?`<div class="row" style="margin-top:6px"><button data-a="tq" data-id="${id}">${t.noQ?'إظهار ترتيب الانتظار للأعضاء':'إيقاف ترتيب الانتظار للأعضاء'}</button><button data-a="turg" data-id="${id}">${t.urgent?'إلغاء العاجلة':'🔥 تمييزها كعاجلة'}</button><button data-a="trev" data-id="${id}">${t.review?'إلغاء المراجعة':'✅ تفعيل المراجعة والاعتماد'}</button></div><div class="row"><span class="mu">خصم التأخير (نقاط ثابتة):</span><input type="number" min="0" data-lp="${id}" value="${t.latePts??''}" placeholder="الافتراضي" style="width:85px"><button data-a="lpsave" data-id="${id}">حفظ</button><button data-a="lpoff" data-id="${id}">${t.lateOff?'تشغيل الخصم':'إيقاف الخصم'}</button></div><div class="row"><span class="mu">أو كل مدة:</span><input type="number" min="0" data-lpp="${id}" value="${t.latePerPts??''}" placeholder="نقاط" style="width:70px"><span class="mu">كل</span><input type="number" min="0" data-lpd="${id}" value="${t.latePerVal??''}" placeholder="مدة" style="width:70px"><select data-lpu="${id}"><option value="60000"${(t.latePerUnit||3600000)==60000?' selected':''}>د</option><option value="3600000"${(t.latePerUnit||3600000)==3600000?' selected':''}>س</option><option value="86400000"${(t.latePerUnit||3600000)==86400000?' selected':''}>ي</option></select><button data-a="lppsave" data-id="${id}">حفظ المدة</button></div>`:''}${edit}</div>`:''}${cur}${nswBox}${ctl(t)}${lg2?tsec('tlog_'+t.id,'سجل الأحداث',lg2,false):''}${hs?tsec('trate_'+t.id,'التقييم',hs,false):''}</div>`;
+</div>`:''}${can('tedit')?`<div class="row" style="margin-top:6px"><button data-a="tq" data-id="${id}">${t.noQ?'إظهار ترتيب الانتظار للأعضاء':'إيقاف ترتيب الانتظار للأعضاء'}</button><button data-a="turg" data-id="${id}">${t.urgent?'إلغاء العاجلة':'🔥 تمييزها كعاجلة'}</button><button data-a="trev" data-id="${id}">${t.review?'إلغاء المراجعة':'✅ تفعيل المراجعة والاعتماد'}</button></div>${cfg.diffOn===false?'':`<div class="row"><span class="mu">⚖️ الصعوبة (تُضرب في نقاط الترتيب):</span>${[['','بدون ×1'],...DIFF.map(([k,l])=>[k,l+' ×'+fmtF(diffF(k))])].map(([k,l])=>`<button class="${(t.diff||'')===k?'p':''}" data-a="tdiff" data-id="${id}" data-v="${k}">${l}</button>`).join('')}</div>`}<div class="row"><span class="mu">خصم التأخير (نقاط ثابتة):</span><input type="number" min="0" data-lp="${id}" value="${t.latePts??''}" placeholder="الافتراضي" style="width:85px"><button data-a="lpsave" data-id="${id}">حفظ</button><button data-a="lpoff" data-id="${id}">${t.lateOff?'تشغيل الخصم':'إيقاف الخصم'}</button></div><div class="row"><span class="mu">أو كل مدة:</span><input type="number" min="0" data-lpp="${id}" value="${t.latePerPts??''}" placeholder="نقاط" style="width:70px"><span class="mu">كل</span><input type="number" min="0" data-lpd="${id}" value="${t.latePerVal??''}" placeholder="مدة" style="width:70px"><select data-lpu="${id}"><option value="60000"${(t.latePerUnit||3600000)==60000?' selected':''}>د</option><option value="3600000"${(t.latePerUnit||3600000)==3600000?' selected':''}>س</option><option value="86400000"${(t.latePerUnit||3600000)==86400000?' selected':''}>ي</option></select><button data-a="lppsave" data-id="${id}">حفظ المدة</button></div>`:''}${edit}</div>`:''}${cur}${nswBox}${ctl(t)}${lg2?tsec('tlog_'+t.id,'سجل الأحداث',lg2,false):''}${hs?tsec('trate_'+t.id,'التقييم',hs,false):''}</div>`;
 }
 
 function pointsPanelHTML(){
@@ -3021,6 +3101,9 @@ function pointsPanelHTML(){
     <div class="row"><span style="flex:1">تنبيه قرب انتهاء الوقت: النسبة المتبقية % (0 = إيقاف)</span><input type="number" min="0" data-cfgn="warnPct" value="${cfg.warnPct??20}" style="width:90px"></div>
     <div class="mu" style="margin-top:8px"><b>نقاط أخرى</b></div>
     ${[['ptsStage','نقاط إنجاز كل مرحلة'],['ptsOnTime','نقاط إضافية للتسليم في الوقت'],['ptsWeek','جائزة أفضل عضو في الأسبوع'],['ptsMonth','جائزة أفضل عضو في الشهر']].map(([k,l])=>`<div class="row"><span style="flex:1">${l}</span><input type="number" min="0" data-cfgn="${k}" value="${cfg[k]||0}" style="width:90px"></div>`).join('')}
+    <div class="mu" style="margin-top:8px"><b>⚖️ وزن المهمة حسب الصعوبة</b> — لكل مهمة حقل «الصعوبة» (سهلة/متوسطة/صعبة)، ونقاط الترتيب (التقييم + التسليم في الوقت) لكل تسليم تُضرب في معامل مستواها. المهمة بدون صعوبة معاملها ×1، والتغيير يسري على التسليمات القادمة فقط.</div>
+    <label class="row"><input type="checkbox" data-a="cfg" data-k="diffOn"${cfg.diffOn!==false?' checked':''}> تفعيل وزن الصعوبة</label>
+    <div class="row">${[['dfE','easy','🟢 سهلة'],['dfM','mid','🟡 متوسطة'],['dfH','hard','🔴 صعبة']].map(([i,k,l])=>`<span>${l} ×</span><input type="number" min="0" max="10" step="0.05" id="${i}" value="${fmtF(diffF(k))}" style="width:70px">`).join('')}<button class="p" data-a="diffsave">حفظ</button></div>
     <div class="mu" style="margin-top:8px"><b>🎯 التحدي الجماعي</b> — هدف مشترك بعدد التسليمات في الوقت لكل الأعضاء. أول ما يتحقق في الأسبوع أو الشهر تنضاف المكافأة لكل عضو شارك بتسليم واحد في الوقت على الأقل (0 = إيقاف)</div>
     <div class="tabs" style="margin:6px 0"><button class="${cfg.chalMode==='solo'?'':'on'}" data-a="cfg" data-k="chalMode" data-v="team">جماعي (هدف مشترك)</button><button class="${cfg.chalMode==='solo'?'on':''}" data-a="cfg" data-k="chalMode" data-v="solo">فردي (هدف لكل عضو)</button></div>
     ${(cfg.chalMode==='solo'?[['chalWG','الهدف الافتراضي لكل عضو — أسبوعي (تسليمات في الوقت)'],['chalWP','مكافأة كل عضو يحقق هدفه الأسبوعي (نقاط)'],['chalMG','الهدف الافتراضي لكل عضو — شهري (تسليمات في الوقت)'],['chalMP','مكافأة كل عضو يحقق هدفه الشهري (نقاط)']]:[['chalWG','هدف التحدي الأسبوعي (عدد التسليمات في الوقت)'],['chalWP','مكافأة التحدي الأسبوعي لكل مشارك (نقاط)'],['chalMG','هدف التحدي الشهري (عدد التسليمات في الوقت)'],['chalMP','مكافأة التحدي الشهري لكل مشارك (نقاط)']]).map(([k,l])=>`<div class="row"><span style="flex:1">${l}</span><input type="number" min="0" data-cfgn="${k}" value="${cfg[k]||0}" style="width:90px"></div>`).join('')}
@@ -3536,7 +3619,7 @@ function memberHomeHTML(){
   S.mine=h;h='';
   const nx=[];
   tasks.filter(t=>t.status==='scheduled'&&t.chain.includes(me.id)).forEach(t=>nx.push(`<div class="sr"><b>⏰ ${esc(t.title)}</b><span class="mu">تبدأ ${when(t.startAt)}</span></div>`));
-  act.filter(t=>posInfo(t)).forEach(t=>{const p=posInfo(t),show=!t.noQ&&!hq(),w=etaMs(t,p.ahead);nx.push(`<div class="sr${t.urgent?' urg':''}"><b>${t.urgent?'🔥 ':''}${esc(t.title)}</b>${show?`<span class="mu">قبلك ${p.ahead} · تصلك بعد نحو ${dur(w)}</span>`:'<span class="mu">قادمة إليك</span>'}</div>`)});
+  act.filter(t=>posInfo(t)).forEach(t=>{const p=posInfo(t),show=!t.noQ&&!hq(),w=etaMs(t,p.ahead);nx.push(`<div class="sr${t.urgent?' urg':''}"><b>${t.urgent?'🔥 ':''}${esc(t.title)}</b>${show?`<span class="mu">قبلك ${p.ahead} · تصلك بعد نحو ${dur(w)}${expShort(t,p.ahead)}</span>`:'<span class="mu">قادمة إليك</span>'}</div>`)});
   if(nx.length)h+=`<div class="card sum"><div class="sec">قادمة إليّ <span class="cnt z">${nx.length}</span></div>${nx.join('')}</div>`;
   S.next=h;h='';
   const avList=bounties.filter(b=>b.status==='open'&&!((+b.endsAt>0)&&Date.now()>=b.endsAt)&&canTakeBounty(b,me)&&(b.takers||[]).length<(+b.slots||1)&&!(b.takers||[]).some(x=>x.uid===me.id)).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
@@ -3692,10 +3775,10 @@ function lists(){
             </div>
           </div>`
         : '';
-      return `<div class="card cur${t.urgent?' urg':''}"><b>${t.urgent?'🔥 ':''}${esc(t.title)}${t.loop?' 🔁':''}</b>${t.urgent?' <span class="badge ubadge">عاجلة</span>':''}${t.desc?`<div class="mu">${esc(t.desc)}</div>`:''}${guideView(t)}<div>${timer(t)}</div>${prevNoteHTML(t)}${awPrompt}${L&&L.type==='rej'&&L.from===me.id&&!t.pending?`<div class="rd">رفض ${esc(nm(L.to))} الاستلام — السبب: ${esc(L.reason)}</div>`:''}${L&&L.type==='swrej'&&L.from===me.id?`<div class="rd">رفض ${esc(nm(L.to))} التبديل — السبب: ${esc(L.reason)}</div>`:''}${b}${swapBlock(t)}</div>`;
+      return `<div class="card cur${t.urgent?' urg':''}"><b>${t.urgent?'🔥 ':''}${esc(t.title)}${t.loop?' 🔁':''}${diffBadge(t)}</b>${t.urgent?' <span class="badge ubadge">عاجلة</span>':''}${t.desc?`<div class="mu">${esc(t.desc)}</div>`:''}${guideView(t)}<div>${timer(t)}</div>${prevNoteHTML(t)}${awPrompt}${L&&L.type==='rej'&&L.from===me.id&&!t.pending?`<div class="rd">رفض ${esc(nm(L.to))} الاستلام — السبب: ${esc(L.reason)}</div>`:''}${L&&L.type==='swrej'&&L.from===me.id?`<div class="rd">رفض ${esc(nm(L.to))} التبديل — السبب: ${esc(L.reason)}</div>`:''}${b}${swapBlock(t)}</div>`;
     }).join('')||'<div class="mu">لا توجد مهام عندك الآن</div>');
 
-    put('#next',tasks.filter(t=>t.status==='scheduled'&&t.chain.includes(me.id)).map(t=>`<div class="card">⏰ ${esc(t.title)}<div class="mu">تبدأ ${when(t.startAt)} · أول عضو: ${esc(nm(t.chain[0]))}</div></div>`).join('')+act.filter(t=>posInfo(t)).map(t=>{const p=posInfo(t),show=!t.noQ&&!hq(),w=etaMs(t,p.ahead);return `<div class="card${t.urgent?' urg':''}">${t.urgent?'🔥 ':''}${esc(t.title)}${t.loop?' 🔁':''}${t.desc?`<div class="mu">${esc(t.desc)}</div>`:''}<div class="mu">عند ${esc(nm(t.chain[t.idx]))} الآن</div>${show?`<div class="wr">باقي ${p.ahead} ${p.ahead===1?'عضو':'أعضاء'} قبل دورك</div><div class="mu">قبلك: ${p.names.map(x=>esc(x)).join(' ← ')}</div><div class="mu">يصلك تقديرًا خلال ${dur(w)} أو أقل</div>`:''}${swapBlock(t)}</div>`}).join('')||'<div class="mu">—</div>');
+    put('#next',tasks.filter(t=>t.status==='scheduled'&&t.chain.includes(me.id)).map(t=>`<div class="card">⏰ ${esc(t.title)}<div class="mu">تبدأ ${when(t.startAt)} · أول عضو: ${esc(nm(t.chain[0]))}</div></div>`).join('')+act.filter(t=>posInfo(t)).map(t=>{const p=posInfo(t),show=!t.noQ&&!hq(),w=etaMs(t,p.ahead);return `<div class="card${t.urgent?' urg':''}">${t.urgent?'🔥 ':''}${esc(t.title)}${t.loop?' 🔁':''}${diffBadge(t)}${t.desc?`<div class="mu">${esc(t.desc)}</div>`:''}<div class="mu">عند ${esc(nm(t.chain[t.idx]))} الآن</div>${show?`<div class="wr">باقي ${p.ahead} ${p.ahead===1?'عضو':'أعضاء'} قبل دورك</div><div class="mu">قبلك: ${p.names.map(x=>esc(x)).join(' ← ')}</div><div class="mu">يصلك تقديرًا خلال ${dur(w)} أو أقل</div>${expLine(t,p.ahead)}`:''}${swapBlock(t)}</div>`}).join('')||'<div class="mu">—</div>');
 
     const nr=me.nameReq;
     put('#profileBox',`<div class="card">
@@ -3786,7 +3869,7 @@ const _busyAct=new Set(),_LOCKACT=new Set(['rvok','rvback','eok','eno','swsup','
 document.addEventListener('click',async e=>{
   const b=e.target.closest('[data-a]');if(!b||!db)return;const a=b.dataset.a,d=b.dataset;
   const _lk=_LOCKACT.has(a)?a+'|'+(d.id||d.k||''):'';let _own=false;
-  const need={addu:'madd',delu:'mdel',mk:'tcreate',tstart:'tcreate',tmetasave:'tmeta',deltask:'tdelete',rate:'rate',force:'force',addsup:'own',delsup:'own',perm:'own',eok:'approve',eno:'approve',mv:'tedit',rmc:'tedit',addc:'tedit',swsup:'swap',swno:'swap',cfg:'own',saveLatePerCfg:'own',papp:'tprop',pno:'tprop',jok:'mapprove',jno:'mapprove',nrok:'nrname',nrno:'nrname',savenick:'nick',savetag:'nick',savesup:'own',copylink:'own',mpg:'mperm',mpu:'mperm',mpr:'mperm',aok:'away',ano:'away',awend:'away',ideaper:'own',ideast:'ideas',ideanext:'ideas',ideacopy:'ideas',ideaflt:'ideas',pen:'punish',pencl:'punish',padj:'pts',saveSwapCost:'own',saveSkipCfg:'shop',addcrit:'rcrit',delcrit:'rcrit',tcadd:'rcrit',tcdel:'rcrit',tq:'tedit',ttimes:'tedit',tahsave:'tedit',saveAutoHandCfg:'own',saveVapidCfg:'own',sendPush:'push',pollcreate:'push',newsadd:'news',newssave:'news',newsdel:'news',bosave:'once',botsave:'once',botreset:'once',ownerKeep:'own',brandSave:'own',brandNoImg:'own',brandReset:'own',exp:'own',shadd:'shop',shaddq:'shop',shsave:'shop',shvis:'shop',shdel:'shop',shcatadd:'shop',shcatdel:'shop',ook:'orders',ono:'orders',ratedel:d.p==='1'?null:'rate',dfadd:'rcrit',dfdel:'rcrit',tcdef:'rcrit',bgadd:'own',bocreate:'once',bocopy:'once',bgset:'own',bgoff:'own',bgauto:'own',bgautooff:'own',turg:'tedit',trev:'tedit',season:'own',promote:'own',demote:'own',pded:'pts',pausetask:'pause',cyc:'reset',lpsave:'tedit',lppsave:'tedit',lpoff:'tedit',shimgdel:'shop',rvok:'review',rvback:'review',apok:'own',apno:'own',shclr:'shop',audclear:'own'}[a];
+  const need={addu:'madd',delu:'mdel',mk:'tcreate',tstart:'tcreate',tmetasave:'tmeta',deltask:'tdelete',rate:'rate',force:'force',diffsave:'own',tdiff:'tedit',annpub:'own',annstop:'own',addsup:'own',delsup:'own',perm:'own',eok:'approve',eno:'approve',mv:'tedit',rmc:'tedit',addc:'tedit',swsup:'swap',swno:'swap',cfg:'own',saveLatePerCfg:'own',papp:'tprop',pno:'tprop',jok:'mapprove',jno:'mapprove',nrok:'nrname',nrno:'nrname',savenick:'nick',savetag:'nick',savesup:'own',copylink:'own',mpg:'mperm',mpu:'mperm',mpr:'mperm',aok:'away',ano:'away',awend:'away',ideaper:'own',ideast:'ideas',ideanext:'ideas',ideacopy:'ideas',ideaflt:'ideas',pen:'punish',pencl:'punish',padj:'pts',saveSwapCost:'own',saveSkipCfg:'shop',addcrit:'rcrit',delcrit:'rcrit',tcadd:'rcrit',tcdel:'rcrit',tq:'tedit',ttimes:'tedit',tahsave:'tedit',saveAutoHandCfg:'own',saveVapidCfg:'own',sendPush:'push',pollcreate:'push',newsadd:'news',newssave:'news',newsdel:'news',bosave:'once',botsave:'once',botreset:'once',ownerKeep:'own',brandSave:'own',brandNoImg:'own',brandReset:'own',exp:'own',shadd:'shop',shaddq:'shop',shsave:'shop',shvis:'shop',shdel:'shop',shcatadd:'shop',shcatdel:'shop',ook:'orders',ono:'orders',ratedel:d.p==='1'?null:'rate',dfadd:'rcrit',dfdel:'rcrit',tcdef:'rcrit',bgadd:'own',bocreate:'once',bocopy:'once',bgset:'own',bgoff:'own',bgauto:'own',bgautooff:'own',turg:'tedit',trev:'tedit',season:'own',promote:'own',demote:'own',pded:'pts',pausetask:'pause',cyc:'reset',lpsave:'tedit',lppsave:'tedit',lpoff:'tedit',shimgdel:'shop',rvok:'review',rvback:'review',apok:'own',apno:'own',shclr:'shop',audclear:'own'}[a];
   if(need&&!can(need))return toast('ليست لديك صلاحية لهذا الإجراء');
   const mn={propose:'propose',swreq:'swap',early:'early',awayreq:'away',prate:'prate',chpw:'chpw',reqNameChange:'chname',saveMyNick:'chnick',apsend:'appeal',apsendpen:'appeal',prsend:'penreq'}[a];
   if(mn&&!mcan(mn))return toast('هذه الميزة غير متاحة لك');
@@ -3956,6 +4039,40 @@ document.addEventListener('click',async e=>{
       await db.doc('tasks/'+t.id).update({status:'rejected',reason:r});audit('task','رفض اقتراح المهمة «'+t.title+'» — '+r);
     }
     else if(a==='tq'){const t=tasks.find(x=>x.id===d.id);if(!t)return;await db.doc('tasks/'+t.id).update({noQ:!t.noQ});audit('task',(t.noQ?'أظهر':'أخفى')+' ترتيب الانتظار في «'+t.title+'»')}
+    else if(a==='tdiff'){const t=tasks.find(x=>x.id===d.id);if(!t||!['','easy','mid','hard'].includes(d.v||''))return;await db.doc('tasks/'+t.id).update({diff:d.v||null});audit('task','غيّر صعوبة «'+t.title+'» إلى: '+(d.v?diffLabPlain(d.v)+' ×'+fmtF(diffF(d.v)):'بدون')+' (تسري على التسليمات القادمة فقط)')}
+    else if(a==='diffsave'){
+      const g=k=>{const raw=(($('#'+k)||{}).value||'').trim();const v=+raw;return raw!==''&&isFinite(v)&&v>=0?Math.min(10,Math.round(v*100)/100):null};
+      const w={easy:g('dfE'),mid:g('dfM'),hard:g('dfH')};
+      const E=w.easy===null?0.75:w.easy,M=w.mid===null?1:w.mid,H=w.hard===null?1.5:w.hard;
+      await db.doc('cfg/main').set({diffW:{easy:E,mid:M,hard:H}},{merge:true});
+      audit('cfg','حدّث معاملات الصعوبة: سهلة ×'+fmtF(E)+' · متوسطة ×'+fmtF(M)+' · صعبة ×'+fmtF(H),true);toast('تم الحفظ ✓');
+    }
+    else if(a==='annok'){
+      const an=annOf();if(!an||an.id!==d.k||me.role==='admin')return;
+      const now=Date.now(),seen={...(me.annSeen||{}),[an.id]:now},keep=Object.entries(seen).sort((x,y)=>(+y[1]||0)-(+x[1]||0)).slice(0,6),o={};keep.forEach(([k,v])=>o[k]=v);
+      try{storeSet('ann_'+me.id,an.id)}catch(e){}
+      me.annSeen=o;render();
+      await db.doc('users/'+me.id).update({annSeen:o});
+    }
+    else if(a==='annimgx'){annDraft.img='';const pv=$('#annPrev');if(pv)pv.innerHTML=''}
+    else if(a==='annpub'){
+      if(me.role!=='admin')return;
+      const tx=((($('#annTxt')||{}).value!==undefined?$('#annTxt').value:annDraft.txt)||'').trim().slice(0,600);
+      const img=guideImgOk(annDraft.img)?annDraft.img:'';
+      if(tx.length<2&&!img)return toast('اكتب نص الإعلان');
+      const h=+((($('#annDur')||{}).value)||annDraft.dur)||0;
+      if(annLive(annOf())&&!await askConfirm('يوجد إعلان ظاهر الحين. نشر إعلان جديد يستبدله ويظهر للجميع من جديد. تكمل؟'))return;
+      const now=Date.now(),id='a'+now.toString(36);
+      await db.doc('cfg/main').set({ann:{id,text:tx,img,at:now,endsAt:h>0?now+h*36e5:0,by:me.id}},{merge:true});
+      audit('cfg','نشر إعلانًا مثبتًا في الرئيسية: '+tx.slice(0,80),true);
+      annDraft.txt='';annDraft.img='';toast('تم نشر الإعلان ✓');
+    }
+    else if(a==='annstop'){
+      if(me.role!=='admin')return;
+      if(!await askConfirm('هل أنت متأكد من إيقاف الإعلان المثبت؟',{danger:true}))return;
+      await db.doc('cfg/main').set({ann:{id:'',text:'',img:'',at:0,endsAt:0,by:''}},{merge:true});
+      audit('cfg','أوقف الإعلان المثبت',true);toast('تم إيقاف الإعلان');
+    }
     else if(a==='hq'){storeSet('hq',hq()?'0':'1');view=''}
     else if(a==='pwt'){pwOpen=!pwOpen;view=''}
     else if(a==='chpw'){
@@ -5346,9 +5463,9 @@ document.addEventListener('click',async e=>{
       const ahMode=(($('#tahMode')||{}).value)||'def';
       const ahCustom=Math.round((+($('#tahV')||{}).value||0)*+(($('#tahU')||{}).value||3600000));
       const autoHandMs=ahMode==='off'?0:ahMode==='custom'?(ahCustom>0?ahCustom:null):null;
-      await db.collection('tasks').add({title,desc,...(guide?{guide}:{}),...(guideImg?{guideImg}:{}),chain:[...chain],idx:0,durMs,startedAt:Date.now(),status:'active',startAt:0,history:[],log:[],pending:null,loop:$('#tl').checked,urgent:$('#turg').checked,review:$('#trev').checked,minMs,handoffAt:minMode==='datetime'?nextWeekdayAt(handoffDay,handoffTime,Date.now()):0,...(minMode==='datetime'?{handoffDay,handoffTime}:{}),autoHandMs,criteria:cleanCrits,createdAt:Date.now()});
-      audit('task','أنشأ مهمة «'+title+'»'+($('#turg').checked?' (عاجلة)':'')+($('#trev').checked?' (بمراجعة)':''));
-      if($('#thTime'))$('#thTime').value='09:00';if($('#tdesc'))$('#tdesc').value='';if($('#tguide'))$('#tguide').value='';newGuideImg='';if($('#tguidePrev'))$('#tguidePrev').innerHTML='';{const gf=document.querySelector('[data-tguideimg="new"]');if(gf)gf.value=''}$('#tt').value='';chain=[];draftDirty=false;draftCrits=defaultCrits();toast('تم إنشاء المهمة');
+      await db.collection('tasks').add({title,desc,...(guide?{guide}:{}),...(guideImg?{guideImg}:{}),chain:[...chain],idx:0,durMs,startedAt:Date.now(),status:'active',startAt:0,history:[],log:[],pending:null,loop:$('#tl').checked,urgent:$('#turg').checked,review:$('#trev').checked,...($('#tdiff')&&$('#tdiff').value?{diff:$('#tdiff').value}:{}),minMs,handoffAt:minMode==='datetime'?nextWeekdayAt(handoffDay,handoffTime,Date.now()):0,...(minMode==='datetime'?{handoffDay,handoffTime}:{}),autoHandMs,criteria:cleanCrits,createdAt:Date.now()});
+      audit('task','أنشأ مهمة «'+title+'»'+($('#turg').checked?' (عاجلة)':'')+($('#trev').checked?' (بمراجعة)':'')+($('#tdiff')&&$('#tdiff').value?' (صعوبة: '+diffLabPlain($('#tdiff').value)+')':''));
+      if($('#tdiff'))$('#tdiff').value='';if($('#thTime'))$('#thTime').value='09:00';if($('#tdesc'))$('#tdesc').value='';if($('#tguide'))$('#tguide').value='';newGuideImg='';if($('#tguidePrev'))$('#tguidePrev').innerHTML='';{const gf=document.querySelector('[data-tguideimg="new"]');if(gf)gf.value=''}$('#tt').value='';chain=[];draftDirty=false;draftCrits=defaultCrits();toast('تم إنشاء المهمة');
     }else if(a==='tstart'){const t=tasks.find(x=>x.id===d.id);if(!t)return;await db.doc('tasks/'+d.id).update({status:'active',startedAt:Date.now(),...nextSlot(t,Date.now()),startAt:0});audit('task','بدأ مهمة مجدولة الآن')}
     else if(a==='aucimgclr'){aucImg='';render()}
     else if(a==='aucpub'){
