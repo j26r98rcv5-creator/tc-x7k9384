@@ -298,7 +298,7 @@ export function buildWeekSummary(users, tasks, once, cfg, from, to) {
     return +(peer ? e.prate : e.rating) || 0;
   };
   const m = {};
-  users.filter(u => u.role === 'member' && isAct(u)).forEach(u => { m[u.id] = { u, n: 0, ok: 0, r: 0, rs: 0, oc: 0 }; });
+  users.filter(u => u.role === 'member' && isAct(u)).forEach(u => { m[u.id] = { u, n: 0, ok: 0, okw: 0, r: 0, rs: 0, rsw: 0, oc: 0 }; });
   for (const b of once) for (const k of (b.takers || [])) {
     const x = m[k.uid];
     if (x && k.state === 'paid' && (+k.paidAt || 0) >= from && (+k.paidAt || 0) < to) x.oc++;
@@ -309,11 +309,12 @@ export function buildWeekSummary(users, tasks, once, cfg, from, to) {
     if (rv > 0) used = true; else if (m[e.uid] && e.end >= from && e.end < to) pend++;
     const x = m[e.uid];
     if (!x || e.end < from || e.end >= to) continue;
-    x.n++; if (!e.late) x.ok++;
-    if (rv > 0) { x.r++; x.rs += rv; }
+    const dw = (+e.dw > 0) ? +e.dw : 1; // معامل الصعوبة المحفوظ مع التسليم (نفس statsRange في index.html)
+    x.n++; if (!e.late) { x.ok++; x.okw += dw; }
+    if (rv > 0) { x.r++; x.rs += rv; x.rsw += rv * dw; }
   }
   const mn = +(cfg.statsMin || 0);
-  const rows = Object.values(m).map(x => ({ ...x, avg: x.r ? x.rs / x.r : 0, pts: Math.round((x.rs + x.ok + (cfg.statsOnce ? x.oc : 0)) * 10) / 10, lt: x.n - x.ok }))
+  const rows = Object.values(m).map(x => ({ ...x, avg: x.r ? x.rs / x.r : 0, pts: Math.round((x.rsw + x.okw + (cfg.statsOnce ? x.oc : 0)) * 10) / 10, lt: x.n - x.ok }))
     .sort((a, b) => {
       const ea = a.r >= mn ? 1 : 0, eb = b.r >= mn ? 1 : 0;
       if (ea !== eb) return eb - ea;
