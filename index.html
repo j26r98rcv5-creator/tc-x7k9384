@@ -408,7 +408,10 @@ const sess=v=>{
 
 function dur(ms){ms=Math.abs(ms);const m=Math.round(ms/60000);if(m>=1440)return Math.floor(m/1440)+' يوم '+(Math.floor(m%1440/60)?Math.floor(m%1440/60)+' س':'');if(m>=60)return Math.floor(m/60)+' س '+(m%60?m%60+' د':'');return m+' د'}
 const revWait=t=>!!(t&&t.rev&&t.rev.status==='pending');
-const left=t=>taskDurationBase(t)+t.durMs-(t.pausedAt||(revWait(t)&&t.rev.at)||Date.now());
+const pendFz=t=>t&&t.pending?((t.rev&&t.rev.status==='ok')?(t.rev.subAt||t.rev.at||t.pending.at||0):(t.pending.at||0)):0;
+const frzAt=t=>{const pf=pendFz(t);if(pf&&(!t.pausedAt||pf<t.pausedAt))return pf;return t.pausedAt||(revWait(t)&&t.rev.at)||Date.now()};
+const unpendU=(t,now)=>{const F=pendFz(t),dd=F>0?Math.max(0,now-F):0,u={pending:null};if(dd>0){u.startedAt=t.startedAt+dd;if(isWk(t))u.handoffAt=taskHandoffAt(t)+dd;if((t.penUntil||0)>F)u.penUntil=t.penUntil+dd;if(t.pausedAt)u.pausedAt=now}return u};
+const left=t=>taskDurationBase(t)+t.durMs-frzAt(t);
 const warnThr=t=>{const p=+(cfg.warnPct??20);return p>0?Math.min(t.durMs/2,Math.max(600000,t.durMs*p/100)):0};
 const stars=(r,t,i,can,crit,act)=>[1,2,3,4,5].map(v=>can?`<button class="star" data-a="${act||'rate'}" data-t="${t}" data-i="${i}" data-v="${v}" data-c="${esc(crit||'')}">${v<=r?'★':'☆'}</button>`:(v<=r?'★':'☆')).join('');
 
@@ -769,7 +772,7 @@ function onceAlerts(){
 // ===== المميزات الجديدة (aud: member | sup | admin | all) =====
 let newsAll=false,newsDocs=[],newsEd=null;
 const NEWS=[
- {id:'n97',at:1796900000079,aud:'all',t:'🔕 إشعار التأخير ما يطلع لمن سلّم',d:'كان يوصل إشعار «تأخر فلان في مهمة…» حتى لو العضو سلّم وطلب التسليم وينتظر المستلم يقبل. الحين إذا طلب العضو التسليم (أو اعتمد المشرف تسليمه) ما يطلع له ولا للمشرفين إشعار تأخير، لا داخل التطبيق ولا من الإشعارات الخارجية. لو المستلم رفض الطلب يرجع التنبيه يشتغل عادي. (للإشعارات الخارجية لازم ترفع ملف events.mjs الجديد على GitHub.)'},
+ {id:'n97',at:1796900000079,aud:'all',t:'⏸ وقتك يتجمّد لما تطلب التسليم',d:'من لحظة ما تطلب تسليم المهمة للي بعدك، يتوقف عدّادك ويظهر «⏸ بانتظار المستلم»، فما تنحسب عليك متأخر بسبب تأخر المستلم في القبول. وتسليمك يُحسب في الوقت أو متأخر حسب لحظة طلبك مو لحظة قبوله، والخصم (إن وجد) يتبعها. لو المستلم رفض أو ألغيت الطلب، يرجع عدّادك يكمّل من نفس النقطة. وما يطلع إشعار تأخير لك ولا للمشرفين طول ما طلبك معلّق. (للإشعارات الخارجية لازم ترفع events.mjs الجديد.)'},
  {id:'n96',at:1796900000078,aud:'admin',t:'🛠 إصلاح تكرار تقييم المشرفين في سجل الإدارة',d:'كان تقييم المشرف أو حذفه للتقييم ممكن يتسجّل مرتين في سجل الإدارة لو انضغط الزر مرتين بسرعة، أو لو أعاد نفس القيمة (يطلع «4 ← 4»). الحين أول ضغطة هي اللي تتنفّذ، وإعادة نفس القيمة ما تتسجّل، وحذف تقييم انحذف قبل ما يتكرر في السجل.'},
  {id:'n96s',at:1796900000078,aud:'sup',t:'🛠 إصلاح تكرار التقييم في السجل',d:'إذا ضغطت نجمة التقييم مرتين أو أعدت نفس القيمة، يتسجّل مرة واحدة فقط ولا يتكرر في سجل الإدارة. وحذف التقييم نفس الشي.'},
  {id:'n95',at:1796900000077,aud:'admin',t:'🧱 تحليل نقاط الاختناق',d:'في «الإحصائيات» صار فيه قسم «🧱 تحليل نقاط الاختناق» (يفتح ويقفل) يبين أي مهمة أو عضو يبطّئ السلسلة أكثر. يرتب المهام والأعضاء حسب نسبة التأخير ثم متوسط التأخير، ويعرض لكل مهمة متوسط وقت الاحتفاظ بها مقابل مدتها، وتختار الفترة: آخر 30 يوم، آخر 90 يوم، أو كل الفترة، وفيه قسم للمهام اللي مدتها مريحة زيادة. ويكتب تحت كل حالة اقتراح حل: ترفع المدة إذا كانت ضيقة (ومعها زر «تطبيق المدة»)، أو تقلّصها إذا كانت مريحة زيادة، أو متابعة عضو يتركز عنده التأخير، أو تفعيل التسليم التلقائي. يحتاج 3 تسليمات على الأقل لكل مهمة أو عضو، ومتوسط التأخير يحسب للمهام بمدة محددة فقط. زر تطبيق المدة للمالك فقط.'},
@@ -1216,7 +1219,7 @@ function check(){
     if(t.urgent&&!staff()&&t.chain[t.idx]===me.id)once('ug'+t.id+':'+t.startedAt,'⚠️ مهمة عاجلة: '+t.title,1);
     if(t.rev&&t.rev.status==='pending'&&can('review'))once('rv'+t.id+':'+t.rev.at,nm(t.chain[t.idx])+' سلّم «'+t.title+'» وينتظر مراجعتك');
     if(t.rev&&t.rev.status==='back'&&t.chain[t.idx]===me.id)once('rb'+t.id+':'+t.rev.at,'أُعيدت إليك «'+t.title+'» للتعديل'+(t.rev.reason?': '+t.rev.reason:''),1);
-    if(t.chain[t.idx]===me.id&&!staff()&&!t.pausedAt&&!revWait(t)){const l=left(t),th=warnThr(t);if(th>0&&l>0&&l<=th)once('wn'+t.id+':'+t.startedAt,'⏰ باقي '+dur(l)+' على انتهاء وقتك في «'+t.title+'» — لا تنسَ التسليم',1)}
+    if(t.chain[t.idx]===me.id&&!staff()&&!t.pausedAt&&!revWait(t)&&!t.pending){const l=left(t),th=warnThr(t);if(th>0&&l>0&&l<=th)once('wn'+t.id+':'+t.startedAt,'⏰ باقي '+dur(l)+' على انتهاء وقتك في «'+t.title+'» — لا تنسَ التسليم',1)}
     if(t.pending&&t.pending.to===me.id)once('q'+t.id+':'+t.pending.at,'طلب تسليم من '+nm(t.chain[t.idx])+': '+t.title);
     if(t.swap&&t.swap.to===me.id&&t.swap.status!=='sup')once('w'+t.id+':'+t.swap.at,'طلب تبديل من '+nm(t.swap.from)+' في مهمة: '+t.title);
     if(L&&(L.type==='rej'||L.type==='swrej')&&(staff()||L.from===me.id))once('j'+t.id+':'+L.at,'رفض '+nm(L.to)+(L.type==='rej'?' استلام':' تبديل')+' مهمة '+t.title+': '+L.reason,1);
@@ -2543,7 +2546,7 @@ const swapIn=(c,a,b)=>{c=[...c];const i=c.indexOf(a),j=c.indexOf(b);if(i<0||j<0)
 async function advance(t,type,reason,now,opts){
   opts=opts||{};
   now=now||Date.now();
-  const subBase=(t.rev&&t.rev.subAt)||t.pausedAt||(type==='autohand'&&t.pending&&t.pending.at)||now;
+  const subBase=(t.rev&&t.rev.subAt)||(t.pending&&t.pending.at)||t.pausedAt||now;
   const r=route(t),cur=t.chain[t.idx],late=subBase>taskDurationBase(t)+t.durMs;
   const h=opts.noStats?[...(t.history||[])]:[...(t.history||[]),{uid:cur,to:r?r.uid:'',start:t.startedAt,end:now,late,...(diffOf(t)!==1?{dw:diffOf(t)}:{}),...(t.hnote?{hnote:t.hnote}:{})}].slice(-250);
   let lgs=lg(t,type,cur,r?r.uid:'',reason);
@@ -2691,7 +2694,7 @@ async function applyAway(u,feePts,by,reason,fromDate,toDate){
 
 async function setChain(t,nc,msg){
   const holder=t.chain[t.idx];let idx=nc.indexOf(holder);
-  const u={chain:nc,base:null,nsw:[],pending:null,swap:null,log:lg(t,'edit',me.id,'',msg)};
+  const u={chain:nc,base:null,nsw:[],pending:null,swap:null,log:lg(t,'edit',me.id,'',msg)};if(t.pending)Object.assign(u,unpendU(t,Date.now()));
   if(idx<0){if(t.idx<nc.length)idx=t.idx;else if(t.loop)idx=0;else{idx=nc.length-1;u.status='done';u.doneAt=Date.now()}u.startedAt=Date.now();Object.assign(u,nextSlot(t,u.startedAt));u.early=null;u.rev=null;u.pausedAt=0}
   u.idx=idx;await db.doc('tasks/'+t.id).update(u);audit('task','عدّل سلسلة «'+t.title+'»: '+(msg||''));
 }
@@ -2732,7 +2735,7 @@ function expEta(t,ahead){
 const expDate=ts=>{try{return new Date(ts).toLocaleString('ar',{weekday:'long',day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})}catch(e){return ''}};
 const expShort=(t,ahead)=>{const e=expEta(t,ahead);return e?' · 📅 '+expDate(e.ts):''};
 const expLine=(t,ahead)=>{const e=expEta(t,ahead);if(!e)return '';return `<div class="mu">📅 الموعد المتوقع لدورك: <b>${expDate(e.ts)}</b> (تقريبي — ${e.a.wk?'حسب يوم التسليم المحدد':e.a.n?'من متوسط آخر '+e.a.n+' تسليمات فعلية':'من مدة المهمة المحددة'})</div>`};
-const timer=t=>{const l=left(t),th=warnThr(t),w=isWk(t)&&!t.pausedAt?handWait(t):0;if(w>0)return `<span class="wr">⏳ يبدأ بعد ${dur(w)}</span>`;return `<span class="${l<0?'rd':'wr'}">${t.pausedAt?'⏸ متوقف · ':revWait(t)?'⏸ متوقف للمراجعة · ':''}${l<0?'متأخر '+dur(l):'متبقي '+dur(l)}${!t.pausedAt&&l>=0&&th>0&&l<=th?' ⚠️ قرب انتهاء الوقت':''}</span>`};
+const timer=t=>{const l=left(t),th=warnThr(t),w=isWk(t)&&!t.pausedAt?handWait(t):0;if(w>0)return `<span class="wr">⏳ يبدأ بعد ${dur(w)}</span>`;return `<span class="${l<0?'rd':'wr'}">${t.pausedAt?'⏸ متوقف · ':revWait(t)?'⏸ متوقف للمراجعة · ':t.pending?'⏸ بانتظار المستلم · ':''}${l<0?'متأخر '+dur(l):'متبقي '+dur(l)}${!t.pausedAt&&l>=0&&th>0&&l<=th?' ⚠️ قرب انتهاء الوقت':''}</span>`};
 
 const autoHandTxt = t => {const p=t&&t.pending,ah=getAutoHandMs(t);if(!p||!(ah>0)||t.pausedAt)return '';return `<span class="wr" style="flex:0 0 100%;width:100%">⏱ تسليم تلقائي خلال <span data-cd="${p.at+ah}">${fmtCd(p.at+ah-Date.now())}</span></span>`};
 const getAutoHandMs = t => {
@@ -3573,7 +3576,7 @@ function orphanCard(){
 }
 function staffHomeHTML(){
   const act=tasks.filter(t=>t.status==='active'),sch=tasks.filter(t=>t.status==='scheduled'),P=pendingList();
-  const late=act.filter(t=>!t.pausedAt&&!revWait(t)&&left(t)<0),mem=users.filter(u=>u.role==='member'&&isAct(u));
+  const late=act.filter(t=>!t.pausedAt&&!revWait(t)&&!t.pending&&left(t)<0),mem=users.filter(u=>u.role==='member'&&isAct(u));
   const openOnce=bounties.filter(b=>b.status==='open');
   const rdy=act.filter(t=>!handIdle(t)&&canHand(t)).length,lck=act.filter(t=>!handIdle(t)&&!canHand(t)).length;
   const S={};
@@ -3641,8 +3644,8 @@ function memberAlerts(){
   act.filter(t=>t.chain[t.idx]===me.id).forEach(t=>{
     const l=left(t);
     if(t.rev&&t.rev.status==='back')A.push(['↩️','أعادها المشرف للتعديل «'+esc(t.title)+'»','tasks#mine']);
-    else if(!t.pausedAt&&!revWait(t)&&l<0)A.push(['⏰','متأخر في «'+esc(t.title)+'» '+dur(l),'tasks#mine']);
-    else if(!t.pausedAt&&warnThr(t)>0&&l<=warnThr(t))A.push(['⚠️','قرب انتهاء وقت «'+esc(t.title)+'» (متبقي '+dur(l)+')','tasks#mine']);
+    else if(!t.pausedAt&&!revWait(t)&&!t.pending&&l<0)A.push(['⏰','متأخر في «'+esc(t.title)+'» '+dur(l),'tasks#mine']);
+    else if(!t.pausedAt&&!t.pending&&warnThr(t)>0&&l<=warnThr(t))A.push(['⚠️','قرب انتهاء وقت «'+esc(t.title)+'» (متبقي '+dur(l)+')','tasks#mine']);
   });
   if(me.away&&me.away.status==='confirm')A.push(['⏸','تم تحديد رسوم انسحابك المؤقت ('+(me.away.fee||0)+' نقطة): وافق أو ألغِ الطلب','me#away']);
   act.filter(t=>t.chain[t.idx]===me.id&&t.awayHoldPrompt).forEach(t=>A.push(['⏸','انسحابك المؤقت فعّال الآن: اختر إنجاز «'+esc(t.title)+'» أو الانسحاب منها','tasks#mine']));
@@ -4483,7 +4486,7 @@ document.addEventListener('click',async e=>{
       const t=tasks.find(x=>x.id===d.id);if(!t||t.status!=='active')return;
       const now=Date.now();
       if(!await askConfirm(t.pausedAt?'هل أنت متأكد من استئناف عدّاد «'+t.title+'»؟':'هل أنت متأكد من إيقاف عدّاد «'+t.title+'» مؤقتًا؟'))return;
-      if(t.pausedAt){const dd=now-t.pausedAt,u={pausedAt:0,startedAt:t.startedAt+dd,log:lg(t,'resume',me.id,''),...(isWk(t)?{handoffAt:taskHandoffAt(t)+dd}:{})};if((t.penUntil||0)>t.pausedAt)u.penUntil=t.penUntil+dd;await db.doc('tasks/'+t.id).update(u);audit('task','استأنف عدّاد «'+t.title+'»')}
+      if(t.pausedAt){const dd=t.pending?0:now-t.pausedAt,u={pausedAt:0,startedAt:t.startedAt+dd,log:lg(t,'resume',me.id,''),...(isWk(t)?{handoffAt:taskHandoffAt(t)+dd}:{})};if((t.penUntil||0)>t.pausedAt)u.penUntil=t.penUntil+dd;await db.doc('tasks/'+t.id).update(u);audit('task','استأنف عدّاد «'+t.title+'»')}
       else{await db.doc('tasks/'+t.id).update({pausedAt:now,log:lg(t,'pause',me.id,'')});audit('task','أوقف عدّاد «'+t.title+'» مؤقتًا')}
     }
     else if(a==='cyc'){
@@ -5627,7 +5630,7 @@ document.addEventListener('click',async e=>{
       }
     }else if(a==='cancel'){
       const t=tasks.find(x=>x.id===d.id);if(!t||!t.pending)return;if(!await askConfirm('هل أنت متأكد من إلغاء طلب التسليم؟',{danger:true}))return;
-      await db.doc('tasks/'+t.id).update({pending:null,log:lg(t,'cancel',t.chain[t.idx],t.pending.to)});
+      await db.doc('tasks/'+t.id).update({...unpendU(t,Date.now()),log:lg(t,'cancel',t.chain[t.idx],t.pending.to)});
     }else if(a==='acc'){
       const t=tasks.find(x=>x.id===d.id);if(!t||!t.pending||t.pending.to!==me.id)return;if(!await askConfirm('هل أنت متأكد من قبول استلام مهمة «'+t.title+'»؟'))return;
       const now=Date.now();loadSeen();mark('r'+t.id+':'+now);await advance(t,'acc','',now);
@@ -5636,7 +5639,7 @@ document.addEventListener('click',async e=>{
       const inp=[...document.querySelectorAll('[data-r]')].find(i=>i.dataset.r===t.id),r=inp?inp.value.trim():'';
       if(r.length<2)return toast('اكتب سبب الرفض');
       if(!await askConfirm('هل أنت متأكد من رفض استلام مهمة «'+t.title+'»؟',{danger:true}))return;
-      await db.doc('tasks/'+t.id).update({pending:null,log:lg(t,'rej',t.chain[t.idx],me.id,r.slice(0,300))});
+      await db.doc('tasks/'+t.id).update({...unpendU(t,Date.now()),log:lg(t,'rej',t.chain[t.idx],me.id,r.slice(0,300))});
     }else if(a==='force'){const _ft=tasks.find(x=>x.id===d.id);if(!_ft||_ft.status!=='active')return;const _fnx=nextOf(_ft);if(!await askConfirm('هل أنت متأكد من التسليم الإجباري لمهمة «'+_ft.title+'» من '+nm(_ft.chain[_ft.idx])+(_fnx?' إلى '+nm(_fnx):' وإنهائها')+'؟',{danger:true}))return;
       if(!can('force'))return;
       const t=tasks.find(x=>x.id===d.id);if(!t||t.status!=='active')return;
