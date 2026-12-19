@@ -23,7 +23,8 @@ const isWk = t => t.handoffDay !== undefined && t.handoffDay !== null;
 function leftMs(t, now) {
   if (isWk(t) && !(t.handoffAt > 0)) return null;
   const base = isWk(t) ? t.handoffAt : (t.startedAt || now);
-  const frozen = t.pausedAt || (revWait(t) && t.rev.at) || now;
+  const pf = t.pending ? ((t.rev && t.rev.status === 'ok') ? (t.rev.subAt || t.rev.at || t.pending.at || 0) : (t.pending.at || 0)) : 0;
+  const frozen = (pf && (!t.pausedAt || pf < t.pausedAt)) ? pf : (t.pausedAt || (revWait(t) && t.rev.at) || now);
   return base + t.durMs - frozen;
 }
 
@@ -102,7 +103,7 @@ export function buildEvents(users, tasks, cfg, now, once = [], audits = []) {
 
     if (cur && isAct(cur) && !isStaff(cur)) {
       if (t.urgent) push(curId, 'ug' + sid, '⚠️ مهمة عاجلة: ' + t.title, 'ug' + t.id);
-      if (l !== null && !t.pausedAt && !revWait(t) && th > 0 && l > 0 && l <= th)
+      if (l !== null && !t.pausedAt && !revWait(t) && !t.pending && th > 0 && l > 0 && l <= th)
         push(curId, 'wn' + sid, '⏰ باقي ' + dur(l) + ' على انتهاء وقتك في «' + t.title + '» — لا تنسَ التسليم', 'wn' + t.id, 'time');
       push(curId, 'r' + sid, 'وصلتك مهمة: ' + t.title + ' (المدة ' + dur(t.durMs) + ')', 'r' + t.id);
       if (l !== null && !revWait(t) && !t.pending && l < 0) push(curId, 'o' + sid, 'تأخرت في مهمة: ' + t.title, 'o' + t.id, 'time');
@@ -112,7 +113,7 @@ export function buildEvents(users, tasks, cfg, now, once = [], audits = []) {
 
     // تنبيه مسبق «أنت التالي» قبل وصول الدور بوقت يحدده المالك (cfg.nextMin بالدقائق، 0 = إيقاف، الافتراضي 60)
     const nxMin = +(cfg.nextMin ?? 60);
-    if (nxMin > 0 && l !== null && l > 0 && !t.pausedAt && !revWait(t) && cur) {
+    if (nxMin > 0 && l !== null && l > 0 && !t.pausedAt && !revWait(t) && !t.pending && cur) {
       const lead = Math.min(nxMin * 60000, t.durMs / 2);
       if (l <= lead) {
         const nid = nextHolder(t, byId, now), nu = nid && byId.get(nid);
