@@ -769,6 +769,8 @@ function onceAlerts(){
 // ===== المميزات الجديدة (aud: member | sup | admin | all) =====
 let newsAll=false,newsDocs=[],newsEd=null;
 const NEWS=[
+ {id:'n96',at:1796900000078,aud:'admin',t:'🛠 إصلاح تكرار تقييم المشرفين في سجل الإدارة',d:'كان تقييم المشرف أو حذفه للتقييم ممكن يتسجّل مرتين في سجل الإدارة لو انضغط الزر مرتين بسرعة، أو لو أعاد نفس القيمة (يطلع «4 ← 4»). الحين أول ضغطة هي اللي تتنفّذ، وإعادة نفس القيمة ما تتسجّل، وحذف تقييم انحذف قبل ما يتكرر في السجل.'},
+ {id:'n96s',at:1796900000078,aud:'sup',t:'🛠 إصلاح تكرار التقييم في السجل',d:'إذا ضغطت نجمة التقييم مرتين أو أعدت نفس القيمة، يتسجّل مرة واحدة فقط ولا يتكرر في سجل الإدارة. وحذف التقييم نفس الشي.'},
  {id:'n95',at:1796900000077,aud:'admin',t:'🧱 تحليل نقاط الاختناق',d:'في «الإحصائيات» صار فيه قسم «🧱 تحليل نقاط الاختناق» (يفتح ويقفل) يبين أي مهمة أو عضو يبطّئ السلسلة أكثر. يرتب المهام والأعضاء حسب نسبة التأخير ثم متوسط التأخير، ويعرض لكل مهمة متوسط وقت الاحتفاظ بها مقابل مدتها، وتختار الفترة: آخر 30 يوم، آخر 90 يوم، أو كل الفترة، وفيه قسم للمهام اللي مدتها مريحة زيادة. ويكتب تحت كل حالة اقتراح حل: ترفع المدة إذا كانت ضيقة (ومعها زر «تطبيق المدة»)، أو تقلّصها إذا كانت مريحة زيادة، أو متابعة عضو يتركز عنده التأخير، أو تفعيل التسليم التلقائي. يحتاج 3 تسليمات على الأقل لكل مهمة أو عضو، ومتوسط التأخير يحسب للمهام بمدة محددة فقط. زر تطبيق المدة للمالك فقط.'},
  {id:'n95s',at:1796900000077,aud:'sup',t:'🧱 تحليل نقاط الاختناق',d:'في «الإحصائيات» قسم «🧱 تحليل نقاط الاختناق» يرتب المهام والأعضاء حسب التأخير ومتوسطه، ويكتب اقتراح حل لكل حالة مثل تعديل المدة أو متابعة عضو متأخر. تطبيق المدة الجديدة من المالك فقط.'},
  {id:'n94',at:1796900000076,aud:'admin',t:'📌 الإعلان المثبت في الرئيسية',d:'من الإعدادات ← «📌 الإعلان المثبت» تكتب رسالة مهمة (نص حتى ٦٠٠ حرف وصورة اختيارية)، وتختار مدة الظهور (٦ ساعات، يوم، ٣ أيام، أسبوع، أو بلا نهاية)، وتضغط «نشر الإعلان». يظهر شريط «📌 إعلان من الإدارة» أعلى الرئيسية للأعضاء والمشرفين، ويبقى عندهم لين يضغط كل واحد «فهمت» فيختفي عنده هو فقط. وتشوف في نفس القسم «قرأه X من Y» مع قائمة من قرأ ووقت قراءته ومن لسه ما قرأ، وتقدر توقف الإعلان في أي وقت. نشر إعلان جديد يستبدل الحالي ويظهر للجميع من جديد، وإذا انتهت المدة يختفي تلقائيًا. أنت كمالك تشوف الإعلان في الرئيسية مع عدد من قرأه. الأجهزة تحتاج «تحديث التطبيق» عشان تاخذ التعديل.'},
@@ -3922,10 +3924,10 @@ function lists(){
 }
 
 document.addEventListener('change',e=>{if(e.target&&e.target.dataset&&e.target.dataset.lg&&e.target.tagName==='SELECT'){lgF[e.target.dataset.lg]=e.target.value;lgF.lim=100;put('#ledgerList',ledgerHTML())}if(e.target&&e.target.id==='plA'){const u=$('#plU');if(u)u.style.display=e.target.value==='custom'?'':'none'}if(e.target&&e.target.id==='pushA'){const u=$('#pushU');if(u)u.style.display=e.target.value==='user'?'':'none'}});
-const _busyAct=new Set(),_LOCKACT=new Set(['rvok','rvback','eok','eno','swsup','swno','papp','pno','jok','jno','ook','ono','apok','apno','aok','ano','nrok','nrno','hand']);
+const _busyAct=new Set(),_LOCKACT=new Set(['rvok','rvback','eok','eno','swsup','swno','papp','pno','jok','jno','ook','ono','apok','apno','aok','ano','nrok','nrno','hand','rate','ratedel']);
 document.addEventListener('click',async e=>{
   const b=e.target.closest('[data-a]');if(!b||!db)return;const a=b.dataset.a,d=b.dataset;
-  const _lk=_LOCKACT.has(a)?a+'|'+(d.id||d.k||''):'';let _own=false;
+  const _lk=_LOCKACT.has(a)?a+'|'+(d.id||d.k||((d.t||'')+':'+(d.i||'')+':'+(d.c||''))):'';let _own=false;
   const need={addu:'madd',delu:'mdel',mk:'tcreate',tstart:'tcreate',tmetasave:'tmeta',deltask:'tdelete',rate:'rate',force:'force',diffsave:'own',tdiff:'tedit',annpub:'own',annstop:'own',addsup:'own',delsup:'own',perm:'own',eok:'approve',eno:'approve',mv:'tedit',rmc:'tedit',addc:'tedit',swsup:'swap',swno:'swap',cfg:'own',saveLatePerCfg:'own',papp:'tprop',pno:'tprop',jok:'mapprove',jno:'mapprove',nrok:'nrname',nrno:'nrname',savenick:'nick',savetag:'nick',savesup:'own',copylink:'own',mpg:'mperm',mpu:'mperm',mpr:'mperm',aok:'away',ano:'away',awend:'away',ideaper:'own',ideast:'ideas',ideanext:'ideas',ideacopy:'ideas',ideaflt:'ideas',pen:'punish',pencl:'punish',padj:'pts',saveSwapCost:'own',saveSkipCfg:'shop',addcrit:'rcrit',delcrit:'rcrit',tcadd:'rcrit',tcdel:'rcrit',tq:'tedit',ttimes:'tedit',tahsave:'tedit',saveAutoHandCfg:'own',saveVapidCfg:'own',sendPush:'push',pollcreate:'push',newsadd:'news',newssave:'news',newsdel:'news',bosave:'once',botsave:'once',botreset:'once',ownerKeep:'own',brandSave:'own',brandNoImg:'own',brandReset:'own',exp:'own',shadd:'shop',shaddq:'shop',shsave:'shop',shvis:'shop',shdel:'shop',shcatadd:'shop',shcatdel:'shop',ook:'orders',ono:'orders',ratedel:d.p==='1'?null:'rate',dfadd:'rcrit',dfdel:'rcrit',tcdef:'rcrit',bgadd:'own',bocreate:'once',bocopy:'once',bgset:'own',bgoff:'own',bgauto:'own',bgautooff:'own',turg:'tedit',trev:'tedit',season:'own',promote:'own',demote:'own',pded:'pts',pausetask:'pause',cyc:'reset',lpsave:'tedit',lppsave:'tedit',lpoff:'tedit',shimgdel:'shop',rvok:'review',rvback:'review',apok:'own',apno:'own',shclr:'shop',audclear:'own'}[a];
   if(need&&!can(need))return toast('ليست لديك صلاحية لهذا الإجراء');
   const mn={propose:'propose',swreq:'swap',early:'early',awayreq:'away',prate:'prate',chpw:'chpw',reqNameChange:'chname',saveMyNick:'chnick',apsend:'appeal',apsendpen:'appeal',prsend:'penreq'}[a];
@@ -4638,6 +4640,7 @@ document.addEventListener('click',async e=>{
       const cid=d.c||'main',peer=d.p==='1';
       if(peer && me.role!=='admin' && !(me.role==='sup' && can('rate')) && !(me.role==='member' && (e.to===me.id || mcan('prate'))))return toast('ليس لديك صلاحية حذف هذا التقييم');
       if(!await askConfirm('هل أنت متأكد من حذف هذا التقييم؟',{danger:true}))return;
+      {const t2=tasks.find(x=>x.id===d.t),e2=t2&&t2.history[+d.i],k2=peer?'pratings':'ratings',v2=e2?(+((e2[k2]&&e2[k2][cid])||(cid==='main'?e2[peer?'prate':'rating']:0))||0):0;if(!v2)return toast('تم حذف هذا التقييم مسبقًا')}
       const k=peer?'pratings':'ratings',kt=peer?'prAt':'rAt',kr=peer?'prate':'rating';
       const oldDel=+((e[k]&&e[k][cid])||(cid==='main'?e[kr]:0))||0,roDel=peer?0:entryRating(e,t);
       e[k]={...(e[k]||{})};delete e[k][cid];
@@ -5645,6 +5648,7 @@ document.addEventListener('click',async e=>{
       if(me.role!=='admin' && critObj && !canRateCrit(critObj,me,'staff'))return toast('ليس لديك صلاحية التقييم بهذا البند');
       if(ratingLocked(h[ix],critId,false))return toast('انتهت مدة تعديل هذا التقييم، التعديل للمالك فقط');
       const oldV=(h[ix].ratings&&h[ix].ratings[critId])||(critId==='main'?h[ix].rating:0)||0,had=oldV>0,roAll=entryRating(t.history[ix],t);
+      if(had&&oldV===+d.v)return;
       h[ix].ratings={...(h[ix].ratings||{}),[critId]:+d.v};
       h[ix].rAt={...(h[ix].rAt||{})};if(!had||!h[ix].rAt[critId])h[ix].rAt[critId]=Date.now();
       h[ix].rBy={...(h[ix].rBy||{})};if(!had||!h[ix].rBy[critId])h[ix].rBy[critId]=me.id;
