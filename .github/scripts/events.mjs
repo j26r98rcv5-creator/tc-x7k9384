@@ -105,8 +105,8 @@ export function buildEvents(users, tasks, cfg, now, once = [], audits = []) {
       if (l !== null && !t.pausedAt && !revWait(t) && th > 0 && l > 0 && l <= th)
         push(curId, 'wn' + sid, '⏰ باقي ' + dur(l) + ' على انتهاء وقتك في «' + t.title + '» — لا تنسَ التسليم', 'wn' + t.id, 'time');
       push(curId, 'r' + sid, 'وصلتك مهمة: ' + t.title + ' (المدة ' + dur(t.durMs) + ')', 'r' + t.id);
-      if (l !== null && !revWait(t) && l < 0) push(curId, 'o' + sid, 'تأخرت في مهمة: ' + t.title, 'o' + t.id, 'time');
-    } else if (l !== null && !revWait(t) && l < 0) {
+      if (l !== null && !revWait(t) && !t.pending && l < 0) push(curId, 'o' + sid, 'تأخرت في مهمة: ' + t.title, 'o' + t.id, 'time');
+    } else if (l !== null && !revWait(t) && !t.pending && l < 0) {
       for (const s of staff) push(s.id, 'o' + sid, 'تأخر ' + nameOf(cur) + ' في مهمة: ' + t.title, 'o' + t.id, 'time');
     }
 
