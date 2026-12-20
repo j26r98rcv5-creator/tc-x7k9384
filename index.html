@@ -148,7 +148,7 @@ button.sr:active{background:color-mix(in srgb,var(--ac) 10%,transparent)}
 </style>
 </head>
 <body>
-<div class="w"><div id="alerts"></div><div id="app" class="mu">جارٍ التحميل…</div></div>
+<div class="w"><div id="maintBar"></div><div id="alerts"></div><div id="app" class="mu">جارٍ التحميل…</div></div>
 <div id="toast"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
@@ -252,6 +252,7 @@ function setupScreen(){
 }
 
 function makeDb(c){
+  const mStop=()=>{try{return typeof maintBlock==='function'&&maintBlock()}catch(e){return false}};
   const app = firebase.apps.length ? firebase.app() : firebase.initializeApp(c);
   const f = app.firestore();
   if(!window.__fsPersist){window.__fsPersist=1;try{f.enablePersistence({synchronizeTabs:true}).catch(()=>{})}catch(e){}}
@@ -259,19 +260,19 @@ function makeDb(c){
   const rdc=(n,k)=>{if(k>0){const R=window.__rd;R.by[n]=(R.by[n]||0)+k;R.tot+=k}};
   const snap = s => ({fromCache: !!(s.metadata && s.metadata.fromCache), docs: s.docs.map(d => ({id: d.id, data: () => d.data()}))});
   return {
-    tx: (p,fn)=>f.runTransaction(async t=>{const r=f.doc(p),x=await t.get(r);rdc('tx:'+p.split('/')[0],1);const res=fn(x.exists?x.data():null);if(res)t.update(r,res);return res}),
+    tx: (p,fn)=>mStop()?Promise.resolve(null):f.runTransaction(async t=>{const r=f.doc(p),x=await t.get(r);rdc('tx:'+p.split('/')[0],1);const res=fn(x.exists?x.data():null);if(res)t.update(r,res);return res}),
     collection: (n,o) => ({
       onSnapshot: (cb, er) => { let q=f.collection(n); if(o&&o.limit) q=q.orderBy('at','desc').limit(o.limit); return q.onSnapshot(s => {rdc(n,(s.metadata&&s.metadata.fromCache)?0:s.docChanges().length);cb(snap(s))}, er); },
-      add: async d => { const r = await f.collection(n).add(d); return {id: r.id}; },
+      add: async d => { if(mStop())return {id:''}; const r = await f.collection(n).add(d); return {id: r.id}; },
       get: async () => snap(await f.collection(n).get({source: 'server'}))
     }),
     doc: p => {
       const r = f.doc(p);
       return {
         // لا تُعيد إنشاء مستند محذوف: تحديث users/tasks/once يتم فقط إذا المستند موجود فعلًا على السيرفر
-        update: d => /^(users|tasks|once)\//.test(p) ? f.runTransaction(async t=>{const x=await t.get(r);rdc('tx:'+p.split('/')[0],1);if(x.exists)t.set(r,d,{merge:true})}) : r.set(d, {merge: true}),
-        set: (d, opt) => r.set(d, opt || {}),
-        delete: () => r.delete(),
+        update: d => mStop()?Promise.resolve():/^(users|tasks|once)\//.test(p) ? f.runTransaction(async t=>{const x=await t.get(r);rdc('tx:'+p.split('/')[0],1);if(x.exists)t.set(r,d,{merge:true})}) : r.set(d, {merge: true}),
+        set: (d, opt) => mStop()?Promise.resolve():r.set(d, opt || {}),
+        delete: () => mStop()?Promise.resolve():r.delete(),
         onSnapshot: (cb, er) => r.onSnapshot(x => {rdc(p,(x.metadata&&x.metadata.fromCache)?0:1);cb({exists: x.exists, data: () => x.data()})}, er)
       };
     }
@@ -772,6 +773,7 @@ function onceAlerts(){
 // ===== المميزات الجديدة (aud: member | sup | admin | all) =====
 let newsAll=false,newsDocs=[],newsEd=null;
 const NEWS=[
+ {id:'n98',at:1796900000080,aud:'admin',t:'🚧 وضع الصيانة',d:'تقفل الموقع مؤقتًا وقت التعديلات الكبيرة عشان ما تتلخبط البيانات. من «الإعدادات» ← «🚧 وضع الصيانة» اكتب الرسالة اللي تبي تظهر لهم وفعّل المفتاح: الأعضاء والمشرفون ما يقدرون يدخلون أو يعدلون (وكل كتابة على البيانات من حساباتهم تتوقف) ويشوفون رسالتك فقط، وأنت وحدك تدخل وتشتغل عادي. يظهر لك شريط «🚧 وضع الصيانة مفعّل» فوق مع زر إيقاف سريع، وأول ما توقفه يفتح الموقع لهم تلقائيًا.'},
  {id:'n97',at:1796900000079,aud:'all',t:'⏸ وقتك يتجمّد لما تطلب التسليم',d:'من لحظة ما تطلب تسليم المهمة للي بعدك، يتوقف عدّادك ويظهر «⏸ بانتظار المستلم»، فما تنحسب عليك متأخر بسبب تأخر المستلم في القبول. وتسليمك يُحسب في الوقت أو متأخر حسب لحظة طلبك مو لحظة قبوله، والخصم (إن وجد) يتبعها. لو المستلم رفض أو ألغيت الطلب، يرجع عدّادك يكمّل من نفس النقطة. وما يطلع إشعار تأخير لك ولا للمشرفين طول ما طلبك معلّق. (للإشعارات الخارجية لازم ترفع events.mjs الجديد.)'},
  {id:'n96',at:1796900000078,aud:'admin',t:'🛠 إصلاح تكرار تقييم المشرفين في سجل الإدارة',d:'كان تقييم المشرف أو حذفه للتقييم ممكن يتسجّل مرتين في سجل الإدارة لو انضغط الزر مرتين بسرعة، أو لو أعاد نفس القيمة (يطلع «4 ← 4»). الحين أول ضغطة هي اللي تتنفّذ، وإعادة نفس القيمة ما تتسجّل، وحذف تقييم انحذف قبل ما يتكرر في السجل.'},
  {id:'n96s',at:1796900000078,aud:'sup',t:'🛠 إصلاح تكرار التقييم في السجل',d:'إذا ضغطت نجمة التقييم مرتين أو أعدت نفس القيمة، يتسجّل مرة واحدة فقط ولا يتكرر في سجل الإدارة. وحذف التقييم نفس الشي.'},
@@ -1118,7 +1120,7 @@ function remindCheck(){
   ping('🔔 تذكير: '+parts.join(' · '));
 }
 function check(){
-  if(!me)return;
+  if(!me||maintBlock())return;
   loadSeen();
   const onc=(k,m,bad)=>{if(!seen.has(k)){mark(k);ping(m,bad)}};
   tasks.filter(t=>t.status==='scheduled'&&t.startAt&&t.startAt<=Date.now()&&!actv.has(t.id)).forEach(t=>{actv.add(t.id);db.doc('tasks/'+t.id).update({status:'active',startedAt:Date.now(),...nextSlot(t,Date.now()),log:lg(t,'start','','','')}).catch(handleDbErr)});
@@ -1236,9 +1238,10 @@ function check(){
 }
 
 function render(){
-  const v=!(ready.u&&ready.t)?'load':!users.length?(storeGet('ownerSet')==='1'||!usersSrv?'noconn':'setup'):!me?'login'+lmode:me.role+tab+(me.role==='sup'?JSON.stringify(me.perms||{}):'')+(me.role==='member'?JSON.stringify([me.mp||0,cfg.mp||0]):'')+'_'+(showRealNames?1:0);
-  if(v!==view){view=v;shell(v)}
-  if(me){ensureAudit();ensureFb();picks();lists();check();foldify();settingsEnhance()}
+  const v=!(ready.u&&ready.t)?'load':!users.length?(storeGet('ownerSet')==='1'||!usersSrv?'noconn':'setup'):!me?'login'+lmode+(maintOn()?'M|'+maintMsg():''):maintBlock()?'maint|'+maintMsg():me.role+tab+(me.role==='sup'?JSON.stringify(me.perms||{}):'')+(me.role==='member'?JSON.stringify([me.mp||0,cfg.mp||0]):'')+'_'+(showRealNames?1:0);
+  if(v!==view){view=v;shell(v);if(v.startsWith('login')&&maintOn()){const ap=$('#app');if(ap)ap.insertAdjacentHTML('afterbegin',maintLoginBanner())}}
+  if(me&&!maintBlock()){ensureAudit();ensureFb();picks();lists();check();foldify();settingsEnhance()}
+  maintBar();
 }
 
 const PERMS={
@@ -1279,6 +1282,24 @@ const effPerm=(u,k)=>{const p=(u&&u.perms)||{};if(p[k]!==undefined)return !!p[k]
 
 let tab='home';
 const staff=()=>!!me&&(me.role==='admin'||me.role==='sup');
+// ===== وضع الصيانة: المالك وحده يدخل ويعدّل، والباقي يشوفون الرسالة فقط =====
+function maintOn(){return !!(cfg&&cfg.maint&&cfg.maint.on)}
+function maintBlock(){return maintOn()&&!(me&&me.role==='admin')}
+function maintMsg(){const m=String((cfg&&cfg.maint&&cfg.maint.msg)||'').trim();return m||'الموقع في وضع الصيانة حاليًا، نرجع لك قريبًا.'}
+function maintLoginBanner(){return `<div class="card" style="max-width:400px;margin:8vh auto -6vh;text-align:center;border:2px solid var(--wr)"><div class="logo">🚧</div><b>الموقع في وضع الصيانة</b><div style="white-space:pre-wrap;margin-top:6px;line-height:1.8">${esc(maintMsg())}</div><div class="mu" style="margin-top:6px">الدخول للمالك فقط حاليًا.</div></div>`}
+function maintBar(){const e=document.getElementById('maintBar');if(!e)return;const on=!!me&&me.role==='admin'&&maintOn();const h=on?`<div style="position:sticky;top:0;z-index:60;background:var(--wr);color:var(--act);border-radius:12px;padding:8px 12px;margin-bottom:10px;display:flex;align-items:center;gap:8px"><span style="flex:1">🚧 وضع الصيانة مفعّل: الأعضاء والمشرفون موقوفون، وأنت وحدك تدخل</span><button data-a="maintset" data-v="0" style="background:var(--card);color:var(--tx)">إيقاف</button></div>`:'';if(e.__h!==h){e.__h=h;e.innerHTML=h}}
+function maintCfgHTML(){
+  if(!me||me.role!=='admin')return '';
+  const m=cfg.maint||{},on=!!m.on;
+  return `<div class="card"><h3>🚧 وضع الصيانة (للمالك)</h3>`+
+    `<div class="mu">يقفل الموقع مؤقتًا وقت التعديلات الكبيرة: يمنع الأعضاء والمشرفين من الدخول والتعديل ويعرض لهم رسالتك، وأنت وحدك تدخل وتشتغل عادي.</div>`+
+    `<div class="tabs" style="margin:8px 0"><button class="${on?'on':''}" data-a="maintset" data-v="1">مفعّل</button><button class="${!on?'on':''}" data-a="maintset" data-v="0">معطّل</button></div>`+
+    `<div class="mu">الرسالة اللي تظهر لهم:</div>`+
+    `<textarea id="maintMsgIn" rows="3" maxlength="500" placeholder="مثال: نحدّث الموقع، نرجع الساعة 10 مساءً" style="width:100%;margin:6px 0">${esc(m.msg||'')}</textarea>`+
+    `<div class="row"><button class="p" data-a="maintsave">حفظ الرسالة</button></div>`+
+    (on?`<div class="mu" style="color:var(--wr);margin-top:6px">🚧 مفعّل الحين${m.at?' من '+when(m.at):''}</div>`:'')+
+    `</div>`;
+}
 const can=p=>!!me&&(me.role==='admin'||(me.role==='sup'&&p!=='own'&&effPerm(me,p)));
 const isAct=u=>!u.status||u.status==='ok';
 let lmode='in';
@@ -2220,6 +2241,7 @@ function shell(v){
   const a=$('#app');
   if(v==='load'){a.innerHTML='<div class="auth mu">جارٍ التحميل…</div>';return}
   if(v==='noconn'){a.innerHTML='<div class="auth card"><h1>تعذّر تحميل البيانات</h1><p class="mu">لم نتمكن من قراءة الحسابات. تحقق من الاتصال ثم أعد المحاولة. لن يُطلب منك إنشاء حساب مالك جديد.</p><button class="p" onclick="location.reload()">إعادة المحاولة</button></div>';return}
+  if(v.startsWith('maint')){a.innerHTML=`<div class="auth card"><div class="logo">🚧</div><h1>الموقع في وضع الصيانة</h1><p style="white-space:pre-wrap;line-height:1.8">${esc(maintMsg())}</p><div class="mu" style="margin-bottom:12px">أول ما تنتهي الصيانة يفتح لك الموقع تلقائيًا.</div><button data-a="logout">تسجيل الخروج</button></div>`;return}
   if(v==='setup'){a.innerHTML=`<div class="auth card"><div class="logo">✅</div><h1>إعداد حساب المالك</h1><p class="mu">الحساب الأول يملك كل الصلاحيات، ويستطيع إضافة مشرفين وتحديد صلاحياتهم.</p><input id="n" placeholder="الاسم"><input id="p" type="password" placeholder="كلمة السر"><button class="p" data-a="setup">إنشاء الحساب</button><hr style="border:0;border-top:1px solid var(--bd);margin:14px 0"><div class="mu">عندك نسخة احتياطية سابقة؟ استوردها بدل إنشاء حساب جديد:</div><input type="file" id="impf" accept=".json,application/json"></div>`;return}
   if(v.startsWith('login')){a.innerHTML=lmode==='reg'?`<div class="auth card"><div class="logo">📝</div><h1>طلب انضمام</h1><p class="mu">اكتب اسمك وكلمة سر، وسينتظر طلبك موافقة أحد المشرفين.</p><input id="rn" placeholder="الاسم"><input id="rp" type="password" placeholder="كلمة السر (4 أحرف على الأقل)"><div id="lmsg" class="rd" style="margin-bottom:8px"></div><button class="p" data-a="reg">إرسال الطلب</button><button data-a="lm" data-k="in">رجوع لتسجيل الدخول</button></div>`:`<div class="auth card"><div class="logo">${brandLogo(64)}</div><h1>${esc(brandName())}</h1><p class="mu">سجّل الدخول للمتابعة</p><input id="n" placeholder="الاسم"><input id="p" type="password" placeholder="كلمة السر"><div id="lmsg" class="rd" style="margin-bottom:8px"></div><button class="p" data-a="login">دخول</button><button data-a="lm" data-k="reg">ليس لدي حساب؟ طلب انضمام</button></div>`;return}
 
@@ -3799,7 +3821,7 @@ function lists(){
     );
 
     put('#settings',
-      adminCfgHTML()+levelsCfgHTML()+(can('mperm')?`<div class="card"><h3>صلاحيات الأعضاء (الافتراضية للجميع)</h3>${Object.keys(MP).map(k=>`<label class="row"><input type="checkbox" data-a="mpg" data-k="${k}"${(cfg.mp||{})[k]!==false?' checked':''}> ${MP[k]}</label>`).join('')}<div class="mu">لتخصيص عضو معيّن افتح بطاقته من قسم الأعضاء.</div></div>`:'') +
+      maintCfgHTML()+adminCfgHTML()+levelsCfgHTML()+(can('mperm')?`<div class="card"><h3>صلاحيات الأعضاء (الافتراضية للجميع)</h3>${Object.keys(MP).map(k=>`<label class="row"><input type="checkbox" data-a="mpg" data-k="${k}"${(cfg.mp||{})[k]!==false?' checked':''}> ${MP[k]}</label>`).join('')}<div class="mu">لتخصيص عضو معيّن افتح بطاقته من قسم الأعضاء.</div></div>`:'') +
       `<div class="card"><h3>بنود التقييم</h3><div class="mu">لها خانة مستقلة: تبويب ⭐ التقييم، وكل مهمة لها بنودها الخاصة.</div></div>`
     );
   }else{
@@ -3931,8 +3953,9 @@ document.addEventListener('change',e=>{if(e.target&&e.target.dataset&&e.target.d
 const _busyAct=new Set(),_LOCKACT=new Set(['rvok','rvback','eok','eno','swsup','swno','papp','pno','jok','jno','ook','ono','apok','apno','aok','ano','nrok','nrno','hand','rate','ratedel']);
 document.addEventListener('click',async e=>{
   const b=e.target.closest('[data-a]');if(!b||!db)return;const a=b.dataset.a,d=b.dataset;
+  if(maintBlock()&&!['login','logout','lm','togReal'].includes(a)){if(a==='reg')lmsg('🚧 التسجيل متوقف مؤقتًا بسبب الصيانة','wr');return}
   const _lk=_LOCKACT.has(a)?a+'|'+(d.id||d.k||((d.t||'')+':'+(d.i||'')+':'+(d.c||''))):'';let _own=false;
-  const need={addu:'madd',delu:'mdel',mk:'tcreate',tstart:'tcreate',tmetasave:'tmeta',deltask:'tdelete',rate:'rate',force:'force',diffsave:'own',tdiff:'tedit',annpub:'own',annstop:'own',addsup:'own',delsup:'own',perm:'own',eok:'approve',eno:'approve',mv:'tedit',rmc:'tedit',addc:'tedit',swsup:'swap',swno:'swap',cfg:'own',saveLatePerCfg:'own',papp:'tprop',pno:'tprop',jok:'mapprove',jno:'mapprove',nrok:'nrname',nrno:'nrname',savenick:'nick',savetag:'nick',savesup:'own',copylink:'own',mpg:'mperm',mpu:'mperm',mpr:'mperm',aok:'away',ano:'away',awend:'away',ideaper:'own',ideast:'ideas',ideanext:'ideas',ideacopy:'ideas',ideaflt:'ideas',pen:'punish',pencl:'punish',padj:'pts',saveSwapCost:'own',saveSkipCfg:'shop',addcrit:'rcrit',delcrit:'rcrit',tcadd:'rcrit',tcdel:'rcrit',tq:'tedit',ttimes:'tedit',tahsave:'tedit',saveAutoHandCfg:'own',saveVapidCfg:'own',sendPush:'push',pollcreate:'push',newsadd:'news',newssave:'news',newsdel:'news',bosave:'once',botsave:'once',botreset:'once',ownerKeep:'own',brandSave:'own',brandNoImg:'own',brandReset:'own',exp:'own',shadd:'shop',shaddq:'shop',shsave:'shop',shvis:'shop',shdel:'shop',shcatadd:'shop',shcatdel:'shop',ook:'orders',ono:'orders',ratedel:d.p==='1'?null:'rate',dfadd:'rcrit',dfdel:'rcrit',tcdef:'rcrit',bgadd:'own',bocreate:'once',bocopy:'once',bgset:'own',bgoff:'own',bgauto:'own',bgautooff:'own',turg:'tedit',trev:'tedit',season:'own',promote:'own',demote:'own',pded:'pts',pausetask:'pause',cyc:'reset',lpsave:'tedit',lppsave:'tedit',lpoff:'tedit',shimgdel:'shop',rvok:'review',rvback:'review',apok:'own',apno:'own',shclr:'shop',audclear:'own'}[a];
+  const need={maintset:'own',maintsave:'own',addu:'madd',delu:'mdel',mk:'tcreate',tstart:'tcreate',tmetasave:'tmeta',deltask:'tdelete',rate:'rate',force:'force',diffsave:'own',tdiff:'tedit',annpub:'own',annstop:'own',addsup:'own',delsup:'own',perm:'own',eok:'approve',eno:'approve',mv:'tedit',rmc:'tedit',addc:'tedit',swsup:'swap',swno:'swap',cfg:'own',saveLatePerCfg:'own',papp:'tprop',pno:'tprop',jok:'mapprove',jno:'mapprove',nrok:'nrname',nrno:'nrname',savenick:'nick',savetag:'nick',savesup:'own',copylink:'own',mpg:'mperm',mpu:'mperm',mpr:'mperm',aok:'away',ano:'away',awend:'away',ideaper:'own',ideast:'ideas',ideanext:'ideas',ideacopy:'ideas',ideaflt:'ideas',pen:'punish',pencl:'punish',padj:'pts',saveSwapCost:'own',saveSkipCfg:'shop',addcrit:'rcrit',delcrit:'rcrit',tcadd:'rcrit',tcdel:'rcrit',tq:'tedit',ttimes:'tedit',tahsave:'tedit',saveAutoHandCfg:'own',saveVapidCfg:'own',sendPush:'push',pollcreate:'push',newsadd:'news',newssave:'news',newsdel:'news',bosave:'once',botsave:'once',botreset:'once',ownerKeep:'own',brandSave:'own',brandNoImg:'own',brandReset:'own',exp:'own',shadd:'shop',shaddq:'shop',shsave:'shop',shvis:'shop',shdel:'shop',shcatadd:'shop',shcatdel:'shop',ook:'orders',ono:'orders',ratedel:d.p==='1'?null:'rate',dfadd:'rcrit',dfdel:'rcrit',tcdef:'rcrit',bgadd:'own',bocreate:'once',bocopy:'once',bgset:'own',bgoff:'own',bgauto:'own',bgautooff:'own',turg:'tedit',trev:'tedit',season:'own',promote:'own',demote:'own',pded:'pts',pausetask:'pause',cyc:'reset',lpsave:'tedit',lppsave:'tedit',lpoff:'tedit',shimgdel:'shop',rvok:'review',rvback:'review',apok:'own',apno:'own',shclr:'shop',audclear:'own'}[a];
   if(need&&!can(need))return toast('ليست لديك صلاحية لهذا الإجراء');
   const mn={propose:'propose',swreq:'swap',early:'early',awayreq:'away',prate:'prate',chpw:'chpw',reqNameChange:'chname',saveMyNick:'chnick',apsend:'appeal',apsendpen:'appeal',prsend:'penreq'}[a];
   if(mn&&!mcan(mn))return toast('هذه الميزة غير متاحة لك');
@@ -3974,6 +3997,7 @@ document.addEventListener('click',async e=>{
       if(!u||await sha(u.salt+$('#p').value)!==u.hash)return lmsg('الاسم أو كلمة السر غير صحيحة');
       if(u.status==='pending')return lmsg('طلبك بانتظار موافقة المشرف','wr');
       if(u.status==='rejected')return lmsg('تم رفض طلبك'+(u.reason?': '+u.reason:''));
+      if(maintOn()&&u.role!=='admin')return lmsg('🚧 الموقع في وضع الصيانة، الدخول للمالك فقط حاليًا','wr');
       me=u;sess(u.id);view='';
     }else if(a==='logout'){if(!await askConfirm('هل أنت متأكد من تسجيل الخروج؟'))return;me=null;sess(null);view='';seenFor=null;tab='tasks';$('#alerts').innerHTML='';if(auditUnsub){try{auditUnsub()}catch(x){}auditUnsub=null}audits=[];if(fbUnsub){try{fbUnsub()}catch(x){}fbUnsub=null}feedbacks=[];fbImg=''}
     else if(a==='more'){moreToggle()}
@@ -4604,6 +4628,18 @@ document.addEventListener('click',async e=>{
     }
     else if(a==='per'){per=d.k;if(d.go){tab=d.go}}
     else if(a==='rkhide'){storeSet(d.k,'1')}
+    else if(a==='maintset'){
+      const on=d.v==='1',old=cfg.maint||{};
+      if(on===!!old.on)return;
+      if(on&&!await askConfirm('تفعيل وضع الصيانة؟ الأعضاء والمشرفون ما راح يقدرون يدخلون أو يعدلون، وبيشوفون رسالتك فقط.'))return;
+      const el=document.getElementById('maintMsgIn'),msg=el?el.value.trim().slice(0,500):String(old.msg||'');
+      await db.doc('cfg/main').set({maint:{on,msg,at:Date.now(),by:me.id}},{merge:true});
+      toast(on?'🚧 فُعّل وضع الصيانة':'✅ أُوقف وضع الصيانة');
+    }
+    else if(a==='maintsave'){
+      const el=document.getElementById('maintMsgIn');if(!el)return;
+      await db.doc('cfg/main').set({maint:{msg:el.value.trim().slice(0,500)}},{merge:true});toast('تم حفظ الرسالة');
+    }
     else if(a==='cfg'){const val=(d.k==='statsSrc'||d.k==='statsSort'||d.k==='statsMin'||d.k==='statsVisCur'||d.k==='statsVisPrev'||d.k==='shTop'||d.k==='cardTop'||d.k==='homeTop'||d.k==='shWho'||d.k==='penReqImg'||d.k==='ratNotif'||d.k==='chalMode'||d.k==='lvlVis')?(['statsMin','shTop','cardTop','homeTop'].includes(d.k)?(+d.v||0):d.v):d.v!==undefined?(d.v==='1'||d.v==='true'):b.checked;await db.doc('cfg/main').set({[d.k]:val},{merge:true})}
     else if(a==='prate'){
       const t=tasks.find(x=>x.id===d.t),i=+d.i,e0=t&&t.history[i];if(!e0)return toast('تعذّر إيجاد هذا التقييم، حدّث التطبيق وجرّب مرة ثانية');
@@ -5791,7 +5827,7 @@ service cloud.firestore {
     db.collection('auctions',{limit:12}).onSnapshot(s=>{auctions=s.docs.map(d=>({id:d.id,...d.data()}));render()},()=>{});
     db.collection('pts').onSnapshot(s=>{pts=s.docs.map(d=>({id:d.id,...d.data()}));ptsReady=1;render()},er);
     db.doc('cfg/main').onSnapshot(s=>{cfg=s.exists?(s.data()||{}):{};syncBrand();if(me&&cfg.vapidKey&&window.Notification&&Notification.permission==='granted')enableWebPush(true);render()},()=>{});
-    setInterval(()=>{if(me){lists();check()}},5000);
+    setInterval(()=>{if(me&&!maintBlock()){lists();check()}},5000);
   }catch(e){$('#app').textContent='تعذّر تشغيل الصفحة.'}
 })();
 </script>
