@@ -773,6 +773,9 @@ function onceAlerts(){
 // ===== المميزات الجديدة (aud: member | sup | admin | all) =====
 let newsAll=false,newsDocs=[],newsEd=null;
 const NEWS=[
+ {id:'n101',at:1796900000083,aud:'admin',t:'⚙️ إعدادات الأرقام القياسية وجدار التهاني',d:'من «الإعدادات» ← «🏅 الأرقام القياسية وجدار التهاني» تقدر تعطّل الجدار أو إشعار التهنئة. الإنجازات والأرقام تتحدث لما يفتح الموقع المالك أو أي مشرف. أول مرة يسجّل الأرقام والمستويات الحالية بدون تهنئة عشان ما تنغمر الرئيسية بتهاني قديمة. وإذا قواعد Firestore عندك محصورة بمجموعات معينة أضف مجموعة cheers.'},
+ {id:'n100',at:1796900000082,aud:'all',t:'🎉 جدار التهاني',d:'في الرئيسية بطاقة «🎉 جدار التهاني» تعرض أحدث الإنجازات: مستوى جديد، رقم قياسي، أو سلسلة تسليمات في الوقت (5 و10 و15...). تقدر تضغط 🎉 أو 👏 على إنجاز أي عضو، ويشوف صاحب الإنجاز عدد التفاعلات على بطاقته.'},
+ {id:'n99',at:1796900000081,aud:'all',t:'🏅 الأرقام القياسية',d:'في «لوحة الشرف» صار فيه قسم «🏅 الأرقام القياسية» يحفظ أسرع تسليم (حسب نسبة الوقت المستخدم من وقت المهمة) وأطول سلسلة تسليمات في الوقت وأعلى نقاط ترتيب في أسبوع، مع اسم صاحب كل رقم وتاريخه. تتحدث تلقائيًا، ولما أحد يكسر رقم يوصله إشعار تهنئة.'},
  {id:'n98',at:1796900000080,aud:'admin',t:'🚧 وضع الصيانة',d:'تقفل الموقع مؤقتًا وقت التعديلات الكبيرة عشان ما تتلخبط البيانات. من «الإعدادات» ← «🚧 وضع الصيانة» اكتب الرسالة اللي تبي تظهر لهم وفعّل المفتاح: الأعضاء والمشرفون ما يقدرون يدخلون أو يعدلون (وكل كتابة على البيانات من حساباتهم تتوقف) ويشوفون رسالتك فقط، وأنت وحدك تدخل وتشتغل عادي. يظهر لك شريط «🚧 وضع الصيانة مفعّل» فوق مع زر إيقاف سريع، وأول ما توقفه يفتح الموقع لهم تلقائيًا.'},
  {id:'n97',at:1796900000079,aud:'all',t:'⏸ وقتك يتجمّد لما تطلب التسليم',d:'من لحظة ما تطلب تسليم المهمة للي بعدك، يتوقف عدّادك ويظهر «⏸ بانتظار المستلم»، فما تنحسب عليك متأخر بسبب تأخر المستلم في القبول. وتسليمك يُحسب في الوقت أو متأخر حسب لحظة طلبك مو لحظة قبوله، والخصم (إن وجد) يتبعها. لو المستلم رفض أو ألغيت الطلب، يرجع عدّادك يكمّل من نفس النقطة. وما يطلع إشعار تأخير لك ولا للمشرفين طول ما طلبك معلّق. (للإشعارات الخارجية لازم ترفع events.mjs الجديد.)'},
  {id:'n96',at:1796900000078,aud:'admin',t:'🛠 إصلاح تكرار تقييم المشرفين في سجل الإدارة',d:'كان تقييم المشرف أو حذفه للتقييم ممكن يتسجّل مرتين في سجل الإدارة لو انضغط الزر مرتين بسرعة، أو لو أعاد نفس القيمة (يطلع «4 ← 4»). الحين أول ضغطة هي اللي تتنفّذ، وإعادة نفس القيمة ما تتسجّل، وحذف تقييم انحذف قبل ما يتكرر في السجل.'},
@@ -996,7 +999,7 @@ function fameHTML(){
   const tb=`<div class="tabs" style="margin-bottom:12px">${[['all','الكل ('+all.length+')'],['w','الأسبوع ('+cw+')'],['m','الشهر ('+cm+')']].map(([k,t])=>`<button class="${fameF===k?'on':''}" data-a="famef" data-k="${k}">${t}</button>`).join('')}</div>`;
   const card=x=>{const mine=x.ids.includes(me.id);return `<div class="card"${mine?' style="border:2px solid #e8a317"':''}><div class="top"><b>${x.t==='m'?'🏆 أفضل عضو في الشهر':'🥇 أفضل عضو في الأسبوع'}</b><span class="badge">${esc(famePeriodLabel(x))}</span></div>${x.ids.map(id=>`<div style="margin-top:6px">${id===me.id?'🎉 ':''}<b>${esc(nm(id))}</b></div>`).join('')}${x.ids.length>1?'<div class="mu">فوز مشترك (تعادل)</div>':''}</div>`};
   const off=me.role==='admin'&&!(cfg.ptsWeek>0||cfg.ptsMonth>0)?'<div class="mu" style="margin-top:6px">جوائز الأسبوع والشهر مطفية حاليًا. فعّلها بتحديد نقاط لها في الإعدادات وتبدأ اللوحة تمتلي.</div>':'';
-  return tb+(sh.length?sh.map(card).join(''):'<div class="card"><div class="mu">ما فيه فائزون بعد. تظهر هنا جوائز أفضل عضو في الأسبوع والشهر أول ما تُمنح.</div>'+off+'</div>')+(l.length>sh.length?`<div class="row"><button data-a="famemore">عرض المزيد (${l.length-sh.length})</button></div>`:'');
+  return recordsHTML()+tb+(sh.length?sh.map(card).join(''):'<div class="card"><div class="mu">ما فيه فائزون بعد. تظهر هنا جوائز أفضل عضو في الأسبوع والشهر أول ما تُمنح.</div>'+off+'</div>')+(l.length>sh.length?`<div class="row"><button data-a="famemore">عرض المزيد (${l.length-sh.length})</button></div>`:'');
 }
 const NEWS_AUD={member:'الأعضاء',sup:'المشرفون',admin:'المالك فقط',all:'الجميع'};
 const newsAllList=()=>{
@@ -1168,6 +1171,7 @@ function check(){
   runWeekSummary();
   runAuctions();
   runChallenges();
+  runCheers();
   autoHonor();
   remindCheck();
   touchSeen();
@@ -1860,6 +1864,145 @@ function lvPts(uid){
 function lvInfo(uid){const pts=lvPts(uid),l=lvList();let i=0;l.forEach((x,k)=>{if(pts>=x.m)i=k});return {pts,lv:l[i],next:l[i+1]||null}}
 const lvShow=uid=>{const u=U(uid);if(!u||u.role!=='member'||cfg.lvlOn===false||!me)return false;return (cfg.lvlVis||'all')==='all'||uid===me.id||me.role==='admin'||me.role==='sup'};
 const lvBadge=uid=>{if(!lvShow(uid))return '';const x=lvInfo(uid).lv;return ` <span class="badge">${esc(x.e)} ${esc(x.n)}</span>`};
+
+// ===== الأرقام القياسية + جدار التهاني =====
+let cheers=[],chrAt=0,chrBusy=false;
+const CHR_ST=[5,10,15,20,30,50,75,100,150,200];
+const recDefs={fast:{i:'⚡',l:'أسرع تسليم'},streak:{i:'🔥',l:'أطول سلسلة تسليمات في الوقت'},pts:{i:'⭐',l:'أعلى نقاط ترتيب في أسبوع'}};
+const cheerOn=()=>cfg.cheerOn!==false;
+function lvIdx(uid){const p=lvPts(uid),l=lvList();let i=0;l.forEach((x,k)=>{if(p>=x.m)i=k});return i}
+function recTxt(k,r){
+  if(k==='fast')return 'سلّم في '+(Math.round((+r.p||0)*1000)/10)+'% من وقت المهمة ('+dur(+r.h||0)+' من '+dur(+r.D||0)+')'+(r.task?' في «'+r.task+'»':'');
+  if(k==='streak')return (+r.v||0)+' تسليم متتالي في الوقت';
+  return (+r.v||0)+' نقطة ترتيب في أسبوع واحد';
+}
+function cheerInfo(c){
+  const n=(c.uids||[c.uid]).filter(id=>U(id)).map(id=>nm(id)).join(' و ');
+  if(c.type==='level')return {i:c.e||'🏅',t:n+' وصل إلى مستوى «'+(c.ln||'')+'»'};
+  if(c.type==='streak')return {i:'🔥',t:n+' أكمل '+(+c.n||0)+' تسليمات متتالية في الوقت'};
+  if(c.type==='record'){const d=recDefs[c.rk]||{i:'🏅',l:'رقم قياسي'};return {i:d.i,t:n+' كسر الرقم القياسي: '+d.l,s:recTxt(c.rk,c)}}
+  return {i:'🎉',t:n};
+}
+function canSeeCheer(c){
+  if(!me)return false;
+  const ids=c.uids||[c.uid];
+  if(!ids.some(id=>U(id)))return false;
+  if(staff()||ids.includes(me.id))return true;
+  if(!mcan('stats'))return false;
+  return c.type!=='level'||lvShow(c.uid);
+}
+function cheerHomeHTML(){
+  if(!me||!cheerOn())return '';
+  const l=cheers.filter(c=>Date.now()-(+c.at||0)<14*864e5&&canSeeCheer(c)).slice(0,6);
+  if(!l.length)return '';
+  const rows=l.map(c=>{
+    const x=cheerInfo(c),mine=(c.uids||[c.uid]).includes(me.id),r=c.react||{},my=r[me.id]||'',cnt=e=>Object.values(r).filter(v=>v===e).length;
+    const btn=e=>mine?`<span class="badge">${e} ${cnt(e)}</span>`:`<button class="${my===e?'p':''}" data-a="cheer" data-id="${esc(c.id)}" data-e="${e}">${e} ${cnt(e)||''}</button>`;
+    return `<div class="sr" style="flex-wrap:wrap"><span style="flex:1;min-width:55%">${x.i} <b>${esc(x.t)}</b>${x.s?`<div class="mu">${esc(x.s)}</div>`:''}<div class="mu">${when(c.at)}${mine?' · 🎉 مبروك!':''}</div></span><span class="row" style="gap:6px">${btn('🎉')}${btn('👏')}</span></div>`;
+  }).join('');
+  return `<div class="card sum"><div class="sec">🎉 جدار التهاني</div>${rows}</div>`;
+}
+function recordsHTML(){
+  const R=cfg.records||{};
+  const row=k=>{
+    const d=recDefs[k],r=R[k];
+    if(!r)return `<div class="sr"><span style="flex:1">${d.i} <b>${d.l}</b></span><span class="mu">لا يوجد رقم بعد</span></div>`;
+    const us=(r.us||[r.u]).filter(id=>U(id)),mine=us.includes(me.id);
+    return `<div class="sr" style="flex-wrap:wrap"><span style="flex:1;min-width:60%">${d.i} <b>${d.l}</b>${mine?' 🎉':''}<div>${esc(recTxt(k,r))}</div><div class="mu">${us.length?esc(us.map(id=>nm(id)).join(' و ')):'(عضو محذوف)'} · ${when(r.at)}</div></span></div>`;
+  };
+  return `<div class="card" style="margin-bottom:12px"><h3>🏅 الأرقام القياسية</h3>${['fast','streak','pts'].map(row).join('')}<div class="mu" style="margin-top:6px">تتحدث تلقائيًا، ولما ينكسر رقم يوصل صاحبه تهنئة.</div></div>`;
+}
+function cheerCfgHTML(){
+  if(!me||me.role!=='admin')return '';
+  const tg=(l,k,on)=>`<div class="mu" style="margin-top:8px">${l}</div><div class="tabs" style="margin:6px 0 4px"><button class="${on?'on':''}" data-a="cfg" data-k="${k}" data-v="1">مفعّل</button><button class="${!on?'on':''}" data-a="cfg" data-k="${k}" data-v="0">معطّل</button></div>`;
+  return `<div class="card"><h3>🏅 الأرقام القياسية وجدار التهاني (للمالك)</h3><div class="mu">تتحدث تلقائيًا لما يفتح الموقع المالك أو أي مشرف.</div>`+
+    tg('🎉 جدار التهاني (بطاقات الرئيسية والتفاعل)','cheerOn',cheerOn())+
+    tg('🔔 إشعار تهنئة لصاحب الرقم القياسي لما ينكسر','recPush',cfg.recPush!==false)+`</div>`;
+}
+function recStreaks(){
+  const by={},seen=new Set();
+  tasks.forEach(t=>(t.history||[]).forEach(e=>{if(!e.uid)return;const k=t.id+':'+e.start+':'+e.uid;if(seen.has(k))return;seen.add(k);(by[e.uid]=by[e.uid]||[]).push(e)}));
+  const out={};
+  Object.keys(by).forEach(uid=>{
+    let cur=0,best=0,bestAt=0,curAt=0;
+    by[uid].sort((a,b)=>(a.end||0)-(b.end||0)).forEach(e=>{if(e.late){cur=0;curAt=0}else{cur++;curAt=e.end||0}if(cur>best){best=cur;bestAt=e.end||0}});
+    out[uid]={cur,best,bestAt,curAt};
+  });
+  return out;
+}
+function recCalc(){
+  const ST=recStreaks(),isM=id=>{const u=U(id);return !!u&&u.role==='member'};
+  let st=null,fs=null;
+  Object.keys(ST).forEach(id=>{if(!isM(id))return;const s=ST[id];if(s.best>0&&(!st||s.best>st.v||(s.best===st.v&&s.bestAt<st.at)))st={us:[id],v:s.best,at:s.bestAt}});
+  tasks.forEach(t=>{const D=+t.durMs||0;if(!(D>0))return;(t.history||[]).forEach(e=>{
+    if(!e.uid||e.late||!isM(e.uid))return;
+    const h=(+e.end||0)-(+e.start||0);if(!(h>=60000&&h<=D))return;
+    const p=h/D;if(!fs||p<fs.p-1e-9)fs={us:[e.uid],p:Math.round(p*10000)/10000,at:+e.end,task:String(t.title||'').slice(0,60),h,D};
+  })});
+  return {fast:fs,streak:st};
+}
+async function cheerAdd(id,o){try{await db.doc('cheers/'+id).set({...o,at:Date.now()},{merge:true})}catch(e){}}
+function recPushTo(ids,k,r){
+  if(cfg.recPush===false)return;
+  const d=recDefs[k];
+  ids.forEach(uid=>db.collection('pushQueue').add({kind:'custom',title:'🏅 مبروك! رقم قياسي جديد',body:'كسرت الرقم القياسي «'+d.l+'»: '+recTxt(k,r),aud:'user',uid,by:me.id,at:Date.now(),status:'pending'}).catch(()=>{}));
+}
+async function runCheers(){
+  if(!staff()||!ptsReady||!ready.t||chrBusy||!Object.keys(cfg).length||Date.now()-chrAt<30000)return;
+  chrAt=Date.now();chrBusy=true;
+  try{
+    const mem=users.filter(u=>u.role==='member'&&isAct(u));
+    // 1) مستويات جديدة (أول مرة يسجّل المستويات الحالية بدون تهنئة)
+    if(cfg.lvlOn!==false)for(const u of mem){
+      const idx=lvIdx(u.id),m=(cfg.lvSeen||{})[u.id];
+      if(m!==undefined&&idx<=m)continue;
+      let prev;
+      const got=await db.tx('cfg/main',c=>{const s=c&&c.lvSeen?c.lvSeen[u.id]:undefined;prev=s;return s!==undefined&&s>=idx?null:{['lvSeen.'+u.id]:idx}});
+      if(got&&prev!==undefined&&cheerOn()){const x=lvList()[idx];if(x)await cheerAdd('lv_'+u.id+'_'+idx,{type:'level',uid:u.id,e:x.e,ln:x.n})}
+    }
+    // 2) محطات سلسلة التسليمات في الوقت (5، 10، 15...)
+    const ST=recStreaks();
+    for(const u of mem){
+      const s=ST[u.id]||{cur:0};let ms=0;CHR_ST.forEach(x=>{if(s.cur>=x)ms=x});
+      const m=(cfg.stSeen||{})[u.id];
+      if(m!==undefined&&ms===m)continue;
+      let prev;
+      const got=await db.tx('cfg/main',c=>{const o=c&&c.stSeen?c.stSeen[u.id]:undefined;prev=o;return o!==undefined&&o===ms?null:{['stSeen.'+u.id]:ms}});
+      if(got&&prev!==undefined&&ms>prev&&cheerOn())await cheerAdd('st_'+u.id+'_'+ms+'_'+Date.now(),{type:'streak',uid:u.id,n:ms});
+    }
+    // 3) أسرع تسليم + أطول سلسلة
+    const rc=recCalc(),R=cfg.records||{};
+    for(const k of ['fast','streak']){
+      const cand=rc[k];if(!cand)continue;
+      const better=o=>!o||(k==='fast'?cand.p<(+o.p||1)-1e-9:cand.v>(+o.v||0));
+      if(!better(R[k]))continue;
+      let prev;
+      const got=await db.tx('cfg/main',c=>{const o=c&&c.records?c.records[k]:undefined;prev=o;return better(o)?{['records.'+k]:cand}:null});
+      if(!got||!prev)continue;
+      const pu=(prev.us||[prev.u])[0];
+      if(k==='streak'&&pu===cand.us[0])continue;
+      if(cheerOn())await cheerAdd('rec_'+k+'_'+cand.at+'_'+cand.us[0],{type:'record',rk:k,uid:cand.us[0],uids:cand.us,...cand});
+      recPushTo(cand.us,k,cand);
+    }
+    // 4) أعلى نقاط ترتيب في أسبوع (تُحسب بعد اكتمال تقييمات الأسبوع)
+    const n=new Date(),d0=new Date(n.getFullYear(),n.getMonth(),n.getDate()),ws=new Date(d0);
+    ws.setDate(d0.getDate()-(d0.getDay()-(+(cfg.weekStart??6))+7)%7);
+    const pw=new Date(ws);pw.setDate(ws.getDate()-7);
+    if(!((+cfg.recWk||0)>=+pw)&&!(Date.now()<+ws+5*864e5&&awaitRatings(+pw,+ws))){
+      const topOf=(a,b)=>{const r=statsRange(+a,+b).filter(x=>x.n>0&&x.pts>0);if(!r.length)return null;const mx=Math.max(...r.map(x=>x.pts));return {us:r.filter(x=>x.pts===mx).map(x=>x.u.id),v:mx,at:+b,ps:+a}};
+      const base=!(+cfg.recWk>0);let cand=null;
+      if(base){for(let i=26;i>=1;i--){const a=new Date(ws);a.setDate(ws.getDate()-7*i);const b=new Date(a);b.setDate(a.getDate()+7);const t=topOf(a,b);if(t&&(!cand||t.v>cand.v))cand=t}}
+      else cand=topOf(pw,ws);
+      let prev,brk=false;
+      await db.tx('cfg/main',c=>{if(c&&(+c.recWk||0)>=+pw)return null;const o=c&&c.records?c.records.pts:undefined;prev=o;brk=false;const upd={recWk:+pw};if(cand&&(!o||cand.v>o.v)){upd['records.pts']=cand;brk=true}return upd});
+      if(brk&&prev&&!base){
+        if(cheerOn())await cheerAdd('rec_pts_'+cand.ps,{type:'record',rk:'pts',uid:cand.us[0],uids:cand.us,...cand});
+        recPushTo(cand.us,'pts',cand);
+      }
+    }
+  }catch(e){}
+  chrBusy=false;
+}
 function lvPerfHTML(uid){
   if(!lvShow(uid))return '';
   const x=lvInfo(uid),nx=x.next,pct=nx?Math.max(0,Math.min(100,Math.round(100*(x.pts-x.lv.m)/Math.max(1,nx.m-x.lv.m)))):100;
@@ -2096,8 +2239,8 @@ function penReqStaffHTML(){
 
 const DEF_CL={bal:1,top:1,rec:1,next:1,my:1};
 const HOME_LBL={
-  staff:{tiles:'الملخص والاختصارات',pend:'طلبات تنتظر موافقتك',aud:'🔎 تغييرات المشرفين للمراجعة',rq:'📝 طلبات سبب التقييم',att:'تنبيهات',rate:'تقييمات باقية عليك',act:'مهام شغّالة الآن',chal:'🎯 التحدي الجماعي',polls:'🗳 ملخص التصويتات',bal:'الأرصدة',top:'متصدرو الأسبوع',rec:'آخر التسليمات'},
-  member:{alerts:'تحتاج انتباهك',tiles:'الملخص',rate:'تقييمات باقية عليك',mine:'مهامي الآن',chal:'🎯 التحدي الجماعي',once:'🎯 مهام عامة متاحة (لمرة واحدة)',next:'قادمة إليّ',my:'طلباتي المعلّقة',polls:'🗳 ملخص التصويتات'}
+  staff:{tiles:'الملخص والاختصارات',pend:'طلبات تنتظر موافقتك',aud:'🔎 تغييرات المشرفين للمراجعة',rq:'📝 طلبات سبب التقييم',att:'تنبيهات',rate:'تقييمات باقية عليك',act:'مهام شغّالة الآن',chal:'🎯 التحدي الجماعي',cheer:'🎉 جدار التهاني',polls:'🗳 ملخص التصويتات',bal:'الأرصدة',top:'متصدرو الأسبوع',rec:'آخر التسليمات'},
+  member:{alerts:'تحتاج انتباهك',tiles:'الملخص',rate:'تقييمات باقية عليك',mine:'مهامي الآن',chal:'🎯 التحدي الجماعي',cheer:'🎉 جدار التهاني',once:'🎯 مهام عامة متاحة (لمرة واحدة)',next:'قادمة إليّ',my:'طلباتي المعلّقة',polls:'🗳 ملخص التصويتات'}
 };
 function layGet(){try{if(!me)return {};const o=JSON.parse(storeGet('lay'+me.id)||'{}');return o&&typeof o==='object'?o:{}}catch(e){return {}}}
 function laySet(o){try{if(me)storeSet('lay'+me.id,JSON.stringify(o))}catch(e){}}
@@ -3657,7 +3800,7 @@ function staffHomeHTML(){
   rec.sort((a,b)=>b[1].end-a[1].end);
   if(rec.length)h+=`<div class="card sum"><div class="sec">🕘 آخر التسليمات</div>${rec.slice(0,5).map(([t,e])=>`<div class="sr">${e.late?'⚠️':'✓'} <span style="flex:1">${W(nm(e.uid))} سلّم «${esc(t.title)}»</span><span class="mu">${when(e.end)}</span></div>`).join('')}</div>`;
   S.rec=h;
-  S.aud=auditHomeHTML();S.rq=rsnPendHTML();S.chal=chalHomeHTML();S.polls=pollSummaryHTML();return homeAssemble(S,'staff');
+  S.aud=auditHomeHTML();S.rq=rsnPendHTML();S.chal=chalHomeHTML();S.cheer=cheerHomeHTML();S.polls=pollSummaryHTML();return homeAssemble(S,'staff');
 }
 
 function memberAlerts(){
@@ -3733,7 +3876,7 @@ function memberHomeHTML(){
   appeals.filter(a=>a.uid===me.id&&a.status==='pending').forEach(a=>my.push(a.kind==='penreq'?'⚖️ طلب العقوبة بانتظار القرار':'📣 اعتراضك بانتظار قرار المالك'));
   if(my.length)h+=`<div class="card sum"><div class="sec">طلباتي المعلّقة</div>${my.map(x=>`<div class="sr">${x}</div>`).join('')}</div>`;
   S.my=h;
-  S.chal=chalHomeHTML();S.polls=pollSummaryHTML();return homeAssemble(S,'member');
+  S.chal=chalHomeHTML();S.cheer=cheerHomeHTML();S.polls=pollSummaryHTML();return homeAssemble(S,'member');
 }
 
 document.addEventListener('click',e=>{
@@ -3821,7 +3964,7 @@ function lists(){
     );
 
     put('#settings',
-      maintCfgHTML()+adminCfgHTML()+levelsCfgHTML()+(can('mperm')?`<div class="card"><h3>صلاحيات الأعضاء (الافتراضية للجميع)</h3>${Object.keys(MP).map(k=>`<label class="row"><input type="checkbox" data-a="mpg" data-k="${k}"${(cfg.mp||{})[k]!==false?' checked':''}> ${MP[k]}</label>`).join('')}<div class="mu">لتخصيص عضو معيّن افتح بطاقته من قسم الأعضاء.</div></div>`:'') +
+      maintCfgHTML()+adminCfgHTML()+levelsCfgHTML()+cheerCfgHTML()+(can('mperm')?`<div class="card"><h3>صلاحيات الأعضاء (الافتراضية للجميع)</h3>${Object.keys(MP).map(k=>`<label class="row"><input type="checkbox" data-a="mpg" data-k="${k}"${(cfg.mp||{})[k]!==false?' checked':''}> ${MP[k]}</label>`).join('')}<div class="mu">لتخصيص عضو معيّن افتح بطاقته من قسم الأعضاء.</div></div>`:'') +
       `<div class="card"><h3>بنود التقييم</h3><div class="mu">لها خانة مستقلة: تبويب ⭐ التقييم، وكل مهمة لها بنودها الخاصة.</div></div>`
     );
   }else{
@@ -4628,6 +4771,12 @@ document.addEventListener('click',async e=>{
     }
     else if(a==='per'){per=d.k;if(d.go){tab=d.go}}
     else if(a==='rkhide'){storeSet(d.k,'1')}
+    else if(a==='cheer'){
+      const c=cheers.find(x=>x.id===d.id);if(!c||!me||!['🎉','👏'].includes(d.e))return;
+      if((c.uids||[c.uid]).includes(me.id))return;
+      const cur=(c.react||{})[me.id]||'';
+      await db.doc('cheers/'+d.id).set({react:{[me.id]:cur===d.e?'':d.e}},{merge:true});
+    }
     else if(a==='maintset'){
       const on=d.v==='1',old=cfg.maint||{};
       if(on===!!old.on)return;
@@ -5825,6 +5974,7 @@ service cloud.firestore {
     db.collection('orders').onSnapshot(s=>{orders=s.docs.map(d=>({id:d.id,...d.data()}));render()},er);
     db.collection('shop').onSnapshot(s=>{shop=s.docs.map(d=>({id:d.id,...d.data()}));render()},er);
     db.collection('auctions',{limit:12}).onSnapshot(s=>{auctions=s.docs.map(d=>({id:d.id,...d.data()}));render()},()=>{});
+    db.collection('cheers',{limit:30}).onSnapshot(s=>{cheers=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.at||0)-(a.at||0));render()},()=>{});
     db.collection('pts').onSnapshot(s=>{pts=s.docs.map(d=>({id:d.id,...d.data()}));ptsReady=1;render()},er);
     db.doc('cfg/main').onSnapshot(s=>{cfg=s.exists?(s.data()||{}):{};syncBrand();if(me&&cfg.vapidKey&&window.Notification&&Notification.permission==='granted')enableWebPush(true);render()},()=>{});
     setInterval(()=>{if(me&&!maintBlock()){lists();check()}},5000);
