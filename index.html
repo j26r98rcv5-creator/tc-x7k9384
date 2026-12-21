@@ -773,6 +773,7 @@ function onceAlerts(){
 // ===== المميزات الجديدة (aud: member | sup | admin | all) =====
 let newsAll=false,newsDocs=[],newsEd=null,newsReady=false;
 const NEWS=[
+ {id:'n104',at:1796900000086,aud:'admin',t:'🚫 استبعاد تسليمات من الأرقام القياسية',d:'من «الإعدادات» ← «🏅 الأرقام القياسية وجدار التهاني» ← «عرض التسليمات» تقدر تضغط «🚫 استبعاد» على أي تسليم (مثل تسليمات المهام التجريبية) فما يدخل في «أسرع تسليم» ولا «أطول سلسلة تسليمات في الوقت»، ويتحدث الرقم القياسي مباشرة، وتقدر ترجّعه بزر «↩️ إرجاع». يعرض المستبعدات فوق وآخر التسليمات تحتها. رقم نقاط الأسبوع ما يتأثر. وسلسلة العضو الحالية في الرئيسية ما تتغير، الاستبعاد للأرقام القياسية فقط.'},
  {id:'n103',at:1796900000085,aud:'admin',t:'🛠 إصلاح ظهور المميزات لجزء من الثانية بعد التحديث',d:'بعد ضغط «تحديث التطبيق» كانت بطاقة «مميزات جديدة لك» تطلع لحظة وتختفي، لأنها كانت تتعرض قبل ما تنحمّل قائمة المميزات من القاعدة وتعرف أيها مقروء. الحين ما تظهر البطاقة إلا بعد اكتمال التحميل، وإذا ما فيه شيء جديد ما تطلع أبدًا.'},
  {id:'n102',at:1796900000084,aud:'admin',t:'🗂 ترتيب صفحة الإعدادات',d:'بطاقة «إعدادات عامة» كانت مزدحمة وفيها كل شي، فقسمتها لثلاث بطاقات تنطوي وتنفتح: «⚙️ إعدادات عامة» (مدة تعديل التقييم، بقاء المهام في الماضية، نقاط الانسحاب)، و«🔔 الإشعارات والتذكيرات» مقسومة بعناوين صغيرة (إشعاراتي كمالك، التذكيرات وتنبيه أنت التالي، الملخص الأسبوعي، سرعة الإرسال، مفتاح VAPID)، و«⏩ التسليم التلقائي». ورتبت باقي الأقسام: صلاحيات الأعضاء ثم المستويات ثم الأرقام القياسية وجدار التهاني ثم بنود التقييم ثم وضع الصيانة، وبعدها المشرفون ثم اسم التطبيق والإعلان المثبت، والنسخة الاحتياطية في الآخر. وتقدر تبحث في أي قسم من خانة «ابحث في الإعدادات».'},
  {id:'n101',at:1796900000083,aud:'admin',t:'⚙️ إعدادات الأرقام القياسية وجدار التهاني',d:'من «الإعدادات» ← «🏅 الأرقام القياسية وجدار التهاني» تقدر تعطّل الجدار أو إشعار التهنئة. الإنجازات والأرقام تتحدث لما يفتح الموقع المالك أو أي مشرف. أول مرة يسجّل الأرقام والمستويات الحالية بدون تهنئة عشان ما تنغمر الرئيسية بتهاني قديمة. وإذا قواعد Firestore عندك محصورة بمجموعات معينة أضف مجموعة cheers.'},
@@ -1914,16 +1915,36 @@ function recordsHTML(){
   };
   return `<div class="card" style="margin-bottom:12px"><h3>🏅 الأرقام القياسية</h3>${['fast','streak','pts'].map(row).join('')}<div class="mu" style="margin-top:6px">تتحدث تلقائيًا، ولما ينكسر رقم يوصل صاحبه تهنئة.</div></div>`;
 }
+function recExHTML(){
+  const ex=recExSet(),seen=new Set(),rows=[];
+  tasks.forEach(t=>(t.history||[]).forEach(e=>{
+    if(!e.uid||!(+e.end))return;const u=U(e.uid);if(!u||u.role!=='member')return;
+    const k=recKey(t,e);if(seen.has(k))return;seen.add(k);rows.push({t,e,k});
+  }));
+  rows.sort((a,b)=>(+b.e.end||0)-(+a.e.end||0));
+  const exr=rows.filter(r=>ex.has(r.k)),rest=rows.filter(r=>!ex.has(r.k));
+  const row=r=>{const D=+r.t.durMs||0,h=(+r.e.end||0)-(+r.e.start||0),pc=(!r.e.late&&D>0&&h>0)?' · '+(Math.round(h/D*1000)/10)+'%':'',on=ex.has(r.k);
+    return `<div class="sr" style="flex-wrap:wrap"><span style="flex:1;min-width:55%"><b>${esc(String(r.t.title||''))}</b><div class="mu">${esc(nm(r.e.uid))} · ${when(r.e.end)} · ${r.e.late?'متأخر':'في الوقت'}${pc}</div></span><button class="${on?'':'p'}" data-a="recex" data-k="${esc(r.k)}">${on?'↩️ إرجاع':'🚫 استبعاد'}</button></div>`};
+  const head=`<div class="mu" style="margin-top:12px"><b>🚫 استبعاد تسليمات من الأرقام القياسية</b> (للتسليمات التجريبية)${exr.length?' · المستبعد: '+exr.length:''}</div>`;
+  if(!recExOpen)return head+`<div class="row" style="margin-top:6px"><button data-a="recexui">عرض التسليمات</button></div>`;
+  return head+`<div class="mu">المستبعد ما ينحسب في «أسرع تسليم» ولا في «أطول سلسلة». يتحدث الرقم القياسي مباشرة بعد كل تغيير. (رقم نقاط الأسبوع ما يتأثر.)</div>`+
+    (exr.length?`<div class="mu" style="margin-top:8px">المستبعدة حاليًا</div>${exr.map(row).join('')}`:'')+
+    `<div class="mu" style="margin-top:8px">آخر التسليمات</div>${rest.slice(0,recExN).map(row).join('')||'<div class="mu">ما فيه تسليمات.</div>'}`+
+    `<div class="row" style="margin-top:6px">${rest.length>recExN?`<button data-a="recexui" data-v="more">عرض المزيد (${rest.length-recExN})</button>`:''}<button data-a="recexui">إخفاء</button></div>`;
+}
 function cheerCfgHTML(){
   if(!me||me.role!=='admin')return '';
   const tg=(l,k,on)=>`<div class="mu" style="margin-top:8px">${l}</div><div class="tabs" style="margin:6px 0 4px"><button class="${on?'on':''}" data-a="cfg" data-k="${k}" data-v="1">مفعّل</button><button class="${!on?'on':''}" data-a="cfg" data-k="${k}" data-v="0">معطّل</button></div>`;
   return `<div class="card"><h3>🏅 الأرقام القياسية وجدار التهاني (للمالك)</h3><div class="mu">تتحدث تلقائيًا لما يفتح الموقع المالك أو أي مشرف.</div>`+
     tg('🎉 جدار التهاني (بطاقات الرئيسية والتفاعل)','cheerOn',cheerOn())+
-    tg('🔔 إشعار تهنئة لصاحب الرقم القياسي لما ينكسر','recPush',cfg.recPush!==false)+`</div>`;
+    tg('🔔 إشعار تهنئة لصاحب الرقم القياسي لما ينكسر','recPush',cfg.recPush!==false)+recExHTML()+`</div>`;
 }
-function recStreaks(){
-  const by={},seen=new Set();
-  tasks.forEach(t=>(t.history||[]).forEach(e=>{if(!e.uid)return;const k=t.id+':'+e.start+':'+e.uid;if(seen.has(k))return;seen.add(k);(by[e.uid]=by[e.uid]||[]).push(e)}));
+const recExSet=()=>new Set(Array.isArray(cfg.recExcl)?cfg.recExcl:[]);
+const recKey=(t,e)=>t.id+':'+e.start+':'+e.uid;
+let recExOpen=false,recExN=15;
+function recStreaks(useEx){
+  const by={},seen=new Set(),exs=useEx?recExSet():null;
+  tasks.forEach(t=>(t.history||[]).forEach(e=>{if(!e.uid)return;const k=t.id+':'+e.start+':'+e.uid;if(seen.has(k))return;seen.add(k);if(exs&&exs.has(k))return;(by[e.uid]=by[e.uid]||[]).push(e)}));
   const out={};
   Object.keys(by).forEach(uid=>{
     let cur=0,best=0,bestAt=0,curAt=0;
@@ -1933,15 +1954,19 @@ function recStreaks(){
   return out;
 }
 function recCalc(){
-  const ST=recStreaks(),isM=id=>{const u=U(id);return !!u&&u.role==='member'};
+  const ST=recStreaks(true),exs=recExSet(),isM=id=>{const u=U(id);return !!u&&u.role==='member'};
   let st=null,fs=null;
   Object.keys(ST).forEach(id=>{if(!isM(id))return;const s=ST[id];if(s.best>0&&(!st||s.best>st.v||(s.best===st.v&&s.bestAt<st.at)))st={us:[id],v:s.best,at:s.bestAt}});
   tasks.forEach(t=>{const D=+t.durMs||0;if(!(D>0))return;(t.history||[]).forEach(e=>{
-    if(!e.uid||e.late||!isM(e.uid))return;
+    if(!e.uid||e.late||!isM(e.uid)||exs.has(recKey(t,e)))return;
     const h=(+e.end||0)-(+e.start||0);if(!(h>=60000&&h<=D))return;
     const p=h/D;if(!fs||p<fs.p-1e-9)fs={us:[e.uid],p:Math.round(p*10000)/10000,at:+e.end,task:String(t.title||'').slice(0,60),h,D};
   })});
   return {fast:fs,streak:st};
+}
+async function recRebuild(){
+  const rc=recCalc();
+  await db.tx('cfg/main',c=>({'records.fast':rc.fast||null,'records.streak':rc.streak||null}));
 }
 async function cheerAdd(id,o){try{await db.doc('cheers/'+id).set({...o,at:Date.now()},{merge:true})}catch(e){}}
 function recPushTo(ids,k,r){
@@ -4106,7 +4131,7 @@ document.addEventListener('click',async e=>{
   const b=e.target.closest('[data-a]');if(!b||!db)return;const a=b.dataset.a,d=b.dataset;
   if(maintBlock()&&!['login','logout','lm','togReal'].includes(a)){if(a==='reg')lmsg('🚧 التسجيل متوقف مؤقتًا بسبب الصيانة','wr');return}
   const _lk=_LOCKACT.has(a)?a+'|'+(d.id||d.k||((d.t||'')+':'+(d.i||'')+':'+(d.c||''))):'';let _own=false;
-  const need={maintset:'own',maintsave:'own',addu:'madd',delu:'mdel',mk:'tcreate',tstart:'tcreate',tmetasave:'tmeta',deltask:'tdelete',rate:'rate',force:'force',diffsave:'own',tdiff:'tedit',annpub:'own',annstop:'own',addsup:'own',delsup:'own',perm:'own',eok:'approve',eno:'approve',mv:'tedit',rmc:'tedit',addc:'tedit',swsup:'swap',swno:'swap',cfg:'own',saveLatePerCfg:'own',papp:'tprop',pno:'tprop',jok:'mapprove',jno:'mapprove',nrok:'nrname',nrno:'nrname',savenick:'nick',savetag:'nick',savesup:'own',copylink:'own',mpg:'mperm',mpu:'mperm',mpr:'mperm',aok:'away',ano:'away',awend:'away',ideaper:'own',ideast:'ideas',ideanext:'ideas',ideacopy:'ideas',ideaflt:'ideas',pen:'punish',pencl:'punish',padj:'pts',saveSwapCost:'own',saveSkipCfg:'shop',addcrit:'rcrit',delcrit:'rcrit',tcadd:'rcrit',tcdel:'rcrit',tq:'tedit',ttimes:'tedit',tahsave:'tedit',saveAutoHandCfg:'own',saveVapidCfg:'own',sendPush:'push',pollcreate:'push',newsadd:'news',newssave:'news',newsdel:'news',bosave:'once',botsave:'once',botreset:'once',ownerKeep:'own',brandSave:'own',brandNoImg:'own',brandReset:'own',exp:'own',shadd:'shop',shaddq:'shop',shsave:'shop',shvis:'shop',shdel:'shop',shcatadd:'shop',shcatdel:'shop',ook:'orders',ono:'orders',ratedel:d.p==='1'?null:'rate',dfadd:'rcrit',dfdel:'rcrit',tcdef:'rcrit',bgadd:'own',bocreate:'once',bocopy:'once',bgset:'own',bgoff:'own',bgauto:'own',bgautooff:'own',turg:'tedit',trev:'tedit',season:'own',promote:'own',demote:'own',pded:'pts',pausetask:'pause',cyc:'reset',lpsave:'tedit',lppsave:'tedit',lpoff:'tedit',shimgdel:'shop',rvok:'review',rvback:'review',apok:'own',apno:'own',shclr:'shop',audclear:'own'}[a];
+  const need={maintset:'own',maintsave:'own',addu:'madd',delu:'mdel',mk:'tcreate',tstart:'tcreate',tmetasave:'tmeta',deltask:'tdelete',rate:'rate',force:'force',diffsave:'own',tdiff:'tedit',annpub:'own',annstop:'own',addsup:'own',delsup:'own',perm:'own',eok:'approve',eno:'approve',mv:'tedit',rmc:'tedit',addc:'tedit',swsup:'swap',swno:'swap',cfg:'own',recex:'own',recexui:'own',saveLatePerCfg:'own',papp:'tprop',pno:'tprop',jok:'mapprove',jno:'mapprove',nrok:'nrname',nrno:'nrname',savenick:'nick',savetag:'nick',savesup:'own',copylink:'own',mpg:'mperm',mpu:'mperm',mpr:'mperm',aok:'away',ano:'away',awend:'away',ideaper:'own',ideast:'ideas',ideanext:'ideas',ideacopy:'ideas',ideaflt:'ideas',pen:'punish',pencl:'punish',padj:'pts',saveSwapCost:'own',saveSkipCfg:'shop',addcrit:'rcrit',delcrit:'rcrit',tcadd:'rcrit',tcdel:'rcrit',tq:'tedit',ttimes:'tedit',tahsave:'tedit',saveAutoHandCfg:'own',saveVapidCfg:'own',sendPush:'push',pollcreate:'push',newsadd:'news',newssave:'news',newsdel:'news',bosave:'once',botsave:'once',botreset:'once',ownerKeep:'own',brandSave:'own',brandNoImg:'own',brandReset:'own',exp:'own',shadd:'shop',shaddq:'shop',shsave:'shop',shvis:'shop',shdel:'shop',shcatadd:'shop',shcatdel:'shop',ook:'orders',ono:'orders',ratedel:d.p==='1'?null:'rate',dfadd:'rcrit',dfdel:'rcrit',tcdef:'rcrit',bgadd:'own',bocreate:'once',bocopy:'once',bgset:'own',bgoff:'own',bgauto:'own',bgautooff:'own',turg:'tedit',trev:'tedit',season:'own',promote:'own',demote:'own',pded:'pts',pausetask:'pause',cyc:'reset',lpsave:'tedit',lppsave:'tedit',lpoff:'tedit',shimgdel:'shop',rvok:'review',rvback:'review',apok:'own',apno:'own',shclr:'shop',audclear:'own'}[a];
   if(need&&!can(need))return toast('ليست لديك صلاحية لهذا الإجراء');
   const mn={propose:'propose',swreq:'swap',early:'early',awayreq:'away',prate:'prate',chpw:'chpw',reqNameChange:'chname',saveMyNick:'chnick',apsend:'appeal',apsendpen:'appeal',prsend:'penreq'}[a];
   if(mn&&!mcan(mn))return toast('هذه الميزة غير متاحة لك');
@@ -4796,6 +4821,14 @@ document.addEventListener('click',async e=>{
     else if(a==='maintsave'){
       const el=document.getElementById('maintMsgIn');if(!el)return;
       await db.doc('cfg/main').set({maint:{msg:el.value.trim().slice(0,500)}},{merge:true});toast('تم حفظ الرسالة');
+    }
+    else if(a==='recexui'){if(d.v==='more')recExN+=20;else recExOpen=!recExOpen}
+    else if(a==='recex'){
+      const ex=[...recExSet()],i=ex.indexOf(d.k),was=i>=0;if(was)ex.splice(i,1);else ex.push(d.k);
+      await db.doc('cfg/main').set({recExcl:ex},{merge:true});cfg.recExcl=ex;
+      await recRebuild();
+      audit('cfg',(was?'أرجع':'استبعد')+' تسليمًا '+(was?'إلى':'من')+' الأرقام القياسية',true);
+      toast(was?'رجع التسليم للحسبة ✓':'تم استبعاد التسليم ✓');
     }
     else if(a==='cfg'){const val=(d.k==='statsSrc'||d.k==='statsSort'||d.k==='statsMin'||d.k==='statsVisCur'||d.k==='statsVisPrev'||d.k==='shTop'||d.k==='cardTop'||d.k==='homeTop'||d.k==='shWho'||d.k==='penReqImg'||d.k==='ratNotif'||d.k==='chalMode'||d.k==='lvlVis')?(['statsMin','shTop','cardTop','homeTop'].includes(d.k)?(+d.v||0):d.v):d.v!==undefined?(d.v==='1'||d.v==='true'):b.checked;await db.doc('cfg/main').set({[d.k]:val},{merge:true})}
     else if(a==='prate'){
