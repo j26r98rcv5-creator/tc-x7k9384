@@ -771,8 +771,9 @@ function onceAlerts(){
   });
 }
 // ===== المميزات الجديدة (aud: member | sup | admin | all) =====
-let newsAll=false,newsDocs=[],newsEd=null;
+let newsAll=false,newsDocs=[],newsEd=null,newsReady=false;
 const NEWS=[
+ {id:'n103',at:1796900000085,aud:'admin',t:'🛠 إصلاح ظهور المميزات لجزء من الثانية بعد التحديث',d:'بعد ضغط «تحديث التطبيق» كانت بطاقة «مميزات جديدة لك» تطلع لحظة وتختفي، لأنها كانت تتعرض قبل ما تنحمّل قائمة المميزات من القاعدة وتعرف أيها مقروء. الحين ما تظهر البطاقة إلا بعد اكتمال التحميل، وإذا ما فيه شيء جديد ما تطلع أبدًا.'},
  {id:'n102',at:1796900000084,aud:'admin',t:'🗂 ترتيب صفحة الإعدادات',d:'بطاقة «إعدادات عامة» كانت مزدحمة وفيها كل شي، فقسمتها لثلاث بطاقات تنطوي وتنفتح: «⚙️ إعدادات عامة» (مدة تعديل التقييم، بقاء المهام في الماضية، نقاط الانسحاب)، و«🔔 الإشعارات والتذكيرات» مقسومة بعناوين صغيرة (إشعاراتي كمالك، التذكيرات وتنبيه أنت التالي، الملخص الأسبوعي، سرعة الإرسال، مفتاح VAPID)، و«⏩ التسليم التلقائي». ورتبت باقي الأقسام: صلاحيات الأعضاء ثم المستويات ثم الأرقام القياسية وجدار التهاني ثم بنود التقييم ثم وضع الصيانة، وبعدها المشرفون ثم اسم التطبيق والإعلان المثبت، والنسخة الاحتياطية في الآخر. وتقدر تبحث في أي قسم من خانة «ابحث في الإعدادات».'},
  {id:'n101',at:1796900000083,aud:'admin',t:'⚙️ إعدادات الأرقام القياسية وجدار التهاني',d:'من «الإعدادات» ← «🏅 الأرقام القياسية وجدار التهاني» تقدر تعطّل الجدار أو إشعار التهنئة. الإنجازات والأرقام تتحدث لما يفتح الموقع المالك أو أي مشرف. أول مرة يسجّل الأرقام والمستويات الحالية بدون تهنئة عشان ما تنغمر الرئيسية بتهاني قديمة. وإذا قواعد Firestore عندك محصورة بمجموعات معينة أضف مجموعة cheers.'},
  {id:'n100',at:1796900000082,aud:'all',t:'🎉 جدار التهاني',d:'في الرئيسية بطاقة «🎉 جدار التهاني» تعرض أحدث الإنجازات: مستوى جديد، رقم قياسي، أو سلسلة تسليمات في الوقت (5 و10 و15...). تقدر تضغط 🎉 أو 👏 على إنجاز أي عضو، ويشوف صاحب الإنجاز عدد التفاعلات على بطاقته.'},
@@ -1015,12 +1016,12 @@ const NEWS_SNZ_MS=3*3600e3;
 const newsSeen=()=>{const a=new Set();try{JSON.parse(storeGet('news_'+(me?me.id:''))||'[]').forEach(k=>a.add(k))}catch(e){}((me&&me.newsSeen)||[]).forEach(k=>a.add(k));return a};
 const newsSnz=()=>{let o={};try{o=JSON.parse(storeGet('newsz_'+(me?me.id:''))||'{}')}catch(e){}const m=(me&&me.newsSnz)||{};Object.keys(m).forEach(k=>{if((+m[k]||0)>(+o[k]||0))o[k]=+m[k]});return o};
 async function newsPersist(seenSet,snz){
-  const now=Date.now(),valid=new Set(newsAllList().map(nkey)),seen=[...seenSet].filter(k=>valid.has(k)).slice(-500),sz={};Object.keys(snz).forEach(k=>{if(snz[k]>now)sz[k]=snz[k]});
+  const now=Date.now(),valid=new Set(newsAllList().map(nkey)),seen=[...seenSet].filter(k=>!newsReady||valid.has(k)).slice(-500),sz={};Object.keys(snz).forEach(k=>{if(snz[k]>now)sz[k]=snz[k]});
   try{storeSet('news_'+me.id,JSON.stringify(seen));storeSet('newsz_'+me.id,JSON.stringify(sz))}catch(e){}
   try{await db.doc('users/'+me.id).update({newsSeen:seen,newsSnz:sz})}catch(e){}
 }
 function newsHomeHTML(){
-  if(!me)return '';
+  if(!me||!newsReady)return '';
   const seen=newsSeen(),snz=newsSnz(),now=Date.now(),all=newsFor(),un=all.filter(n=>!seen.has(nkey(n))),l=newsAll?all:un.filter(n=>!((+snz[nkey(n)]||0)>now));
   if(!l.length)return '';
   const card=n=>`<div class="card"><div class="top"><b>${esc(n.t)}</b>${seen.has(nkey(n))?'':'<span class="badge">جديد</span>'}</div><div style="white-space:pre-wrap">${esc(n.d)}</div><div class="mu">${when(n.at)}</div>${seen.has(nkey(n))?'':`<div class="row"><button class="p" data-a="newsok" data-k="${esc(nkey(n))}">فهمت ✓</button><button data-a="newslater" data-k="${esc(nkey(n))}">⏰ ذكّرني لاحقًا</button></div>`}</div>`;
@@ -5975,7 +5976,8 @@ service cloud.firestore {
     db.collection('honor').onSnapshot(s=>{honors=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>b.at-a.at);render()},()=>{});
     db.collection('appeals').onSnapshot(s=>{appeals=s.docs.map(d=>({id:d.id,...d.data()}));render()},()=>{});
     db.collection('penlog').onSnapshot(s=>{penlog=s.docs.map(d=>({id:d.id,...d.data()}));render()},()=>{});
-    db.collection('news').onSnapshot(s=>{newsDocs=s.docs.map(d=>({id:d.id,...d.data()}));render()},()=>{});
+    db.collection('news').onSnapshot(s=>{newsDocs=s.docs.map(d=>({id:d.id,...d.data()}));newsReady=true;render()},()=>{newsReady=true;render()});
+    setTimeout(()=>{if(!newsReady){newsReady=true;render()}},6000);
     db.collection('polls').onSnapshot(s=>{polls=s.docs.map(d=>({id:d.id,...d.data()}));render()},err=>{console.error('Polls snapshot error:',err);toast('تعذّر تحميل التصويتات: تحقق من صلاحيات Firestore')});
     db.collection('once').onSnapshot(s=>{bounties=s.docs.map(d=>({id:d.id,...d.data()}));render()},er);
     db.collection('orders').onSnapshot(s=>{orders=s.docs.map(d=>({id:d.id,...d.data()}));render()},er);
