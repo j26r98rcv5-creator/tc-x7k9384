@@ -812,6 +812,7 @@ const NEWS=[
  {id:'n81',at:1796900000063,aud:'member',t:'⏳ تنبيه قبل دورك',d:'لما يقرب وقت المهمة اللي قبلك على الانتهاء يوصلك إشعار «أنت التالي» فيه اسم المهمة وكم باقي تقريبًا على بداية دورك، عشان تجهّز نفسك وتقل التأخيرات. وإذا سلّم اللي قبلك أبكر يوصلك دورك عادي قبل الوقت.'},
  {id:'n81b',at:1796900000063,aud:'admin',t:'⏳ تنبيه «أنت التالي» قبل وصول الدور',d:'قبل ما يوصل الدور للعضو التالي في السلسلة بوقت تحدده أنت، يرسل المرسل التلقائي له إشعار «أنت التالي» مع المدة المتبقية تقريبًا. تضبطه من «الإعدادات» ← «الإشعارات والتذكيرات» ← «تنبيه أنت التالي» بالدقائق (الافتراضي 60، و0 يوقفه). للمهام القصيرة يُقصّ الوقت تلقائيًا لنص مدة المهمة كحد أقصى عشان ما يوصل الإشعار مع بداية الدور. ينرسل مرة وحدة لكل دور، ويتخطى الأعضاء المنسحبين مؤقتًا ومن عليهم تخطي، وما يرسل إذا المهمة موقوفة أو بانتظار مراجعة أو آخر عضو في سلسلة غير متكررة. يحتاج رفع ملف events.mjs المحدّث في GitHub.'},
   {id:'n88r',at:1796900000088,aud:'all',t:'⭐ بنود التقييم صارت أوضح',d:'في «تقييمات باقية عليك» بالرئيسية: كل بند له خانة مستقلة باسمه ونجومه، وفوقها اسم اللي تقيّمه والمهمة ووقت التسليم.'},
+  {id:'n89r',at:1796900000089,aud:'all',t:'👤 كل شخص ومهمته في بطاقة لحاله',d:'في «تقييمات باقية عليك»: اسم الشخص والمهمة صاروا أكبر، وبين كل بطاقة والثانية مسافة وإطار واضح.'},
  {id:'n80b',at:1796900000062,aud:'admin',t:'🛠 إصلاح تكرار ظهور المميزات الجديدة',d:'كان النظام يحفظ آخر 80 ميزة مقروءة فقط، ومع زيادة عدد المميزات (للمالك أكثر من 70) كانت القديمة تسقط من القائمة وترجع تظهر في الرئيسية على دفعات، وكل ما تضغط «فهمت» ترجع غيرها. الحين يحفظ كل المقروء لكل المميزات الموجودة (ويشيل تلقائيًا مفاتيح المحذوف)، فبعد ضغطة «فهمت للكل» وحدة ما ترجع.'},
  {id:'n79b',at:1796900000061,aud:'admin',t:'🏅 زيادة تباعد المستويات',d:'زدت المسافة بين المستويات أكثر لأن عدد المهام والنقاط بيزيد مع الوقت. الحدود الافتراضية الجديدة: ناشئ 50، مستجد 130، نشط 250، متحمّس 430، متقدم 680، متمكّن 1000، مثابر 1400، خبير 1950، محترف 2600، متميز 3400، بطل 4400، قائد 5500، أسطورة 6800، خالد 8400. بمعدل اليوم (حوالي 4.7 نقطة باليوم) يوصل العضو المتوسط ناشئ بعد حوالي 11 يوم، ومتقدم بعد حوالي 5 أشهر، وخبير بعد سنة وشوي، وخالد بعد حوالي 5 سنوات، ومع زيادة النقاط بيصير أسرع. اضغط «↩ الافتراضي» ثم «حفظ المستويات» لتاخذها، وتقدر تعدّل أي حد قبل الحفظ.'},
  {id:'n78b',at:1796900000060,aud:'admin',t:'🏅 تباعد المستويات صار أوسع',d:'وسّعت المسافة بين المستويات الافتراضية على أساس متوسط حوالي 56 نقطة كل 12 يوم. التفاصيل والحدود النهائية في المدخل الأحدث «زيادة تباعد المستويات».'},
@@ -3698,12 +3699,13 @@ function pendingRatings(){
 function pendRateHTML(PR){
   PR=PR||pendingRatings();
   if(!PR.length)return '';
-  const top=PR.slice(0,5);
-  const rows=top.map((it,k)=>{
-    const p=top[k-1],first=!p||p.t.id!==it.t.id||p.i!==it.i;
-    const head=first?`<div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--bd)">قيّم ${W(nm(it.e.uid))} في مهمة <b>${esc(it.t.title)}</b><div class="mu">سلّمها ${when(it.e.end)}${it.e.late?' <span class="rd">(متأخر)</span>':''}</div></div>`:'';
-    const name=it.c.id==='main'?'التقييم العام':it.c.name;
-    return head+`<div style="border:1px solid var(--bd);border-radius:12px;padding:8px 10px;margin-top:8px"><div><span class="mu">البند: </span><b style="font-size:17px">${esc(name)}</b>${it.isPeer?' <span class="mu">(تقييم زميل)</span>':''}</div><div>${stars(0,esc(it.t.id),it.i,true,esc(it.c.id),it.isPeer?'prate':'rate')}</div></div>`;
+  const groups=[];
+  PR.slice(0,5).forEach(it=>{const g=groups[groups.length-1];if(g&&g[0].t.id===it.t.id&&g[0].i===it.i)g.push(it);else groups.push([it])});
+  const rows=groups.map(g=>{
+    const {t,e}=g[0];
+    const head=`<div style="background:rgba(59,130,246,.16);padding:10px 12px"><div style="font-size:20px;font-weight:800">👤 ${esc(nm(e.uid))}</div><div style="font-size:16px;margin-top:6px">📋 المهمة: <b>${esc(t.title)}</b></div><div class="mu" style="margin-top:4px">سلّمها ${when(e.end)}${e.late?' <span class="rd">(متأخر)</span>':''}</div></div>`;
+    const body=g.map((it,k)=>`<div style="padding:10px 12px${k?';border-top:1px dashed var(--bd)':''}"><div><span class="mu">البند: </span><b style="font-size:16px">${esc(it.c.id==='main'?'التقييم العام':it.c.name)}</b>${it.isPeer?' <span class="mu">(تقييم زميل)</span>':''}</div><div>${stars(0,esc(t.id),it.i,true,esc(it.c.id),it.isPeer?'prate':'rate')}</div></div>`).join('');
+    return `<div style="border:2px solid #3b82f6;border-radius:14px;overflow:hidden;margin-top:22px">${head}${body}</div>`;
   }).join('');
   return `<div class="card sum"><div class="sec" id="sumRate">⭐ تقييمات باقية عليك <span class="cnt">${PR.length}</span></div>${rows}${PR.length>5?srow('⭐','عرض الكل ('+PR.length+')','ratings'):''}</div>`;
 }
