@@ -813,6 +813,8 @@ const NEWS=[
  {id:'n81b',at:1796900000063,aud:'admin',t:'⏳ تنبيه «أنت التالي» قبل وصول الدور',d:'قبل ما يوصل الدور للعضو التالي في السلسلة بوقت تحدده أنت، يرسل المرسل التلقائي له إشعار «أنت التالي» مع المدة المتبقية تقريبًا. تضبطه من «الإعدادات» ← «الإشعارات والتذكيرات» ← «تنبيه أنت التالي» بالدقائق (الافتراضي 60، و0 يوقفه). للمهام القصيرة يُقصّ الوقت تلقائيًا لنص مدة المهمة كحد أقصى عشان ما يوصل الإشعار مع بداية الدور. ينرسل مرة وحدة لكل دور، ويتخطى الأعضاء المنسحبين مؤقتًا ومن عليهم تخطي، وما يرسل إذا المهمة موقوفة أو بانتظار مراجعة أو آخر عضو في سلسلة غير متكررة. يحتاج رفع ملف events.mjs المحدّث في GitHub.'},
   {id:'n88r',at:1796900000088,aud:'all',t:'⭐ بنود التقييم صارت أوضح',d:'في «تقييمات باقية عليك» بالرئيسية: كل بند له خانة مستقلة باسمه ونجومه، وفوقها اسم اللي تقيّمه والمهمة ووقت التسليم.'},
   {id:'n89r',at:1796900000089,aud:'all',t:'👤 كل شخص ومهمته في بطاقة لحاله',d:'في «تقييمات باقية عليك»: اسم الشخص والمهمة صاروا أكبر، وبين كل بطاقة والثانية مسافة وإطار واضح.'},
+  {id:'n90r',at:1796900000090,aud:'all',t:'🌟 الإنجاز الجديد يطلع أول الرئيسية',d:'أي إنجاز جديد يطلع فوق قبل ما ينزل لجدار التهاني. يبقى لصاحبه 48 ساعة عشان يشوف التفاعل، ولغيره 24 ساعة، أو 10 دقايق بعد ما يتفاعل ويقدر يغيّر تفاعله خلالها.'},
+  {id:'n91r',at:1796900000091,aud:'all',t:'🏅 فوق يطلع صاحب الرقم الأحدث بس',d:'إذا أحد كسر رقم قياسي من جديد، التهنئة القديمة لنفس الرقم تنزل لجدار التهاني على طول.'},
  {id:'n80b',at:1796900000062,aud:'admin',t:'🛠 إصلاح تكرار ظهور المميزات الجديدة',d:'كان النظام يحفظ آخر 80 ميزة مقروءة فقط، ومع زيادة عدد المميزات (للمالك أكثر من 70) كانت القديمة تسقط من القائمة وترجع تظهر في الرئيسية على دفعات، وكل ما تضغط «فهمت» ترجع غيرها. الحين يحفظ كل المقروء لكل المميزات الموجودة (ويشيل تلقائيًا مفاتيح المحذوف)، فبعد ضغطة «فهمت للكل» وحدة ما ترجع.'},
  {id:'n79b',at:1796900000061,aud:'admin',t:'🏅 زيادة تباعد المستويات',d:'زدت المسافة بين المستويات أكثر لأن عدد المهام والنقاط بيزيد مع الوقت. الحدود الافتراضية الجديدة: ناشئ 50، مستجد 130، نشط 250، متحمّس 430، متقدم 680، متمكّن 1000، مثابر 1400، خبير 1950، محترف 2600، متميز 3400، بطل 4400، قائد 5500، أسطورة 6800، خالد 8400. بمعدل اليوم (حوالي 4.7 نقطة باليوم) يوصل العضو المتوسط ناشئ بعد حوالي 11 يوم، ومتقدم بعد حوالي 5 أشهر، وخبير بعد سنة وشوي، وخالد بعد حوالي 5 سنوات، ومع زيادة النقاط بيصير أسرع. اضغط «↩ الافتراضي» ثم «حفظ المستويات» لتاخذها، وتقدر تعدّل أي حد قبل الحفظ.'},
  {id:'n78b',at:1796900000060,aud:'admin',t:'🏅 تباعد المستويات صار أوسع',d:'وسّعت المسافة بين المستويات الافتراضية على أساس متوسط حوالي 56 نقطة كل 12 يوم. التفاصيل والحدود النهائية في المدخل الأحدث «زيادة تباعد المستويات».'},
@@ -1897,16 +1899,27 @@ function canSeeCheer(c){
   if(!mcan('stats'))return false;
   return c.type!=='level'||lvShow(c.uid);
 }
-function cheerHomeHTML(){
+// الإنجاز الجديد يبقى أول الرئيسية: لصاحبه 48 ساعة، ولغيره 24 ساعة أو 10 دقايق بعد تفاعله
+function chrSeen(){try{return JSON.parse(localStorage.getItem('chrR')||'{}')||{}}catch(e){return {}}}
+function chrMark(id){try{const m=chrSeen();m[id]=Date.now();localStorage.setItem('chrR',JSON.stringify(m))}catch(e){}}
+function cheerHot(c){
+  // إذا انكسر نفس الرقم مرة ثانية، القديم ينزل للجدار على طول
+  if(c.type==='record'&&cheers.some(x=>x.type==='record'&&x.rk===c.rk&&(+x.at||0)>(+c.at||0)))return false;
+  const n=Date.now(),age=n-(+c.at||0);
+  if((c.uids||[c.uid]).includes(me.id))return age<48*36e5;
+  if((c.react||{})[me.id])return n-(chrSeen()[c.id]||0)<10*6e4;
+  return age<24*36e5;
+}
+function cheerHomeHTML(hot){
   if(!me||!cheerOn())return '';
-  const l=cheers.filter(c=>Date.now()-(+c.at||0)<14*864e5&&canSeeCheer(c)).slice(0,6);
+  const l=cheers.filter(c=>Date.now()-(+c.at||0)<14*864e5&&canSeeCheer(c)&&cheerHot(c)===!!hot).slice(0,6);
   if(!l.length)return '';
   const rows=l.map(c=>{
     const x=cheerInfo(c),mine=(c.uids||[c.uid]).includes(me.id),r=c.react||{},my=r[me.id]||'',cnt=e=>Object.values(r).filter(v=>v===e).length;
     const btn=e=>mine?`<span class="badge">${e} ${cnt(e)}</span>`:`<button class="${my===e?'p':''}" data-a="cheer" data-id="${esc(c.id)}" data-e="${e}">${e} ${cnt(e)||''}</button>`;
     return `<div class="sr" style="flex-wrap:wrap"><span style="flex:1;min-width:55%">${x.i} <b>${esc(x.t)}</b>${x.s?`<div class="mu">${esc(x.s)}</div>`:''}<div class="mu">${when(c.at)}${mine?' · 🎉 مبروك!':''}</div></span><span class="row" style="gap:6px">${btn('🎉')}${btn('👏')}</span></div>`;
   }).join('');
-  return `<div class="card sum"><div class="sec">🎉 جدار التهاني</div>${rows}</div>`;
+  return `<div class="card sum"${hot?' style="border:2px solid var(--wr);margin-bottom:12px"':''}><div class="sec">${hot?'🌟 إنجاز جديد':'🎉 جدار التهاني'}</div>${rows}</div>`;
 }
 function recordsHTML(){
   const R=cfg.records||{};
@@ -2367,7 +2380,7 @@ function homeAssemble(S,role){
   const lab=HOME_LBL[role],lay=layGet(),fo=lay.fold||{};
   const keys=layApply(Object.keys(lab),lay.home,k=>k);
   const top=layEdit?layPanelHTML(keys,lab):`<div class="row" style="justify-content:space-between;margin-bottom:12px"><button data-a="layedit">🔀 ترتيب الرئيسية والشريط</button><button data-a="newsall">🆕 المميزات</button><button class="p" data-a="refreshApp">🔄 تحديث التطبيق</button></div>`;
-  return top+annHomeHTML()+pollHomeHTML()+newsHomeHTML()+keys.map(k=>S[k]?`<div class="hs${(fo[k]===undefined?DEF_CL[k]:fo[k]===1)?' cl':''}" data-hs="${k}">${S[k]}</div>`:'').join('');
+  return top+annHomeHTML()+pollHomeHTML()+cheerHomeHTML(true)+newsHomeHTML()+keys.map(k=>S[k]?`<div class="hs${(fo[k]===undefined?DEF_CL[k]:fo[k]===1)?' cl':''}" data-hs="${k}">${S[k]}</div>`:'').join('');
 }
 document.addEventListener('click',e=>{
   const h=e.target.closest('.fsec>.fh');
@@ -4818,6 +4831,7 @@ document.addEventListener('click',async e=>{
       const c=cheers.find(x=>x.id===d.id);if(!c||!me||!['🎉','👏'].includes(d.e))return;
       if((c.uids||[c.uid]).includes(me.id))return;
       const cur=(c.react||{})[me.id]||'';
+      chrMark(c.id);
       await db.doc('cheers/'+d.id).set({react:{[me.id]:cur===d.e?'':d.e}},{merge:true});
     }
     else if(a==='maintset'){
