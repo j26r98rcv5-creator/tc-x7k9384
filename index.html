@@ -421,6 +421,7 @@ const SCOPE_LABELS={
   admin:'أنا فقط (المالك)',
   sup_only:'المشرفون فقط',
   members:'الأعضاء فقط',
+  next:'اللي بعده في الدور',
   custom:'بعضهم (تحديد أعضاء)'
 };
 
@@ -437,6 +438,7 @@ function canSeeCrit(c, u){
   if(sc==='all')return true;
   if(sc==='sup_only')return u.role==='sup';
   if(sc==='members')return u.role==='member';
+  if(sc==='next')return true;
   if(sc==='custom')return Array.isArray(c.users) && c.users.includes(u.id);
   return false;
 }
@@ -457,6 +459,7 @@ function canRateCrit(c, u, mode){
     if(sc==='custom')return Array.isArray(c.users) && c.users.includes(u.id);
     return false;
   }else{
+    if(sc==='next')return true;
     if(u.role!=='member')return false;
     if(!mcan('prate'))return false;
     if(sc==='all' || sc==='members')return true;
@@ -773,6 +776,7 @@ function onceAlerts(){
 // ===== المميزات الجديدة (aud: member | sup | admin | all) =====
 let newsAll=false,newsDocs=[],newsEd=null,newsReady=false;
 const NEWS=[
+ {id:'n106',at:1796900000094,aud:'all',t:'⭐ تقييم من اللي بعدك في الدور',d:'صار في بنود التقييم خيار «اللي بعده في الدور»: البند يقيّمه فقط الشخص اللي استلم المهمة بعدك (عضو أو مشرف)، ويطلع له في «تقييمات باقية عليك».'},
  {id:'n105',at:1796900000087,aud:'admin',t:'👤 اسم صاحب الرقم القياسي صار واضح',d:'في بطاقة «🏅 الأرقام القياسية» صار اسم صاحب كل رقم يظهر في سطر مستقل بخط عريض تحت العنوان مباشرة، والتاريخ تحت الوصف. وإذا العضو محذوف يظهر «(عضو محذوف)».'},
  {id:'n104',at:1796900000086,aud:'admin',t:'🚫 استبعاد تسليمات من الأرقام القياسية',d:'من «الإعدادات» ← «🏅 الأرقام القياسية وجدار التهاني» ← «عرض التسليمات» تقدر تضغط «🚫 استبعاد» على أي تسليم (مثل تسليمات المهام التجريبية) فما يدخل في «أسرع تسليم» ولا «أطول سلسلة تسليمات في الوقت»، ويتحدث الرقم القياسي مباشرة، وتقدر ترجّعه بزر «↩️ إرجاع». يعرض المستبعدات فوق وآخر التسليمات تحتها. رقم نقاط الأسبوع ما يتأثر. وسلسلة العضو الحالية في الرئيسية ما تتغير، الاستبعاد للأرقام القياسية فقط.'},
  {id:'n103',at:1796900000085,aud:'admin',t:'🛠 إصلاح ظهور المميزات لجزء من الثانية بعد التحديث',d:'بعد ضغط «تحديث التطبيق» كانت بطاقة «مميزات جديدة لك» تطلع لحظة وتختفي، لأنها كانت تتعرض قبل ما تنحمّل قائمة المميزات من القاعدة وتعرف أيها مقروء. الحين ما تظهر البطاقة إلا بعد اكتمال التحميل، وإذا ما فيه شيء جديد ما تطلع أبدًا.'},
@@ -3314,7 +3318,7 @@ function taskCard(t){
   const hs=h.map((e,i)=>[e,i]).slice(-8).reverse().map(([e,i])=>{
     const critHtml = visibleCrits.map(c=>{
       const adm = me && me.role==='admin';
-      const isMemberOnly = c.scope==='members';
+      const isMemberOnly = c.scope==='members'||c.scope==='next';
       const stfVal = (e.ratings && e.ratings[c.id]) || (c.id==='main' ? (e.rating||0) : 0);
       const peerVal = (e.pratings && e.pratings[c.id]) || (c.id==='main' ? (e.prate||0) : 0);
       if(adm && isMemberOnly){
@@ -3327,7 +3331,7 @@ function taskCard(t){
         : '';
       return `<div class="row" style="margin:2px 0"><span class="mu" style="min-width:130px">${esc(critTag(c))} <small>(${esc(critScopeSummary(c))})</small>:</span>${stars(rv,t.id,i,canStfRate,c.id)}${adm&&rv>0?`<button class="d" data-a="ratedel" data-t="${id}" data-i="${i}" data-c="${esc(c.id)}" data-p="0">🗑</button>`:(rv>0&&!adm&&!canStfRate&&canRateCrit(c,me,'staff')?'<span class="mu">🔒</span>':'')}${extraPeerForAdmin}</div>`;
     }).join('');
-    const peerVisibleCrits = crits.filter(c=>canSeeCrit(c,me) && ((e.pratings && e.pratings[c.id]>0) || (c.id==='main' && e.prate>0)) && !(me.role==='admin'&&c.scope==='members'));
+    const peerVisibleCrits = crits.filter(c=>canSeeCrit(c,me) && ((e.pratings && e.pratings[c.id]>0) || (c.id==='main' && e.prate>0)) && !(me.role==='admin'&&(c.scope==='members'||c.scope==='next')));
     const peerSummary = peerVisibleCrits.length && me.role==='admin'
       ? `<div style="width:100%"><div class="mu">تقييم الزميل${e.pby?' ('+esc(nm(e.pby))+')':''}:</div>${peerVisibleCrits.map(c=>{const pv=(e.pratings&&e.pratings[c.id])||e.prate;return `<div class="row" style="margin:2px 0"><span class="mu" style="min-width:130px">${esc(critTag(c))}:</span>${stars(pv,t.id,i,true,c.id,'prate')}<button class="d" data-a="ratedel" data-t="${id}" data-i="${i}" data-c="${esc(c.id)}" data-p="1">🗑</button></div>`}).join('')}${e.pnote?'<div class="mu">'+esc(e.pnote)+'</div>':''}</div>`
       : peerVisibleCrits.length
@@ -3634,7 +3638,7 @@ function ratingsPanelHTML(){
       }
       crits.forEach(c=>{
         const canStaffHere = isAdm || (isSup && canRateCrit(c, me, 'staff'));
-        const canPeerHere = isAdm || (isMem && e.to === me.id && e.uid !== me.id && canRateCrit(c, me, 'peer'));
+        const canPeerHere = isAdm || ((isMem || c.scope==='next') && e.to === me.id && e.uid !== me.id && canRateCrit(c, me, 'peer'));
 
         if(canStaffHere){
           const sv = (e.ratings && e.ratings[c.id]) || (c.id==='main' ? (e.rating||0) : 0);
@@ -3715,7 +3719,7 @@ const srow=(ic,txt,go)=>`<button class="sr" data-go="${go}"><span>${ic}</span><s
 function pendingRatings(){
   const out=[],isAdm=me&&me.role==='admin',isSup=me&&me.role==='sup',isMem=me&&me.role==='member';
   tasks.forEach(t=>{const crits=getTaskCriteria(t);(t.history||[]).forEach((e,i)=>{crits.forEach(c=>{
-    const cs=isAdm||(isSup&&canRateCrit(c,me,'staff')),cp=isAdm||(isMem&&e.to===me.id&&e.uid!==me.id&&canRateCrit(c,me,'peer'));
+    const cs=isAdm||(isSup&&canRateCrit(c,me,'staff')),cp=isAdm||((isMem||c.scope==='next')&&e.to===me.id&&e.uid!==me.id&&canRateCrit(c,me,'peer'));
     if(cs){const sv=(e.ratings&&e.ratings[c.id])||(c.id==='main'?(e.rating||0):0);if(!(sv>0))out.push({t,e,i,c,isPeer:false})}
     if(cp&&!cs){const pv=(e.pratings&&e.pratings[c.id])||(c.id==='main'?(e.prate||0):0);if(!(pv>0))out.push({t,e,i,c,isPeer:true})}
   })})});
@@ -3885,7 +3889,7 @@ function memberAlerts(){
   const sum=penSummary(me);if(sum)A.push(['⛔','عليك عقوبة: '+esc(sum),'punish']);
   appeals.filter(a=>a.kind==='penfix'&&a.uid===me.id&&(a.status==='open'||a.status==='verify')).forEach(a=>A.push([a.status==='verify'?'⏳':'🛠','فترة تصحيح: '+esc(a.text)+(a.status==='verify'?' (بانتظار التحقق)':' — تنتهي '+when(a.fixUntil)),'punish']));
   appeals.filter(a=>a.kind==='penreq'&&a.uid===me.id&&a.status==='need_img').forEach(a=>A.push(['📷','مطلوب إرفاق صورة لطلب العقوبة على '+esc(prNames(a)),'punish']));
-  if(mcan('prate')){
+  {
     let n=0;
     tasks.forEach(t=>(t.history||[]).forEach(e=>{if(e.to===me.id&&e.uid!==me.id&&!entryPeerRating(e,t)&&getTaskCriteria(t).some(c=>canRateCrit(c,me,'peer')))n++}));
     if(n)A.push(['⭐','لديك '+n+' تقييم لزملاء بانتظارك','ratings']);
@@ -4039,7 +4043,7 @@ function lists(){
     put('#homeBox',memberHomeHTML());
     const act=tasks.filter(t=>t.status==='active');
     const pr=[];tasks.forEach(t=>(t.history||[]).forEach((e,i)=>{if(e.to===me.id&&e.uid!==me.id)pr.push([t,e,i])}));
-    put('#peer',!mcan('prate')?'':pr.sort((a,b)=>(!!entryPeerRating(a[1],a[0]))-(!!entryPeerRating(b[1],a[0]))||b[1].end-a[1].end).slice(0,8).map(([t,e,i])=>{
+    put('#peer',pr.filter(([t])=>getTaskCriteria(t).some(c=>canRateCrit(c,me,'peer'))).sort((a,b)=>(!!entryPeerRating(a[1],a[0]))-(!!entryPeerRating(b[1],a[0]))||b[1].end-a[1].end).slice(0,8).map(([t,e,i])=>{
       const tCrits=getTaskCriteria(t).filter(c=>canRateCrit(c,me,'peer'));
       if(!tCrits.length)return '';
       const pCritHtml=tCrits.map(c=>{
