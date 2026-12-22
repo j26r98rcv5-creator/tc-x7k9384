@@ -777,6 +777,7 @@ function onceAlerts(){
 // ===== المميزات الجديدة (aud: member | sup | admin | all) =====
 let newsAll=false,newsDocs=[],newsEd=null,newsReady=false;
 const NEWS=[
+ {id:'n109',at:1796900000097,aud:'admin',t:'✅ اعتماد المميزات قبل نشرها',d:'أي ميزة جديدة موجهة للأعضاء أو المشرفين أو الجميع ما توصلهم إلا بعد اعتمادك. من «المميزات الجديدة» تقدر تعدّلها أو تحذفها أو تضغط «✅ اعتماد».'},
  {id:'n108',at:1796900000096,aud:'admin',t:'📋 التقرير الشهري بشكل ومعلومات جديدة',d:'صورة التقرير صارت ببطاقات مرتبة بدل الأسطر، والأسماء الطويلة ما تنقص. وأضفنا: عدد المشاركين، الأعلى تقييمًا، الأكثر تحسنًا، ومقارنة بالشهر السابق. الأجهزة تحتاج «تحديث التطبيق» عشان تاخذ التعديل.'},
  {id:'n108s',at:1796900000096,aud:'sup',t:'📋 التقرير الشهري بشكل ومعلومات جديدة',d:'صورة التقرير صارت ببطاقات مرتبة بدل الأسطر، والأسماء الطويلة ما تنقص. وأضفنا: عدد المشاركين، الأعلى تقييمًا، الأكثر تحسنًا، ومقارنة بالشهر السابق. الأجهزة تحتاج «تحديث التطبيق» عشان تاخذ التعديل.'},
  {id:'n107',at:1796900000095,aud:'all',t:'⭐ تقييم المشرفين مع اللي بعدك',d:'صار في بنود التقييم خيار «المشرفون + اللي بعده في الدور»: البند يقيّمه المشرفون المصرح لهم بالتقييم، ومعهم الشخص اللي استلم المهمة بعدك.'},
@@ -1027,7 +1028,9 @@ const newsAllList=()=>{
   return out.sort((a,b)=>(b.at||0)-(a.at||0));
 };
 const nkey=n=>n.id+':'+(n.v||0);
-const newsFor=()=>newsAllList().filter(n=>n.aud==='all'||(me&&me.role==='member'?n.aud==='member':(n.aud==='sup'||(me&&me.role==='admin'&&n.aud==='admin'))));
+// أي ميزة من النظام موجهة لغير المالك ما تظهر إلا بعد اعتماده
+const NEWS_GATE=1796900000096,newsPending=n=>!!n.def&&n.aud!=='admin'&&(n.at||0)>=NEWS_GATE&&!n.ok;
+const newsFor=()=>newsAllList().filter(n=>!newsPending(n)).filter(n=>n.aud==='all'||(me&&me.role==='member'?n.aud==='member':(n.aud==='sup'||(me&&me.role==='admin'&&n.aud==='admin'))));
 const NEWS_SNZ_MS=3*3600e3;
 const newsSeen=()=>{const a=new Set();try{JSON.parse(storeGet('news_'+(me?me.id:''))||'[]').forEach(k=>a.add(k))}catch(e){}((me&&me.newsSeen)||[]).forEach(k=>a.add(k));return a};
 const newsSnz=()=>{let o={};try{o=JSON.parse(storeGet('newsz_'+(me?me.id:''))||'{}')}catch(e){}const m=(me&&me.newsSnz)||{};Object.keys(m).forEach(k=>{if((+m[k]||0)>(+o[k]||0))o[k]=+m[k]});return o};
@@ -1039,18 +1042,20 @@ async function newsPersist(seenSet,snz){
 function newsHomeHTML(){
   if(!me||!newsReady)return '';
   const seen=newsSeen(),snz=newsSnz(),now=Date.now(),all=newsFor(),un=all.filter(n=>!seen.has(nkey(n))),l=newsAll?all:un.filter(n=>!((+snz[nkey(n)]||0)>now));
-  if(!l.length)return '';
+  const wait=me.role==='admin'?newsAllList().filter(newsPending).length:0;
+  const waitHTML=wait?`<div class="card"><b>⏳ ${wait} ميزة بانتظار اعتمادك</b><div class="row"><button class="p" data-a="tab" data-k="news">مراجعة واعتماد</button></div></div>`:'';
+  if(!l.length)return waitHTML;
   const card=n=>`<div class="card"><div class="top"><b>${esc(n.t)}</b>${seen.has(nkey(n))?'':'<span class="badge">جديد</span>'}</div><div style="white-space:pre-wrap">${esc(n.d)}</div><div class="mu">${when(n.at)}</div>${seen.has(nkey(n))?'':`<div class="row"><button class="p" data-a="newsok" data-k="${esc(nkey(n))}">فهمت ✓</button><button data-a="newslater" data-k="${esc(nkey(n))}">⏰ ذكّرني لاحقًا</button></div>`}</div>`;
-  return `<div style="border:2px solid #3b82f6;background:rgba(59,130,246,.10);border-radius:16px;padding:10px;margin-bottom:12px"><div class="sec"><b>🆕 ${newsAll?'كل المميزات الجديدة':'مميزات جديدة لك'}</b> <span class="cnt">${l.length}</span></div>${l.map(card).join('')}<div class="row">${l.filter(n=>!seen.has(nkey(n))).length>1?'<button data-a="newsok" data-k="all">فهمت للكل</button>':''}${newsAll?'<button data-a="newsall">إخفاء</button>':''}</div></div>`;
+  return waitHTML+`<div style="border:2px solid #3b82f6;background:rgba(59,130,246,.10);border-radius:16px;padding:10px;margin-bottom:12px"><div class="sec"><b>🆕 ${newsAll?'كل المميزات الجديدة':'مميزات جديدة لك'}</b> <span class="cnt">${l.length}</span></div>${l.map(card).join('')}<div class="row">${l.filter(n=>!seen.has(nkey(n))).length>1?'<button data-a="newsok" data-k="all">فهمت للكل</button>':''}${newsAll?'<button data-a="newsall">إخفاء</button>':''}</div></div>`;
 }
 function newsMgrHTML(){
-  const l=newsAllList();
+  const l=newsAllList().sort((a,b)=>newsPending(b)-newsPending(a));
   const o=(v,t,c)=>`<option value="${v}"${c===v?' selected':''}>${t}</option>`;
   const aud=c=>['member','sup','admin','all'].map(k=>o(k,NEWS_AUD[k],c)).join('');
   if(!l.length)return '<div class="mu">لا توجد مميزات</div>';
   return l.map(n=>{const id=esc(n.id);
     if(newsEd===n.id)return `<div class="card"><div class="row"><input data-nt="${id}" value="${esc(n.t)}" maxlength="120" style="flex:1" placeholder="العنوان"></div><div class="row"><textarea data-nd="${id}" rows="4" maxlength="600" style="width:100%">${esc(n.d)}</textarea></div><div class="row"><span>موجّهة لـ:</span><select data-na="${id}">${aud(n.aud)}</select></div><div class="row"><button class="p" data-a="newssave" data-id="${id}">حفظ</button><button data-a="newsedit" data-id="">إلغاء</button></div></div>`;
-    return `<div class="card"><div class="top"><b>${esc(n.t)}</b><span class="badge">${NEWS_AUD[n.aud]||n.aud}</span></div><div>${esc(n.d)}</div><div class="mu">${when(n.at)}${n.def?' · من النظام':' · أضافها '+esc(nm(n.by))}</div><div class="row"><button data-a="newsedit" data-id="${id}">✏️ تعديل</button><button class="d" data-a="newsdel" data-id="${id}">🗑 حذف</button></div></div>`}).join('');
+    return `<div class="card"><div class="top"><b>${esc(n.t)}</b><span class="badge">${NEWS_AUD[n.aud]||n.aud}</span>${newsPending(n)?'<span class="badge">⏳ بانتظار الاعتماد</span>':''}</div><div>${esc(n.d)}</div><div class="mu">${when(n.at)}${n.def?' · من النظام':' · أضافها '+esc(nm(n.by))}</div><div class="row">${newsPending(n)&&me.role==='admin'?`<button class="p" data-a="newsapprove" data-id="${id}">✅ اعتماد</button>`:''}<button data-a="newsedit" data-id="${id}">✏️ تعديل</button><button class="d" data-a="newsdel" data-id="${id}">🗑 حذف</button></div></div>`}).join('');
 }
 function pollHomeHTML(){
   if(!me)return '';
@@ -4189,7 +4194,7 @@ document.addEventListener('click',async e=>{
   const b=e.target.closest('[data-a]');if(!b||!db)return;const a=b.dataset.a,d=b.dataset;
   if(maintBlock()&&!['login','logout','lm','togReal'].includes(a)){if(a==='reg')lmsg('🚧 التسجيل متوقف مؤقتًا بسبب الصيانة','wr');return}
   const _lk=_LOCKACT.has(a)?a+'|'+(d.id||d.k||((d.t||'')+':'+(d.i||'')+':'+(d.c||''))):'';let _own=false;
-  const need={maintset:'own',maintsave:'own',addu:'madd',delu:'mdel',mk:'tcreate',tstart:'tcreate',tmetasave:'tmeta',deltask:'tdelete',rate:'rate',force:'force',diffsave:'own',tdiff:'tedit',annpub:'own',annstop:'own',addsup:'own',delsup:'own',perm:'own',eok:'approve',eno:'approve',mv:'tedit',rmc:'tedit',addc:'tedit',swsup:'swap',swno:'swap',cfg:'own',recex:'own',recexui:'own',saveLatePerCfg:'own',papp:'tprop',pno:'tprop',jok:'mapprove',jno:'mapprove',nrok:'nrname',nrno:'nrname',savenick:'nick',savetag:'nick',savesup:'own',copylink:'own',mpg:'mperm',mpu:'mperm',mpr:'mperm',aok:'away',ano:'away',awend:'away',ideaper:'own',ideast:'ideas',ideanext:'ideas',ideacopy:'ideas',ideaflt:'ideas',pen:'punish',pencl:'punish',padj:'pts',saveSwapCost:'own',saveSkipCfg:'shop',addcrit:'rcrit',delcrit:'rcrit',tcadd:'rcrit',tcdel:'rcrit',tq:'tedit',ttimes:'tedit',tahsave:'tedit',saveAutoHandCfg:'own',saveVapidCfg:'own',sendPush:'push',pollcreate:'push',newsadd:'news',newssave:'news',newsdel:'news',bosave:'once',botsave:'once',botreset:'once',ownerKeep:'own',brandSave:'own',brandNoImg:'own',brandReset:'own',exp:'own',shadd:'shop',shaddq:'shop',shsave:'shop',shvis:'shop',shdel:'shop',shcatadd:'shop',shcatdel:'shop',ook:'orders',ono:'orders',ratedel:d.p==='1'?null:'rate',dfadd:'rcrit',dfdel:'rcrit',tcdef:'rcrit',bgadd:'own',bocreate:'once',bocopy:'once',bgset:'own',bgoff:'own',bgauto:'own',bgautooff:'own',turg:'tedit',trev:'tedit',season:'own',promote:'own',demote:'own',pded:'pts',pausetask:'pause',cyc:'reset',lpsave:'tedit',lppsave:'tedit',lpoff:'tedit',shimgdel:'shop',rvok:'review',rvback:'review',apok:'own',apno:'own',shclr:'shop',audclear:'own'}[a];
+  const need={newsapprove:'own',maintset:'own',maintsave:'own',addu:'madd',delu:'mdel',mk:'tcreate',tstart:'tcreate',tmetasave:'tmeta',deltask:'tdelete',rate:'rate',force:'force',diffsave:'own',tdiff:'tedit',annpub:'own',annstop:'own',addsup:'own',delsup:'own',perm:'own',eok:'approve',eno:'approve',mv:'tedit',rmc:'tedit',addc:'tedit',swsup:'swap',swno:'swap',cfg:'own',recex:'own',recexui:'own',saveLatePerCfg:'own',papp:'tprop',pno:'tprop',jok:'mapprove',jno:'mapprove',nrok:'nrname',nrno:'nrname',savenick:'nick',savetag:'nick',savesup:'own',copylink:'own',mpg:'mperm',mpu:'mperm',mpr:'mperm',aok:'away',ano:'away',awend:'away',ideaper:'own',ideast:'ideas',ideanext:'ideas',ideacopy:'ideas',ideaflt:'ideas',pen:'punish',pencl:'punish',padj:'pts',saveSwapCost:'own',saveSkipCfg:'shop',addcrit:'rcrit',delcrit:'rcrit',tcadd:'rcrit',tcdel:'rcrit',tq:'tedit',ttimes:'tedit',tahsave:'tedit',saveAutoHandCfg:'own',saveVapidCfg:'own',sendPush:'push',pollcreate:'push',newsadd:'news',newssave:'news',newsdel:'news',bosave:'once',botsave:'once',botreset:'once',ownerKeep:'own',brandSave:'own',brandNoImg:'own',brandReset:'own',exp:'own',shadd:'shop',shaddq:'shop',shsave:'shop',shvis:'shop',shdel:'shop',shcatadd:'shop',shcatdel:'shop',ook:'orders',ono:'orders',ratedel:d.p==='1'?null:'rate',dfadd:'rcrit',dfdel:'rcrit',tcdef:'rcrit',bgadd:'own',bocreate:'once',bocopy:'once',bgset:'own',bgoff:'own',bgauto:'own',bgautooff:'own',turg:'tedit',trev:'tedit',season:'own',promote:'own',demote:'own',pded:'pts',pausetask:'pause',cyc:'reset',lpsave:'tedit',lppsave:'tedit',lpoff:'tedit',shimgdel:'shop',rvok:'review',rvback:'review',apok:'own',apno:'own',shclr:'shop',audclear:'own'}[a];
   if(need&&!can(need))return toast('ليست لديك صلاحية لهذا الإجراء');
   const mn={propose:'propose',swreq:'swap',early:'early',awayreq:'away',prate:'prate',chpw:'chpw',reqNameChange:'chname',saveMyNick:'chnick',apsend:'appeal',apsendpen:'appeal',prsend:'penreq'}[a];
   if(mn&&!mcan(mn))return toast('هذه الميزة غير متاحة لك');
@@ -5605,6 +5610,12 @@ document.addEventListener('click',async e=>{
       if(!t||!ds)return toast('العنوان والوصف مطلوبان');
       await db.doc('news/'+d.id).set({t,d:ds,aud:ad,v:Date.now(),deleted:false},{merge:true});
       newsEd=null;audit('cfg','عدّل ميزة: '+t,true);toast('تم الحفظ ✓');
+    }
+    else if(a==='newsapprove'){
+      if(me.role!=='admin')return;
+      const n=newsAllList().find(x=>x.id===d.id);if(!n)return;
+      await db.doc('news/'+d.id).set({ok:true,v:Date.now()},{merge:true});
+      audit('cfg','اعتمد ميزة: '+n.t,true);toast('تم الاعتماد ✓');
     }
     else if(a==='newsdel'){
       const n=newsAllList().find(x=>x.id===d.id);if(!n)return;
