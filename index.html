@@ -422,6 +422,7 @@ const SCOPE_LABELS={
   sup_only:'المشرفون فقط',
   members:'الأعضاء فقط',
   next:'اللي بعده في الدور',
+  sup_next:'المشرفون + اللي بعده في الدور',
   custom:'بعضهم (تحديد أعضاء)'
 };
 
@@ -438,7 +439,7 @@ function canSeeCrit(c, u){
   if(sc==='all')return true;
   if(sc==='sup_only')return u.role==='sup';
   if(sc==='members')return u.role==='member';
-  if(sc==='next')return true;
+  if(sc==='next'||sc==='sup_next')return true;
   if(sc==='custom')return Array.isArray(c.users) && c.users.includes(u.id);
   return false;
 }
@@ -454,12 +455,12 @@ function canRateCrit(c, u, mode){
     if(u.role==='sup' && !(u.perms||{}).rate)return false;
     if(sc==='all')return true;
     if(sc==='admin')return u.role==='admin';
-    if(sc==='sup_only')return u.role==='sup' || u.role==='admin';
+    if(sc==='sup_only'||sc==='sup_next')return u.role==='sup' || u.role==='admin';
     if(sc==='members')return false;
     if(sc==='custom')return Array.isArray(c.users) && c.users.includes(u.id);
     return false;
   }else{
-    if(sc==='next')return true;
+    if(sc==='next'||sc==='sup_next')return true;
     if(u.role!=='member')return false;
     if(!mcan('prate'))return false;
     if(sc==='all' || sc==='members')return true;
@@ -776,6 +777,7 @@ function onceAlerts(){
 // ===== المميزات الجديدة (aud: member | sup | admin | all) =====
 let newsAll=false,newsDocs=[],newsEd=null,newsReady=false;
 const NEWS=[
+ {id:'n107',at:1796900000095,aud:'all',t:'⭐ تقييم المشرفين مع اللي بعدك',d:'صار في بنود التقييم خيار «المشرفون + اللي بعده في الدور»: البند يقيّمه المشرفون المصرح لهم بالتقييم، ومعهم الشخص اللي استلم المهمة بعدك.'},
  {id:'n106',at:1796900000094,aud:'all',t:'⭐ تقييم من اللي بعدك في الدور',d:'صار في بنود التقييم خيار «اللي بعده في الدور»: البند يقيّمه فقط الشخص اللي استلم المهمة بعدك (عضو أو مشرف)، ويطلع له في «تقييمات باقية عليك».'},
  {id:'n105',at:1796900000087,aud:'admin',t:'👤 اسم صاحب الرقم القياسي صار واضح',d:'في بطاقة «🏅 الأرقام القياسية» صار اسم صاحب كل رقم يظهر في سطر مستقل بخط عريض تحت العنوان مباشرة، والتاريخ تحت الوصف. وإذا العضو محذوف يظهر «(عضو محذوف)».'},
  {id:'n104',at:1796900000086,aud:'admin',t:'🚫 استبعاد تسليمات من الأرقام القياسية',d:'من «الإعدادات» ← «🏅 الأرقام القياسية وجدار التهاني» ← «عرض التسليمات» تقدر تضغط «🚫 استبعاد» على أي تسليم (مثل تسليمات المهام التجريبية) فما يدخل في «أسرع تسليم» ولا «أطول سلسلة تسليمات في الوقت»، ويتحدث الرقم القياسي مباشرة، وتقدر ترجّعه بزر «↩️ إرجاع». يعرض المستبعدات فوق وآخر التسليمات تحتها. رقم نقاط الأسبوع ما يتأثر. وسلسلة العضو الحالية في الرئيسية ما تتغير، الاستبعاد للأرقام القياسية فقط.'},
@@ -3638,7 +3640,7 @@ function ratingsPanelHTML(){
       }
       crits.forEach(c=>{
         const canStaffHere = isAdm || (isSup && canRateCrit(c, me, 'staff'));
-        const canPeerHere = isAdm || ((isMem || c.scope==='next') && e.to === me.id && e.uid !== me.id && canRateCrit(c, me, 'peer'));
+        const canPeerHere = isAdm || ((isMem || c.scope==='next' || c.scope==='sup_next') && e.to === me.id && e.uid !== me.id && canRateCrit(c, me, 'peer'));
 
         if(canStaffHere){
           const sv = (e.ratings && e.ratings[c.id]) || (c.id==='main' ? (e.rating||0) : 0);
@@ -3719,7 +3721,7 @@ const srow=(ic,txt,go)=>`<button class="sr" data-go="${go}"><span>${ic}</span><s
 function pendingRatings(){
   const out=[],isAdm=me&&me.role==='admin',isSup=me&&me.role==='sup',isMem=me&&me.role==='member';
   tasks.forEach(t=>{const crits=getTaskCriteria(t);(t.history||[]).forEach((e,i)=>{crits.forEach(c=>{
-    const cs=isAdm||(isSup&&canRateCrit(c,me,'staff')),cp=isAdm||((isMem||c.scope==='next')&&e.to===me.id&&e.uid!==me.id&&canRateCrit(c,me,'peer'));
+    const cs=isAdm||(isSup&&canRateCrit(c,me,'staff')),cp=isAdm||((isMem||c.scope==='next'||c.scope==='sup_next')&&e.to===me.id&&e.uid!==me.id&&canRateCrit(c,me,'peer'));
     if(cs){const sv=(e.ratings&&e.ratings[c.id])||(c.id==='main'?(e.rating||0):0);if(!(sv>0))out.push({t,e,i,c,isPeer:false})}
     if(cp&&!cs){const pv=(e.pratings&&e.pratings[c.id])||(c.id==='main'?(e.prate||0):0);if(!(pv>0))out.push({t,e,i,c,isPeer:true})}
   })})});
