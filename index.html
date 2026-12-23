@@ -360,7 +360,8 @@ const dutyOpen=()=>duties.filter(d=>!d.deleted).flatMap(d=>(d.reqs||[]).filter(q
 function dutyHomeHTML(){
   if(!me)return '';
   const l=dutyOpen().filter(x=>staff()?x.q.doneAt:x.q.uid===me.id&&!x.q.doneAt);
-  if(!l.length)return '';
+  // العضو المسؤول عن مكان يلقى اختصار دائم
+  if(!l.length)return !staff()&&duties.some(d=>!d.deleted&&d.owners.includes(me.id))?'<div class="row"><button data-a="tab" data-k="duty" style="flex:1">📍 مسؤولياتي</button></div>':'';
   return `<div class="card urg"><b>📍 ${staff()?l.length+' تنظيف ينتظر اعتمادك':'مكانك يحتاج تنظيف'}</b><div class="row" style="margin-top:8px"><button class="p" data-a="tab" data-k="duty">افتح المسؤوليات</button></div></div>`;
 }
 function dutyHTML(){
@@ -886,6 +887,7 @@ function onceAlerts(){
 // ===== المميزات الجديدة (aud: member | sup | admin | all) =====
 let newsAll=false,newsDocs=[],newsEd=null,newsReady=false;
 const NEWS=[
+ {id:'n125',at:1796900000112,aud:'all',t:'📍 اختصار المسؤوليات',d:'صار للمسؤوليات زر في الرئيسية، وتقدر تضيفها للشريط السفلي من «ترتيب الرئيسية والشريط».'},
  {id:'n124',at:1796900000111,aud:'all',t:'🔄 المسؤوليات تتحدث مباشرة',d:'التقييم وطلب التنظيف و«تم» تظهر على طول بدون ما تطلع وترجع.'},
  {id:'n123',at:1796900000110,aud:'admin',t:'🏷️ الاسم الجديد في كل مكان',d:'اسم «مُنجَز» صار هو الافتراضي، ونص «أفكار للتطوير» ياخذ اسم التطبيق الحالي تلقائيًا.'},
  {id:'n121',at:1796900000109,aud:'all',t:'📍 المسؤوليات الدائمة',d:'مكان له مسؤول أو اثنين بدون موعد ثابت: المشرف يطلب التنظيف وقت الحاجة، والمسؤول يضغط «تم». كل أسبوع 4 من 5، ترتفع بالفحص الممتاز وتنقص بالتأخير أو الإهمال.'},
@@ -4044,7 +4046,7 @@ function staffHomeHTML(){
   const S={};
   let h=ownerRankCards()+`<div class="sg">${tile(P.length,'طلبات معلّقة','#sumPend',P.length)}${tile(act.length,'مهام شغّالة','#sumAct')}${tile(late.length,'متأخرة','#sumAct',late.length)}${tile(mem.length,'أعضاء','people')}${tile(openOnce.length,'مهام عامة','once')}${tile(pendingRatings().length,'تقييمات باقية','ratings',pendingRatings().length)}</div>`;
 
-  const qa=[can('tcreate')?['➕ مهمة جديدة','tasks']:null,can('once')?['🎯 مهمة عامة','once']:null,can('push')?['📢 إرسال إشعار','people#pushT']:null,['⭐ التقييمات','ratings'],['📊 الإحصائيات','stats'],['💰 الأرصدة','points']].filter(Boolean).filter(q=>!layNavItems().slice(0,NAV_MAIN).some(x=>x[0]===q[1]));
+  const qa=[can('tcreate')?['➕ مهمة جديدة','tasks']:null,can('once')?['🎯 مهمة عامة','once']:null,can('push')?['📢 إرسال إشعار','people#pushT']:null,['⭐ التقييمات','ratings'],['📊 الإحصائيات','stats'],['💰 الأرصدة','points'],['📍 المسؤوليات','duty']].filter(Boolean).filter(q=>!layNavItems().slice(0,NAV_MAIN).some(x=>x[0]===q[1]));
   h+=`<div class="qa">${qa.map(q=>`<button data-go="${q[1]}">${q[0]}</button>`).join('')}</div>`;
 
   S.tiles=h;h='';
