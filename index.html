@@ -788,6 +788,7 @@ function onceAlerts(){
 // ===== المميزات الجديدة (aud: member | sup | admin | all) =====
 let newsAll=false,newsDocs=[],newsEd=null,newsReady=false;
 const NEWS=[
+ {id:'n115',at:1796900000103,aud:'admin',t:'🧹 رئيسية أخف',d:'بطاقتا «حجم البيانات المحمّلة» و«بيانات الحسابات المحذوفة» انتقلوا من الرئيسية إلى آخر صفحة «الإعدادات».'},
  {id:'n114',at:1796900000102,aud:'all',t:'🏆 كل صفحات الترتيب في مكان واحد',d:'قسم «الترتيب والإنجازات» في «المزيد» صار يعرض الترتيب ولوحة الشرف والتقييمات مع بعض، حتى لو كانت موجودة في الشريط السفلي.'},
  {id:'n113',at:1796900000101,aud:'all',t:'🧭 ترتيب أوضح وشرح للموقع',d:'قسم جديد «الترتيب والإنجازات» في المزيد، وأسماء أوضح للاقتراحات، وتوضيح الفرق بين الرصيد ونقاط الترتيب، وبطاقة «كيف يشتغل الموقع؟» في الرئيسية.'},
  {id:'n112',at:1796900000100,aud:'all',t:'✨ تحسينات في الشكل',d:'خيارات النوافذ صارت أكبر وأسهل في الضغط، والنافذة الطويلة تتمرر، والأسماء والعناوين الطويلة ما تطلع برا البطاقة.'},
@@ -3893,7 +3894,7 @@ function staffHomeHTML(){
   const openOnce=bounties.filter(b=>b.status==='open');
   const rdy=act.filter(t=>!handIdle(t)&&canHand(t)).length,lck=act.filter(t=>!handIdle(t)&&!canHand(t)).length;
   const S={};
-  let h=ownerRankCards()+dataSizeCard()+orphanCard()+`<div class="sg">${tile(P.length,'طلبات معلّقة','#sumPend',P.length)}${tile(act.length,'مهام شغّالة','#sumAct')}${tile(late.length,'متأخرة','#sumAct',late.length)}${tile(mem.length,'أعضاء','people')}${tile(openOnce.length,'مهام عامة','once')}${tile(pendingRatings().length,'تقييمات باقية','ratings',pendingRatings().length)}</div>`;
+  let h=ownerRankCards()+`<div class="sg">${tile(P.length,'طلبات معلّقة','#sumPend',P.length)}${tile(act.length,'مهام شغّالة','#sumAct')}${tile(late.length,'متأخرة','#sumAct',late.length)}${tile(mem.length,'أعضاء','people')}${tile(openOnce.length,'مهام عامة','once')}${tile(pendingRatings().length,'تقييمات باقية','ratings',pendingRatings().length)}</div>`;
 
   const qa=[can('tcreate')?['➕ مهمة جديدة','tasks']:null,can('once')?['🎯 مهمة عامة','once']:null,can('push')?['📢 إرسال إشعار','people#pushT']:null,['⭐ التقييمات','ratings'],['📊 الإحصائيات','stats'],['💰 الأرصدة','points']].filter(Boolean);
   h+=`<div class="qa">${qa.map(q=>`<button data-go="${q[1]}">${q[0]}</button>`).join('')}</div>`;
@@ -4113,7 +4114,7 @@ function lists(){
 
     put('#settings',
       adminCfgHTML()+(can('mperm')?`<div class="card"><h3>صلاحيات الأعضاء (الافتراضية للجميع)</h3>${Object.keys(MP).map(k=>`<label class="row"><input type="checkbox" data-a="mpg" data-k="${k}"${(cfg.mp||{})[k]!==false?' checked':''}> ${MP[k]}</label>`).join('')}<div class="mu">لتخصيص عضو معيّن افتح بطاقته من قسم الأعضاء.</div></div>`:'') +levelsCfgHTML()+cheerCfgHTML()+
-      `<div class="card"><h3>بنود التقييم</h3><div class="mu">لها خانة مستقلة: تبويب ⭐ التقييم، وكل مهمة لها بنودها الخاصة.</div></div>`+maintCfgHTML()
+      `<div class="card"><h3>بنود التقييم</h3><div class="mu">لها خانة مستقلة: تبويب ⭐ التقييم، وكل مهمة لها بنودها الخاصة.</div></div>`+maintCfgHTML()+(me.role==='admin'?dataSizeCard()+orphanCard():'')
     );
   }else{
     put('#homeBox',memberHomeHTML());
