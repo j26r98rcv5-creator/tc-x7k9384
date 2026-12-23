@@ -964,6 +964,7 @@ function onceAlerts(){
 // ===== المميزات الجديدة (aud: member | sup | admin | all) =====
 let newsAll=false,newsDocs=[],newsEd=null,newsReady=false;
 const NEWS=[
+ {id:'n146',at:1796900000133,aud:'all',t:'🆕 الجديد يطلع فوق',d:'المميزات الجديدة والإعلانات والتصويتات وباقي الأقسام اللي فيها شيء تطلع فوق عشان تنشاف.'},
  {id:'n145',at:1796900000132,aud:'all',t:'🏠 اللي فيه شيء يطلع فوق',d:'أقسام الرئيسية اللي فيها شيء تطلع فوق تلقائيًا، والفاضية تنزل آخر الصفحة.'},
  {id:'n144',at:1796900000131,aud:'all',t:'⭐ التقييمات الباقية صارت فوق',d:'إذا عليك تقييمات تطلع في أعلى الرئيسية، عشان ما تفوتك.'},
  {id:'n143',at:1796900000130,aud:'member',t:'📊 إحصائيات أقل زحمة',d:'بطاقة «ترتيب جاهز» تظهر أول يومين بعد نهاية الأسبوع أو الشهر ثم تختفي، والترتيب يبقى في التبويبات تحت.'},
@@ -2704,10 +2705,14 @@ function homeAssemble(S,role){
     keys.splice(keys.indexOf('rate'),1);
     keys.splice(keys.indexOf(role==='member'?'alerts':'att')+1,0,'rate');
   }
-  const up=keys.filter(k=>k==='tiles'||(HS_AUTO.includes(k)&&has(k)));
-  const mid=keys.filter(k=>k!=='tiles'&&!HS_AUTO.includes(k));
+  const first=keys.filter(k=>k==='tiles');
+  const full=keys.filter(k=>HS_AUTO.includes(k)&&has(k));
+  // أقسام ما تنعرض إلا إذا فيها شيء، فتطلع فوق معها
+  const EXTRA=['rq','aud','once','my','next','chal','cheer','polls'];
+  const extra=keys.filter(k=>EXTRA.includes(k)&&S[k]);
+  const rest=keys.filter(k=>k!=='tiles'&&!HS_AUTO.includes(k)&&!EXTRA.includes(k));
   const down=keys.filter(k=>HS_AUTO.includes(k)&&!has(k));
-  return top+up.map(sec).join('')+annHomeHTML()+pollHomeHTML()+cheerHomeHTML(true)+dutyHomeHTML()+newsHomeHTML()+howFirstHTML()+mid.concat(down).map(sec).join('');
+  return top+first.map(sec).join('')+annHomeHTML()+pollHomeHTML()+cheerHomeHTML(true)+dutyHomeHTML()+newsHomeHTML()+full.concat(extra).map(sec).join('')+howFirstHTML()+rest.concat(down).map(sec).join('');
 }
 document.addEventListener('click',e=>{
   const h=e.target.closest('.fsec>.fh');
