@@ -788,6 +788,7 @@ function onceAlerts(){
 // ===== المميزات الجديدة (aud: member | sup | admin | all) =====
 let newsAll=false,newsDocs=[],newsEd=null,newsReady=false;
 const NEWS=[
+ {id:'n113',at:1796900000101,aud:'all',t:'🧭 ترتيب أوضح وشرح للموقع',d:'قسم جديد «الترتيب والإنجازات» في المزيد، وأسماء أوضح للاقتراحات، وتوضيح الفرق بين الرصيد ونقاط الترتيب، وبطاقة «كيف يشتغل الموقع؟» في الرئيسية.'},
  {id:'n112',at:1796900000100,aud:'all',t:'✨ تحسينات في الشكل',d:'خيارات النوافذ صارت أكبر وأسهل في الضغط، والنافذة الطويلة تتمرر، والأسماء والعناوين الطويلة ما تطلع برا البطاقة.'},
  {id:'n111',at:1796900000099,aud:'admin',t:'🏅 أرقام قياسية لشهر التقرير',d:'الأرقام القياسية في التقرير الشهري صارت من تسليمات نفس الشهر فقط: أسرع تسليم، أطول سلسلة، وأعلى نقاط في أسبوع.'},
  {id:'n111s',at:1796900000099,aud:'sup',t:'🏅 أرقام قياسية لشهر التقرير',d:'الأرقام القياسية في التقرير الشهري صارت من تسليمات نفس الشهر فقط: أسرع تسليم، أطول سلسلة، وأعلى نقاط في أسبوع.'},
@@ -1054,6 +1055,10 @@ async function newsPersist(seenSet,snz){
   const now=Date.now(),valid=new Set(newsAllList().map(nkey)),seen=[...seenSet].filter(k=>!newsReady||valid.has(k)).slice(-500),sz={};Object.keys(snz).forEach(k=>{if(snz[k]>now)sz[k]=snz[k]});
   try{storeSet('news_'+me.id,JSON.stringify(seen));storeSet('newsz_'+me.id,JSON.stringify(sz))}catch(e){}
   try{await db.doc('users/'+me.id).update({newsSeen:seen,newsSnz:sz})}catch(e){}
+}
+function howHTML(){
+  const steps=['📥 <b>تستلم</b> المهمة لما يوصلك دورك، وتلقاها في «مهامي».','⏱ <b>تنجزها وتسلّمها</b> قبل ما ينتهي وقتها، لأن التأخير ينحسب عليك.','⭐ <b>التقييم:</b> اللي يستلم بعدك يقيّم شغلك، وأنت تقيّم من سلّمك.','🏆 <b>الترتيب:</b> تقييمك وتسليمك في الوقت يرفعون مركزك.','💰 <b>الرصيد:</b> تصرفه في المتجر، وتنخصم منه العقوبات.'];
+  return `<details class="card"${storeGet('howo')==='1'?' open':''} ontoggle="storeSet('howo',this.open?'1':'0')"><summary><b>❓ كيف يشتغل الموقع؟</b></summary>${steps.map(x=>'<div style="margin-top:8px">'+x+'</div>').join('')}</details>`;
 }
 function newsHomeHTML(){
   if(!me||!newsReady)return '';
@@ -2334,10 +2339,10 @@ function layApply(arr,saved,kf){
   return arr.map((x,i)=>[x,i]).sort((a,b)=>pos(kf(a[0]))-pos(kf(b[0]))||a[1]-b[1]).map(x=>x[0]);
 }
 function layNavBase(){const st=staff();return (st
-    ? [['home','🏠','الرئيسية'],['tasks','📋','المهام'],['ratings','⭐','التقييمات'],['stats','📊','الإحصائيات'],statsVis('pm')?['fame','🏆','لوحة الشرف']:null,['once','🎯','لمرة واحدة'],['past','🗂️','الماضية'],can('rcrit')?['rating','⚙️','بنود التقييم']:null,['people','👥','الأعضاء'],['points','💰','الأرصدة'],(me.role==='admin'||can('pts'))?['ledger','📒','حركة الرصيد']:null,(me.role==='admin'||can('news'))?['news','🆕','المميزات الجديدة']:null,(me.role==='admin'||can('ideas'))?['ideas','✨','اقتراح المزايا']:null,['punish','⚖️','العقوبات'],['shop','🛒','المتجر'],(me.role==='admin'||can('mperm'))?['settings','🔧','الإعدادات']:null,['fb','💡','اقتراحات ومشاكل'],['notif','🔔','سجل الإشعارات'],['polls','🗳','التصويت'],me.role==='admin'?['audit','🧾','سجل الإدارة']:null]
-    : [['home','🏠','الرئيسية'],['tasks','📋','مهامي'],['ratings','⭐','التقييمات'],['points','💰','رصيدي'],['once','🎯','لمرة واحدة'],mcan('propose')?['prop','➕','اقتراح']:null,['punish','⚖️','عقوباتي'],['shop','🛒','المتجر'],mcan('stats')?['stats','📊','الترتيب']:null,(mcan('stats')&&statsVis('pm'))?['fame','🏆','لوحة الشرف']:null,['fb','💡','اقتراحات ومشاكل'],['notif','🔔','الإشعارات'],['polls','🗳','التصويت'],['hist','📜','سجلي'],['me','👤','حسابي']]).filter(Boolean)}
+    ? [['home','🏠','الرئيسية'],['tasks','📋','المهام'],['ratings','⭐','التقييمات'],['stats','📊','الإحصائيات'],statsVis('pm')?['fame','🏆','لوحة الشرف']:null,['once','🎯','لمرة واحدة'],['past','🗂️','الماضية'],can('rcrit')?['rating','⚙️','إعداد بنود التقييم']:null,['people','👥','الأعضاء'],['points','💰','الأرصدة'],(me.role==='admin'||can('pts'))?['ledger','📒','حركة الرصيد']:null,(me.role==='admin'||can('news'))?['news','🆕','المميزات الجديدة']:null,(me.role==='admin'||can('ideas'))?['ideas','✨','أفكار للتطوير']:null,['punish','⚖️','العقوبات'],['shop','🛒','المتجر'],(me.role==='admin'||can('mperm'))?['settings','🔧','الإعدادات']:null,['fb','💡','بلّغ عن مشكلة أو اقتراح'],['notif','🔔','سجل الإشعارات'],['polls','🗳','التصويت'],me.role==='admin'?['audit','🧾','سجل الإدارة']:null]
+    : [['home','🏠','الرئيسية'],['tasks','📋','مهامي'],['ratings','⭐','التقييمات'],['points','💰','رصيدي'],['once','🎯','لمرة واحدة'],mcan('propose')?['prop','➕','اقترح مهمة']:null,['punish','⚖️','عقوباتي'],['shop','🛒','المتجر'],mcan('stats')?['stats','📊','الترتيب']:null,(mcan('stats')&&statsVis('pm'))?['fame','🏆','لوحة الشرف']:null,['fb','💡','بلّغ عن مشكلة أو اقتراح'],['notif','🔔','الإشعارات'],['polls','🗳','التصويت'],['hist','📜','سجلي'],['me','👤','حسابي']]).filter(Boolean)}
 function layNavItems(){return layApply(layNavBase(),layGet().nav,x=>x[0])}
-const NAV_MAIN=4,NAV_GRP=[['📋 المهام',['tasks','once','past','prop','rating','hist','ratings']],['💰 الأعضاء والنقاط',['people','points','ledger','punish','shop','me','fame']],['💬 التواصل',['polls','fb','notif','news','ideas']],['📊 الإدارة والتقارير',['stats','settings','audit']]];
+const NAV_MAIN=4,NAV_GRP=[['📋 المهام',['tasks','once','past','prop','rating','hist']],['🏆 الترتيب والإنجازات',['stats','fame','ratings']],['💰 الأعضاء والنقاط',['people','points','ledger','punish','shop','me']],['💬 التواصل',['polls','fb','notif','news','ideas']],['📊 الإدارة',['settings','audit']]];
 function buildNav(){const all=layNavItems(),main=all.slice(0,NAV_MAIN),inMore=all.slice(NAV_MAIN).some(x=>x[0]===tab);
   return `<nav class="bnav">${main.map(([k,ic,l])=>`<button class="${tab===k?'on':''}" data-a="tab" data-k="${k}"><i>${ic}</i>${l}${k==='home'?'<span class="nb" id="hb"></span>':''}</button>`).join('')}<button class="${inMore?'on':''}" data-a="more"><i>☰</i>المزيد</button></nav>`}
 function moreClose(){const e=document.getElementById('moreSheet');if(e)e.remove()}
@@ -2421,7 +2426,7 @@ function homeAssemble(S,role){
   const lab=HOME_LBL[role],lay=layGet(),fo=lay.fold||{};
   const keys=layApply(Object.keys(lab),lay.home,k=>k);
   const top=layEdit?layPanelHTML(keys,lab):`<div class="row" style="justify-content:space-between;margin-bottom:12px"><button data-a="layedit">🔀 ترتيب الرئيسية والشريط</button><button data-a="newsall">🆕 المميزات</button><button class="p" data-a="refreshApp">🔄 تحديث التطبيق</button></div>`;
-  return top+annHomeHTML()+pollHomeHTML()+cheerHomeHTML(true)+newsHomeHTML()+keys.map(k=>S[k]?`<div class="hs${(fo[k]===undefined?DEF_CL[k]:fo[k]===1)?' cl':''}" data-hs="${k}">${S[k]}</div>`:'').join('');
+  return top+annHomeHTML()+pollHomeHTML()+cheerHomeHTML(true)+newsHomeHTML()+howHTML()+keys.map(k=>S[k]?`<div class="hs${(fo[k]===undefined?DEF_CL[k]:fo[k]===1)?' cl':''}" data-hs="${k}">${S[k]}</div>`:'').join('');
 }
 document.addEventListener('click',e=>{
   const h=e.target.closest('.fsec>.fh');
@@ -2594,7 +2599,7 @@ service cloud.firestore {
   }else if(tab==='notif'){
     body = '<h2>🔔 سجل الإشعارات</h2><div id="notifList"></div>';
   }else if(tab==='ideas'&&(me.role==='admin'||can('ideas'))){
-    body = '<h2>✨ اقتراح المزايا</h2><div id="ideasBox"></div>';
+    body = '<h2>✨ أفكار للتطوير</h2><div id="ideasBox"></div>';
   }else if(tab==='fame'){
     body = '<h2>🏆 لوحة الشرف</h2><div class="mu" style="margin-bottom:8px">كل من فاز بجائزة أفضل عضو في الأسبوع أو الشهر، من الأحدث للأقدم.</div><div id="fameBox"></div>';
   }else if(tab==='fb'){
@@ -2625,7 +2630,7 @@ service cloud.firestore {
       body = (can('orders') ? fh2('shop_ord','طلبات الشراء','orders') : '') +
              (can('shop') ? shopForm : '<h2>المتجر</h2>') + '<div id="shopl"></div>';
     }else if(tab==='stats'){
-      body = '<div id="stat"></div>';
+      body = '<div class="card mu">📊 <b>نقاط الترتيب</b> تجي من تقييمك وتسليمك في الوقت، وتتأثر بصعوبة المهمة. وهي غير <b>الرصيد</b> اللي تشتري به من المتجر.</div><div id="stat"></div>';
     }else if(tab==='audit'&&me.role==='admin'){
       body = '<h2>سجل التغييرات الإدارية</h2><div id="auditl"></div>';
     }else if(tab==='settings'){
@@ -2647,13 +2652,13 @@ service cloud.firestore {
   }else if(tab==='prop'){
     body = propForm;
   }else if(tab==='points'){
-    body = '<h2>رصيدي وسجل النقاط</h2><div id="pointsPanel"></div>';
+    body = '<h2>رصيدي وسجل النقاط</h2><div class="card mu">💰 <b>الرصيد</b> نقاط تصرفها في المتجر، وتنخصم منه العقوبات. وهو غير <b>نقاط الترتيب</b> اللي تحدد مركزك بين الأعضاء.</div><div id="pointsPanel"></div>';
   }else if(tab==='punish'){
     body = '<h2>عقوباتي</h2><div id="punishPanel"></div>';
   }else if(tab==='shop'){
     body = '<h2>المتجر</h2><div id="shopl"></div><h2>طلباتي</h2><div id="myorders"></div>';
   }else if(tab==='stats'){
-    body = '<div id="stat"></div>';
+    body = '<div class="card mu">📊 <b>نقاط الترتيب</b> تجي من تقييمك وتسليمك في الوقت، وتتأثر بصعوبة المهمة. وهي غير <b>الرصيد</b> اللي تشتري به من المتجر.</div><div id="stat"></div>';
   }else if(tab==='me'){
     body = '<h2>بطاقة الأداء</h2><div id="perf"></div>' + ((mcan('chnick')||mcan('chname')) ? '<h2>اللقب والاسم</h2><div id="profileBox"></div>' : '') +
            (mcan('away') ? '<h2>انسحاب مؤقت</h2><div id="away"></div>' : '');
