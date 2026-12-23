@@ -159,6 +159,15 @@ button.sr:active{background:color-mix(in srgb,var(--ac) 10%,transparent)}
 .setg{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin-top:8px}
 .setg button{font-size:13.5px;line-height:1.35}
 .fsec,#settings>*{scroll-margin-top:12px}
+.hbtns{display:flex;gap:6px}
+.hmenu{display:none;width:100%;grid-template-columns:1fr 1fr;gap:6px}
+.hd.open .hmenu{display:grid}
+.hmenu>details{grid-column:1/-1;margin:0}
+.hd{padding-bottom:10px}
+.sg:has(>:nth-child(5)){grid-template-columns:repeat(3,1fr)}
+.sg .tl{padding:8px 4px}
+.qa{display:grid;grid-template-columns:1fr 1fr}
+.qa button:last-child:nth-child(odd){grid-column:1/-1}
 </style>
 </head>
 <body>
@@ -791,6 +800,7 @@ function onceAlerts(){
 // ===== المميزات الجديدة (aud: member | sup | admin | all) =====
 let newsAll=false,newsDocs=[],newsEd=null,newsReady=false;
 const NEWS=[
+ {id:'n117',at:1796900000105,aud:'all',t:'📱 رئيسية مرتبة',d:'الأزرار العلوية صارت داخل «⚙️ خيارات» (ومعها «كيف يشتغل الموقع؟»)، وزر التحديث 🔄 جنبها، والأرقام والاختصارات مرتبة بدون تكرار.'},
  {id:'n116',at:1796900000104,aud:'admin',t:'🧭 فهرس للإعدادات',d:'أعلى صفحة الإعدادات صار فيه أزرار بأسماء الأقسام، تضغط القسم فينفتح ويوديك له على طول.'},
  {id:'n115',at:1796900000103,aud:'admin',t:'🧹 رئيسية أخف',d:'بطاقتا «حجم البيانات المحمّلة» و«بيانات الحسابات المحذوفة» انتقلوا من الرئيسية إلى آخر صفحة «الإعدادات».'},
  {id:'n114',at:1796900000102,aud:'all',t:'🏆 كل صفحات الترتيب في مكان واحد',d:'قسم «الترتيب والإنجازات» في «المزيد» صار يعرض الترتيب ولوحة الشرف والتقييمات مع بعض، حتى لو كانت موجودة في الشريط السفلي.'},
@@ -2456,8 +2466,8 @@ document.addEventListener('change',async e=>{
 function homeAssemble(S,role){
   const lab=HOME_LBL[role],lay=layGet(),fo=lay.fold||{};
   const keys=layApply(Object.keys(lab),lay.home,k=>k);
-  const top=layEdit?layPanelHTML(keys,lab):`<div class="row" style="justify-content:space-between;margin-bottom:12px"><button data-a="layedit">🔀 ترتيب الرئيسية والشريط</button><button data-a="newsall">🆕 المميزات</button><button class="p" data-a="refreshApp">🔄 تحديث التطبيق</button></div>`;
-  return top+annHomeHTML()+pollHomeHTML()+cheerHomeHTML(true)+newsHomeHTML()+howHTML()+keys.map(k=>S[k]?`<div class="hs${(fo[k]===undefined?DEF_CL[k]:fo[k]===1)?' cl':''}" data-hs="${k}">${S[k]}</div>`:'').join('');
+  const top=layEdit?layPanelHTML(keys,lab):'';
+  return top+annHomeHTML()+pollHomeHTML()+cheerHomeHTML(true)+newsHomeHTML()+keys.map(k=>S[k]?`<div class="hs${(fo[k]===undefined?DEF_CL[k]:fo[k]===1)?' cl':''}" data-hs="${k}">${S[k]}</div>`:'').join('');
 }
 document.addEventListener('click',e=>{
   const h=e.target.closest('.fsec>.fh');
@@ -2518,7 +2528,8 @@ function shell(v){
     ? `<button data-a="togReal">${showRealNames?'🙈 إخفاء الأسماء الحقيقية':'👁️ إظهار الأسماء الحقيقية'}</button>`
     : '';
   const nickLabel = me.role==='member' ? ` · اللقب: ${esc(me.nickname||me.name)}` : '';
-  const head=`<header class="hd"><div><h1>${brandHead()}${esc(brandName())}</h1><span class="mu">${esc(me.name)}${nickLabel} · ${role}</span></div><div class="row">${nameToggleBtn}${window.Notification&&Notification.permission!=='granted'?'<button data-a="notif">🔔 تفعيل الإشعارات</button>':''}${me.role==='admin'?'<button data-a="copylink">🔗 رابط الأعضاء</button>':''}${mcan('chpw')?'<button data-a="pwt">🔑</button>':''}<button data-a="logout">خروج</button></div></header>`;
+  const hmHome=tab==='home'?'<button data-a="layedit">🔀 ترتيب الرئيسية والشريط</button><button data-a="newsall">🆕 المميزات</button>':'';
+  const head=`<header class="hd${window.hmOpen?' open':''}"><div><h1>${brandHead()}${esc(brandName())}</h1><span class="mu">${esc(me.name)}${nickLabel} · ${role}</span></div><div class="hbtns"><button data-a="refreshApp" aria-label="تحديث التطبيق">🔄</button><button onclick="window.hmOpen=!window.hmOpen;this.closest('header').classList.toggle('open',window.hmOpen)">⚙️ خيارات</button></div><div class="hmenu">${nameToggleBtn}${window.Notification&&Notification.permission!=='granted'?'<button data-a="notif">🔔 تفعيل الإشعارات</button>':''}${hmHome}${me.role==='admin'?'<button data-a="copylink">🔗 رابط الأعضاء</button>':''}${mcan('chpw')?'<button data-a="pwt">🔑 كلمة السر</button>':''}<button data-a="logout">🚪 خروج</button>${howHTML()}</div></header>`;
 
   const newTask=`<h2>مهمة جديدة</h2><div class="card">
    <div class="row"><input id="tt" placeholder="عنوان المهمة" style="flex:1"></div>
@@ -3925,7 +3936,7 @@ function staffHomeHTML(){
   const S={};
   let h=ownerRankCards()+`<div class="sg">${tile(P.length,'طلبات معلّقة','#sumPend',P.length)}${tile(act.length,'مهام شغّالة','#sumAct')}${tile(late.length,'متأخرة','#sumAct',late.length)}${tile(mem.length,'أعضاء','people')}${tile(openOnce.length,'مهام عامة','once')}${tile(pendingRatings().length,'تقييمات باقية','ratings',pendingRatings().length)}</div>`;
 
-  const qa=[can('tcreate')?['➕ مهمة جديدة','tasks']:null,can('once')?['🎯 مهمة عامة','once']:null,can('push')?['📢 إرسال إشعار','people#pushT']:null,['⭐ التقييمات','ratings'],['📊 الإحصائيات','stats'],['💰 الأرصدة','points']].filter(Boolean);
+  const qa=[can('tcreate')?['➕ مهمة جديدة','tasks']:null,can('once')?['🎯 مهمة عامة','once']:null,can('push')?['📢 إرسال إشعار','people#pushT']:null,['⭐ التقييمات','ratings'],['📊 الإحصائيات','stats'],['💰 الأرصدة','points']].filter(Boolean).filter(q=>!layNavItems().slice(0,NAV_MAIN).some(x=>x[0]===q[1]));
   h+=`<div class="qa">${qa.map(q=>`<button data-go="${q[1]}">${q[0]}</button>`).join('')}</div>`;
 
   S.tiles=h;h='';
