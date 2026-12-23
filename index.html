@@ -170,6 +170,8 @@ button.sr:active{background:color-mix(in srgb,var(--ac) 10%,transparent)}
 .sg .tl{padding:8px 4px}
 .qa{display:grid;grid-template-columns:1fr 1fr}
 .qa button:last-child:nth-child(odd){grid-column:1/-1}
+.dck{border:1px solid var(--bd);border-radius:10px;padding:8px 10px;margin-top:8px}
+.dst{color:#e6a817;letter-spacing:1px}.dst i{font-style:normal;opacity:.25}
 </style>
 </head>
 <body>
@@ -373,15 +375,22 @@ function dutyMineHTML(){
 // فحوصات المكان: المالك يعدّل أي وقت، والمشرف يعدّل فحصه خلال ٢٤ ساعة
 let dutyEd=0;
 const dutyCanEd=c=>me.role==='admin'||(staff()&&c.by===me.id&&Date.now()-c.at<864e5);
+const dutyShow={};
+const dutyWord=n=>['','سيئ جدًا','سيئ','مقبول','جيد','ممتاز'][n]||'';
 function dutyChecks(d){
-  return (d.checks||[]).slice(-5).reverse().map(c=>`<div class="st"><span>${'★'.repeat(c.stars)} <span class="mu">${esc(nm(c.uid))} · ${when(c.at)}</span></span>${dutyCanEd(c)?`<button data-dt="edit" data-id="${d.id}" data-q="${c.at}">✏️</button>`:''}</div>${dutyEd===c.at&&dutyCanEd(c)?`<div class="row">${[1,2,3,4,5].map(n=>`<button data-dt="set" data-id="${d.id}" data-q="${c.at}" data-n="${n}">${n}★</button>`).join('')}<button class="d" data-dt="rm" data-id="${d.id}" data-q="${c.at}">حذف</button></div>`:''}`).join('');
+  const l=(d.checks||[]).slice(-5).reverse();
+  if(!l.length)return '';
+  const row=c=>`<div class="dck"><div class="top"><b><span class="dst">${'★'.repeat(c.stars)}<i>${'★'.repeat(5-c.stars)}</i></span> ${c.stars} من 5 · ${dutyWord(c.stars)}</b>${dutyCanEd(c)?`<button data-dt="edit" data-id="${d.id}" data-q="${c.at}">${dutyEd===c.at?'✖':'✏️ تعديل'}</button>`:''}</div><div class="mu">المسؤول: ${esc(nm(c.uid))}</div><div class="mu">قيّمه: ${c.by?esc(nm(c.by)):'—'} · ${when(c.at)}</div>${dutyEd===c.at&&dutyCanEd(c)?`<div class="row">${[1,2,3,4,5].map(n=>`<button data-dt="set" data-id="${d.id}" data-q="${c.at}" data-n="${n}">${n}★</button>`).join('')}<button class="d" data-dt="rm" data-id="${d.id}" data-q="${c.at}">🗑 حذف</button></div>`:''}</div>`;
+  return `<details style="margin-top:8px"${dutyShow[d.id]?' open':''} ontoggle="dutyShow['${esc(d.id)}']=this.open"><summary><b>🗒 التقييمات السابقة (${l.length})</b></summary>${l.map(row).join('')}</details>`;
 }
+// دقائق المهلة المتبقية بين وقتين (بدون ساعات الليل)
+function dutyLeft(a,b){let n=0;for(let x=a+6e4;x<=b;x+=6e4){const h=new Date(x).getHours();if(h>=6&&h<22)n++}return n}
 function dutyHTML(){
   if(!me)return '';
   const st=staff(),w=dutyWk(),list=duties.filter(d=>!d.deleted&&(st||d.owners.includes(me.id)));
   const card=d=>{
     const s=dutyWeek(d,w),last=dutyWeek(d,w-DWK),mine=s.uid===me.id;
-    const reqs=(d.reqs||[]).filter(q=>!q.okAt).map(q=>`<div class="st"><span class="${dutyLate(q)?'rd':'wr'}">${q.doneAt?'بانتظار الاعتماد':dutyLate(q)?'متأخر':'مطلوب قبل '+when(q.due)}</span>${!q.doneAt&&q.uid===me.id?`<button class="p" data-dt="done" data-id="${d.id}" data-q="${q.at}">تم ✓</button>`:''}${q.doneAt&&st?`<button class="p" data-dt="ok" data-id="${d.id}" data-q="${q.at}">اعتماد</button><button data-dt="back" data-id="${d.id}" data-q="${q.at}">رجّعه</button>`:''}</div>`).join('');
+    const reqs=(d.reqs||[]).filter(q=>!q.okAt).map(q=>`<div class="st"><span class="${dutyLate(q)?'rd':'wr'}">${q.doneAt?'⏸ الوقت متوقف · بانتظار الاعتماد'+(q.doneAt>q.due?' (سُلّم متأخر)':''):dutyLate(q)?'متأخر':'مطلوب قبل '+when(q.due)}</span>${!q.doneAt&&q.uid===me.id?`<button class="p" data-dt="done" data-id="${d.id}" data-q="${q.at}">تم ✓</button>`:''}${q.doneAt&&st?`<button class="p" data-dt="ok" data-id="${d.id}" data-q="${q.at}">اعتماد</button><button data-dt="back" data-id="${d.id}" data-q="${q.at}">رجّعه</button>`:''}</div>`).join('');
     const tools=st?`<div class="row" style="margin-top:8px"><button data-dt="req" data-id="${d.id}">🧹 يحتاج تنظيف</button></div><div class="row"><span>تقييم المكان:</span>${[1,2,3,4,5].map(n=>`<button data-dt="check" data-id="${d.id}" data-n="${n}">${n}★</button>`).join('')}</div>${can('tdelete')?`<button class="d" data-dt="del" data-id="${d.id}">حذف</button>`:''}`:'';
     const extra=st?dutyChecks(d)+(can('tcreate')?`<div class="row"><button data-dt="hours" data-id="${d.id}">⏱ تغيير المهلة</button></div>`:''):'';
     return `<div class="card"><div class="top"><b>📍 ${esc(d.title)}</b><span class="badge">${mine?'عليك هذا الأسبوع':esc(nm(s.uid))}</span></div><div class="mu">المهلة ${d.hours} ساعة · هذا الأسبوع: ${s.n} طلب، ${s.late} تأخير، ${s.checks} فحص${s.v===null?'':' · النتيجة '+s.v}</div>${last.v===null?'':`<div class="mu">الأسبوع الماضي: ${esc(nm(last.uid))} — ${last.v} من 5</div>`}${reqs}${tools}${extra}</div>`;
@@ -420,7 +429,7 @@ document.addEventListener('click',async e=>{
       await up(c=>({reqs:[...(c.reqs||[]),{at:now,uid,due:dutyDue(now,c.hours),by:me.id}].slice(-300)}));push(uid);
     }
     else if(a==='ok')await up(c=>({reqs:c.reqs.map(q=>q.at===qat?{...q,okAt:now}:q)}));
-    else if(a==='back')await up(c=>({reqs:c.reqs.map(q=>q.at===qat?{...q,doneAt:0}:q)}));
+    else if(a==='back')await up(c=>({reqs:c.reqs.map(q=>q.at===qat?{...q,doneAt:0,due:q.doneAt&&q.doneAt<=q.due?dutyDue(now,dutyLeft(q.doneAt,q.due)/60):q.due}:q)}));
     else if(a==='check')await up(c=>({checks:[...(c.checks||[]),{at:now,uid:dutyOwner(d,dutyWk()),stars:+b.dataset.n,by:me.id}].slice(-300)}));
     else if(a==='set'||a==='rm'){
       const c=(d.checks||[]).find(x=>x.at===qat);if(!c||!dutyCanEd(c))return;
@@ -915,6 +924,9 @@ function onceAlerts(){
 // ===== المميزات الجديدة (aud: member | sup | admin | all) =====
 let newsAll=false,newsDocs=[],newsEd=null,newsReady=false;
 const NEWS=[
+ {id:'n129',at:1796900000116,aud:'all',t:'⏸ الوقت يتوقف عند «تم»',d:'بعد «تم» يتوقف وقت المهلة لين يعتمد المشرف أو يرفض، وعند الرفض يرجع لك الوقت الباقي. والتقييمات السابقة صارت مطوية وأوضح.'},
+ {id:'n128',at:1796900000115,aud:'admin',t:'🔔 إشعار المتجر باختيارك',d:'عند زيادة كمية منتج أو تجديد مدته تختار: حفظ مع إشعار للأعضاء أو بدون.'},
+ {id:'n127',at:1796900000114,aud:'all',t:'🔕 إشعارات المتجر أخف',d:'العضو الجديد ما تجيه إشعارات العروض القديمة، والعروض الجديدة تنجمع في إشعار واحد، وتغيّر الكمية ما يعيد الإشعار.'},
  {id:'n126',at:1796900000113,aud:'all',t:'📍 تحديثات المسؤوليات',d:'تأكيد قبل الأزرار، وتغيير المهلة، وتعديل التقييم أو حذفه (المشرف خلال 24 ساعة والمالك أي وقت)، واسم المكان في التنبيه.'},
  {id:'n125',at:1796900000112,aud:'all',t:'📍 اختصار المسؤوليات',d:'صار للمسؤوليات زر في الرئيسية، وتقدر تضيفها للشريط السفلي من «ترتيب الرئيسية والشريط».'},
  {id:'n124',at:1796900000111,aud:'all',t:'🔄 المسؤوليات تتحدث مباشرة',d:'التقييم وطلب التنظيف و«تم» تظهر على طول بدون ما تطلع وترجع.'},
@@ -1254,6 +1266,12 @@ function notifLogAdd(msg,bad){
   try{if(!me)return;const k='nlog_'+me.id;let a=[];try{a=JSON.parse(storeGet(k)||'[]')}catch(e){}
   a.unshift({at:Date.now(),m:String(msg).slice(0,300),bad:bad?1:0});storeSet(k,JSON.stringify(a.slice(0,150)))}catch(e){}
 }
+// يسأل وقت زيادة الكمية أو تجديد المدة: مع إشعار أو بدون
+async function shopNotify(p,endsAt){
+  const yes=await askConfirm('ترسل إشعار للأعضاء عن «'+p.name+'»؟',{title:'إشعار المتجر',icon:'🔔',okText:'حفظ مع إشعار',cancelText:'حفظ بدون إشعار'});
+  if(yes)return {nv:Date.now(),quiet:''};
+  return {quiet:p.id+':'+(endsAt||0)+(p.nv?':'+p.nv:'')};
+}
 function notifHTML(){
   let a=[];try{a=JSON.parse(storeGet('nlog_'+(me?me.id:''))||'[]')}catch(e){}
   if(!a.length)return '<div class="mu">لا توجد إشعارات مسجّلة بعد</div>';
@@ -1398,7 +1416,16 @@ function check(){
   });
   pts.filter(p=>p.kind==='gift_in'&&p.uid===me.id&&p.at>Date.now()-7*864e5).forEach(p=>onc('gf'+p.id,'🎁 '+p.reason+' (+'+p.amt+' نقطة)'));
   pts.filter(p=>p.kind==='chal'&&p.uid===me.id&&p.at>Date.now()-7*864e5).forEach(p=>onc('ch'+p.id,p.reason+' (+'+p.amt+' نقطة)'));
-  if(me.role==='member')shop.forEach(p=>{if(p.visible!==false&&(+p.endsAt>0||+p.stock>0)&&offerState(p).ok)onc('of'+p.id+':'+(p.endsAt||0)+':'+(p.stock||0),'عرض جديد في المتجر: '+p.name+' — '+p.price+' نقطة'+offerTag(p))});
+  if(me.role==='member'&&shop.length){
+    // العروض: أول مرة تتسجل بصمت، وبعدها إشعار واحد يجمع الجديد
+    const k='ofs_'+me.id,raw=storeGet(k);let old=[];try{old=JSON.parse(raw||'[]')}catch(e){}
+    const cur=shop.filter(p=>p.visible!==false&&(+p.endsAt>0||+p.stock>0)&&offerState(p).ok),key=p=>p.id+':'+(p.endsAt||0)+(p.nv?':'+p.nv:'');
+    const fresh=cur.filter(p=>!old.includes(key(p))&&p.quiet!==key(p));
+    if(fresh.length||!raw){
+      storeSet(k,JSON.stringify([...old,...fresh.map(key)].slice(-500)));
+      if(raw&&fresh.length)ping(fresh.length===1?'عرض جديد في المتجر: '+fresh[0].name+' — '+fresh[0].price+' نقطة'+offerTag(fresh[0]):'🛒 '+fresh.length+' عروض جديدة في المتجر');
+    }
+  }
   if(can('mapprove'))users.filter(u=>u.role==='member'&&u.status==='pending').forEach(u=>onc('u'+u.id,'طلب انضمام جديد: '+nm(u.id)));
   tasks.forEach(t=>{
     if(t.status==='active'&&t.chain[t.idx]===me.id&&isPenActiveOnTask(t,me.id))onc('pt'+t.id+':'+t.penUntil,'عقوبة: لا يمكنك تسليم «'+t.title+'» قبل '+dur(t.penUntil-Date.now()),1);
@@ -4816,7 +4843,7 @@ document.addEventListener('click',async e=>{
       const ai=fi('data-shaddq',d.id),add=Math.max(0,Math.round(+(ai&&ai.value)||0));
       if(!(add>0))return toast('اكتب الكمية المراد إضافتها');
       const curStock=Math.max(0,+p.stock||0);
-      await db.doc('shop/'+p.id).update({stock:curStock+add});
+      await db.doc('shop/'+p.id).update({stock:curStock+add,...await shopNotify(p,p.endsAt)});
       if(ai)ai.value='';
       toast('تمت إضافة '+add+' للكمية (الإجمالي الآن '+(curStock+add)+')');
       audit('shop','أضاف كمية +'+add+' للمنتج «'+p.name+'»');
@@ -4829,6 +4856,8 @@ document.addEventListener('click',async e=>{
       const cat=((ci&&ci.value)||'').trim().slice(0,50);
       const upd={name:name.slice(0,100),desc:c.value.trim().slice(0,500),cat,price,stock:Math.max(0,Math.round(+(qi&&qi.value)||0)),hideWhenEnded:hv==='hide'?true:hv==='show'?false:null};
       const dv=+(di&&di.value)||0;if(dv>0)upd.endsAt=Date.now()+Math.round(dv*+((ui&&ui.value)||3600000));
+      const old=shop.find(x=>x.id===d.id);
+      if(old&&(upd.stock>(+old.stock||0)||upd.endsAt))Object.assign(upd,await shopNotify(old,upd.endsAt||old.endsAt));
       await db.doc('shop/'+d.id).update(upd);toast('تم حفظ المنتج');audit('shop','عدّل المنتج «'+name+'»');
     }
     else if(a==='shvis'){const p=shop.find(x=>x.id===d.id);if(!p)return;await db.doc('shop/'+p.id).update({visible:p.visible===false});audit('shop',(p.visible===false?'أظهر':'أخفى')+' المنتج «'+p.name+'»')}
