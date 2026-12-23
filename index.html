@@ -172,6 +172,13 @@ button.sr:active{background:color-mix(in srgb,var(--ac) 10%,transparent)}
 .qa button:last-child:nth-child(odd){grid-column:1/-1}
 .dck{border:1px solid var(--bd);border-radius:10px;padding:8px 10px;margin-top:8px}
 .dst{color:#e6a817;letter-spacing:1px}.dst i{font-style:normal;opacity:.25}
+.dttl{font-size:18px}
+.dst2{border:1px solid var(--bd);border-radius:12px;padding:10px;margin-top:10px;display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.dst2.bad{border-color:var(--rd)}.dst2.good{justify-content:center}
+.dstats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:10px 0}
+.dstats div{border:1px solid var(--bd);border-radius:10px;padding:8px 2px;text-align:center}
+.dstats b{display:block;font-size:20px;color:var(--ac)}.dstats span{font-size:12px;opacity:.7}
+.dcard details>summary{padding:6px 0}
 </style>
 </head>
 <body>
@@ -398,15 +405,16 @@ function dutyHTML(){
   const st=staff(),w=dutyWk(),list=duties.filter(d=>!d.deleted&&(st||d.owners.includes(me.id)));
   const card=d=>{
     const s=dutyWeek(d,w),last=dutyWeek(d,w-DWK),mine=s.uid===me.id;
-    const reqs=(d.reqs||[]).filter(q=>!q.okAt).map(q=>`<div class="st"><span class="${dutyLate(q)?'rd':'wr'}">${q.doneAt?'⏸ الوقت متوقف · بانتظار الاعتماد'+(q.doneAt>q.due?' (سُلّم متأخر)':''):dutyLate(q)?'متأخر':'مطلوب قبل '+when(q.due)}</span>${!q.doneAt&&q.uid===me.id?`<button class="p" data-dt="done" data-id="${d.id}" data-q="${q.at}">تم ✓</button>`:''}${q.doneAt&&st?`<button class="p" data-dt="ok" data-id="${d.id}" data-q="${q.at}">اعتماد</button><button data-dt="back" data-id="${d.id}" data-q="${q.at}">رجّعه</button>`:''}</div>`).join('');
+    const reqs=(d.reqs||[]).filter(q=>!q.okAt).map(q=>`<div class="dst2 ${dutyLate(q)?'bad':''}"><b class="${dutyLate(q)?'rd':'wr'}">${q.doneAt?'⏸ الوقت متوقف · بانتظار الاعتماد'+(q.doneAt>q.due?' (سُلّم متأخر)':''):dutyLate(q)?'⏰ متأخر، نظّفه الحين':'🧹 يحتاج تنظيف قبل '+when(q.due)}</b>${!q.doneAt&&q.uid===me.id?`<button class="p" data-dt="done" data-id="${d.id}" data-q="${q.at}">تم ✓</button>`:''}${q.doneAt&&st?`<button class="p" data-dt="ok" data-id="${d.id}" data-q="${q.at}">اعتماد</button><button data-dt="back" data-id="${d.id}" data-q="${q.at}">رجّعه</button>`:''}</div>`).join('');
     const tools=st?`<div class="row" style="margin-top:8px"><button data-dt="req" data-id="${d.id}">🧹 يحتاج تنظيف</button></div><div class="row"><span>تقييم المكان:</span>${[1,2,3,4,5].map(n=>`<button data-dt="check" data-id="${d.id}" data-n="${n}">${n}★</button>`).join('')}</div>${can('tdelete')?`<button class="d" data-dt="del" data-id="${d.id}">حذف</button>`:''}`:'';
     const extra=st?dutyChecks(d)+(can('tcreate')?`<div class="row"><button data-dt="hours" data-id="${d.id}">⏱ تغيير المهلة</button></div>`:''):'';
-    return `<div class="card"><div class="top"><b>📍 ${esc(d.title)}</b><span class="badge">${mine?'عليك هذا الأسبوع':esc(nm(s.uid))}</span></div><div class="mu">المهلة ${d.hours} ساعة · هذا الأسبوع: ${s.n} طلب، ${s.late} تأخير، ${s.checks} فحص${s.v===null?'':' · النتيجة '+s.v}</div>${last.v===null?'':`<div class="mu">الأسبوع الماضي: ${esc(nm(last.uid))} — ${last.v} من 5</div>`}${reqs}${tools}${extra}${dutyLog(d)}</div>`;
+    const stat=(v,t)=>`<div><b>${v}</b><span>${t}</span></div>`;
+    return `<div class="card dcard"><div class="top"><b class="dttl">📍 ${esc(d.title)}</b><span class="badge">${mine?'عليك هذا الأسبوع':esc(nm(s.uid))}</span></div>${reqs||'<div class="dst2 good"><b>✅ ما فيه طلبات مفتوحة</b></div>'}<div class="dstats">${stat(s.v===null?'—':s.v+'/5','النتيجة')}${stat(s.n,'طلبات')}${stat(s.late,'تأخير')}${stat(s.checks,'فحص')}</div><div class="mu">⏱ المهلة: ${dur(d.hours*36e5)}${last.v===null?'':' · الأسبوع الماضي: '+last.v+' من 5 ('+esc(nm(last.uid))+')'}</div>${tools}${st?extra:dutyChecks(d)}${dutyLog(d)}</div>`;
   };
   const opts=v=>'<option value="">—</option>'+users.filter(u=>u.role==='member'&&isAct(u)).map(u=>`<option value="${esc(u.id)}"${u.id===v?' selected':''}>${esc(nm(u.id))}</option>`).join('');
   const inp=(k,attr)=>`${attr} value="${esc(dutyD[k])}" oninput="dutyD.${k}=this.value"`;
   const form=st&&can('tcreate')?`<div class="card"><h3>➕ مسؤولية جديدة</h3><div class="row"><input ${inp('t','placeholder="اسم المكان" maxlength="60"')}></div><div class="row"><span>المسؤول</span><select onchange="dutyD.a=this.value">${opts(dutyD.a)}</select></div><div class="row"><span>الثاني (اختياري، بالتناوب أسبوعيًا)</span><select onchange="dutyD.b=this.value">${opts(dutyD.b)}</select></div><div class="row"><span>المهلة بالساعات</span><input ${inp('h','type="number" min="1" step="any"')} style="width:90px"></div><button class="p" data-dt="add">إضافة</button></div>`:'';
-  return '<h2>📍 المسؤوليات الدائمة</h2><div class="card mu">النتيجة الأسبوعية: 4 من 5 لكل مسؤول. فحص ممتاز (5★) يرفعها 5، وفحص سيئ (2★ أو أقل) ينزلها 2، وكل تأخير ينقص 1، وطلب ما انعمل = صفر. تدخل في الترتيب بعد نهاية الأسبوع.</div>'+(list.map(card).join('')||'<div class="mu">ما فيه مسؤوليات</div>')+form;
+  return '<h2>📍 المسؤوليات الدائمة</h2><details class="card"><summary><b>❓ كيف تنحسب النتيجة؟</b></summary><div style="margin-top:6px">✅ كل أسبوع تبدأ بـ4 من 5.</div><div style="margin-top:6px">⭐ فحص ممتاز (5★) يرفعها إلى 5.</div><div style="margin-top:6px">⚠️ فحص سيئ (2★ أو أقل) ينزلها إلى 2.</div><div style="margin-top:6px">⏰ كل تأخير ينقص 1.</div><div style="margin-top:6px">❌ طلب ما انعمل = صفر.</div><div style="margin-top:6px">🏆 تدخل في الترتيب بعد نهاية الأسبوع.</div></details>'+(list.map(card).join('')||'<div class="mu">ما فيه مسؤوليات</div>')+form;
 }
 document.addEventListener('click',async e=>{
   const b=e.target.closest('[data-dt]');if(!b)return;
@@ -932,6 +940,7 @@ function onceAlerts(){
 // ===== المميزات الجديدة (aud: member | sup | admin | all) =====
 let newsAll=false,newsDocs=[],newsEd=null,newsReady=false;
 const NEWS=[
+ {id:'n131',at:1796900000118,aud:'all',t:'📍 شكل أوضح للمسؤوليات',d:'حالة المكان في الأعلى، والأرقام في مربعات، وطريقة الحساب مطوية، وتقدر تشوف تقييماتك.'},
  {id:'n130',at:1796900000117,aud:'all',t:'🧹 سجل طلبات التنظيف',d:'تحت كل مكان سجل مطوي بآخر الطلبات وحالتها ومتى انعملت ومن اعتمدها.'},
  {id:'n129',at:1796900000116,aud:'all',t:'⏸ الوقت يتوقف عند «تم»',d:'بعد «تم» يتوقف وقت المهلة لين يعتمد المشرف أو يرفض، وعند الرفض يرجع لك الوقت الباقي. والتقييمات السابقة صارت مطوية وأوضح.'},
  {id:'n128',at:1796900000115,aud:'admin',t:'🔔 إشعار المتجر باختيارك',d:'عند زيادة كمية منتج أو تجديد مدته تختار: حفظ مع إشعار للأعضاء أو بدون.'},
