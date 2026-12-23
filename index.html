@@ -380,6 +380,8 @@ function dutyHTML(){
 document.addEventListener('click',async e=>{
   const b=e.target.closest('[data-dt]');if(!b)return;
   const a=b.dataset.dt,d=duties.find(x=>x.id===b.dataset.id),now=Date.now(),qat=+b.dataset.q;
+  // نشيل التركيز من الحقول عشان الصفحة تتحدث مباشرة
+  if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();
   try{
     if(a==='add'){
       if(!staff()||!can('tcreate'))return;
@@ -884,6 +886,7 @@ function onceAlerts(){
 // ===== المميزات الجديدة (aud: member | sup | admin | all) =====
 let newsAll=false,newsDocs=[],newsEd=null,newsReady=false;
 const NEWS=[
+ {id:'n124',at:1796900000111,aud:'all',t:'🔄 المسؤوليات تتحدث مباشرة',d:'التقييم وطلب التنظيف و«تم» تظهر على طول بدون ما تطلع وترجع.'},
  {id:'n123',at:1796900000110,aud:'admin',t:'🏷️ الاسم الجديد في كل مكان',d:'اسم «مُنجَز» صار هو الافتراضي، ونص «أفكار للتطوير» ياخذ اسم التطبيق الحالي تلقائيًا.'},
  {id:'n121',at:1796900000109,aud:'all',t:'📍 المسؤوليات الدائمة',d:'مكان له مسؤول أو اثنين بدون موعد ثابت: المشرف يطلب التنظيف وقت الحاجة، والمسؤول يضغط «تم». كل أسبوع 4 من 5، ترتفع بالفحص الممتاز وتنقص بالتأخير أو الإهمال.'},
  {id:'n122',at:1796900000109,aud:'admin',t:'🔢 الرصيد يقبل الفواصل',d:'تقدر تضيف وتخصم وتسعّر بأرقام مثل 1.5 أو 0.25.'},
@@ -2772,7 +2775,7 @@ service cloud.firestore {
       body = (can('orders') ? fh2('shop_ord','طلبات الشراء','orders') : '') +
              (can('shop') ? shopForm : '<h2>المتجر</h2>') + '<div id="shopl"></div>';
     }else if(tab==='duty'){
-      body = dutyHTML();
+      body = '<div id="duty"></div>';
     }else if(tab==='stats'){
       body = '<div class="card mu">📊 <b>نقاط الترتيب</b> تجي من تقييمك وتسليمك في الوقت، وتتأثر بصعوبة المهمة. وهي غير <b>الرصيد</b> اللي تشتري به من المتجر.</div><div id="stat"></div>';
     }else if(tab==='audit'&&me.role==='admin'){
@@ -2802,7 +2805,7 @@ service cloud.firestore {
   }else if(tab==='shop'){
     body = '<h2>المتجر</h2><div id="shopl"></div><h2>طلباتي</h2><div id="myorders"></div>';
   }else if(tab==='duty'){
-      body = dutyHTML();
+      body = '<div id="duty"></div>';
     }else if(tab==='stats'){
     body = '<div class="card mu">📊 <b>نقاط الترتيب</b> تجي من تقييمك وتسليمك في الوقت، وتتأثر بصعوبة المهمة. وهي غير <b>الرصيد</b> اللي تشتري به من المتجر.</div><div id="stat"></div>';
   }else if(tab==='me'){
@@ -4207,6 +4210,7 @@ async function autoTopup(){
   }
 }
 function lists(){
+  put('#duty',dutyHTML());
   if(me&&!pushLogSub&&(me.role==='admin'||can('push'))){pushLogSub=db.collection('pushLog').onSnapshot(s=>{pushLogs=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.at||0)-(a.at||0));render()},()=>{})}
   if(me&&!blogSub&&(me.role==='admin'||can('pts'))){blogSub=db.collection('blog').onSnapshot(s=>{blogs=s.docs.map(d=>({id:d.id,...d.data()}));render()},()=>{})}
   if(me&&me.role==='admin'&&!presSub){presSub=db.collection('presence').onSnapshot(s=>{presence={};s.docs.forEach(d=>{presence[d.id]=(d.data()||{}).at||0});put('#lastSeenList',lastSeenHTML())},()=>{})}
