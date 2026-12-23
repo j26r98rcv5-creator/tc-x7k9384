@@ -378,7 +378,7 @@ function dutyMineHTML(){
   if(!me||staff())return '';
   const mine=duties.filter(d=>!d.deleted&&d.owners.includes(me.id));
   if(!mine.length)return '';
-  return `<div class="card"><div class="top"><b>📍 مسؤولياتي</b><button data-a="tab" data-k="duty">فتح</button></div>${mine.map(d=>`<div class="st"><b>${esc(d.title)}</b><span class="mu">${dutyOwner(d,dutyWk())===me.id?'عليك هذا الأسبوع':'دورك الأسبوع الجاي'}</span></div>`).join('')}</div>`;
+  return `<div class="card"><div class="top"><b>📍 مسؤولياتي</b><button data-a="tab" data-k="duty">فتح</button></div>${mine.map(d=>`<div class="st"><b>${esc(d.title)}</b><span class="mu">${d.owners.length<2?'مسؤوليتك':dutyOwner(d,dutyWk())===me.id?'عليك هذا الأسبوع':'دورك الأسبوع الجاي'}</span></div>`).join('')}</div>`;
 }
 // فحوصات المكان: المالك يعدّل أي وقت، والمشرف يعدّل فحصه خلال ٢٤ ساعة
 let dutyEd=0;
@@ -410,7 +410,7 @@ function dutyHTML(){
     const tools=st?`<div class="row" style="margin-top:8px"><button data-dt="req" data-id="${d.id}">🧹 يحتاج تنظيف</button></div><div class="row"><span>تقييم المكان:</span>${[1,2,3,4,5].map(n=>`<button data-dt="check" data-id="${d.id}" data-n="${n}">${n}★</button>`).join('')}</div>${can('tdelete')?`<button class="d" data-dt="del" data-id="${d.id}">حذف</button>`:''}`:'';
     const extra=st?dutyChecks(d)+(can('tcreate')?`<div class="row"><button data-dt="hours" data-id="${d.id}">⏱ تغيير المهلة</button></div>`:''):'';
     const stat=(v,t)=>`<div><b>${v}</b><span>${t}</span></div>`;
-    return `<div class="card dcard"><div class="top"><b class="dttl">📍 ${esc(d.title)}</b>${mine?'<span class="badge">عليك هذا الأسبوع</span>':''}</div>${st||d.owners.length>1?`<div class="down">👤 المسؤول هذا الأسبوع: <b>${esc(nm(s.uid))}</b>${d.owners.length>1?`<div class="mu">الأسبوع الجاي: ${esc(nm(dutyOwner(d,w+DWK)))}</div>`:''}</div>`:''}${reqs||'<div class="dst2 good"><b>✅ ما فيه طلبات مفتوحة</b></div>'}<div class="dstats">${stat(s.v===null?'—':s.v+'/5','النتيجة')}${stat(s.n,'طلبات')}${stat(s.late,'تأخير')}${stat(s.checks,'فحص')}</div><div class="mu">⏱ المهلة: ${dur(d.hours*36e5)}${last.v===null?'':' · الأسبوع الماضي: '+last.v+' من 5 ('+esc(nm(last.uid))+')'}</div>${tools}${st?extra:dutyChecks(d)}${dutyLog(d)}</div>`;
+    return `<div class="card dcard"><div class="top"><b class="dttl">📍 ${esc(d.title)}</b>${mine?`<span class="badge">${d.owners.length>1?'عليك هذا الأسبوع':'مسؤوليتك'}</span>`:''}</div>${st||d.owners.length>1?`<div class="down">👤 ${d.owners.length>1?'المسؤول هذا الأسبوع':'المسؤول'}: <b>${esc(nm(s.uid))}</b>${d.owners.length>1?`<div class="mu">الأسبوع الجاي: ${esc(nm(dutyOwner(d,w+DWK)))}</div>`:''}</div>`:''}${reqs||'<div class="dst2 good"><b>✅ ما فيه طلبات مفتوحة</b></div>'}<div class="dstats">${stat(s.v===null?'—':s.v+'/5','النتيجة')}${stat(s.n,'طلبات')}${stat(s.late,'تأخير')}${stat(s.checks,'فحص')}</div><div class="mu">⏱ المهلة: ${dur(d.hours*36e5)}${last.v===null?'':' · الأسبوع الماضي: '+last.v+' من 5 ('+esc(nm(last.uid))+')'}</div>${tools}${st?extra:dutyChecks(d)}${dutyLog(d)}</div>`;
   };
   const opts=v=>'<option value="">—</option>'+users.filter(u=>u.role==='member'&&isAct(u)).map(u=>`<option value="${esc(u.id)}"${u.id===v?' selected':''}>${esc(nm(u.id))}</option>`).join('');
   const inp=(k,attr)=>`${attr} value="${esc(dutyD[k])}" oninput="dutyD.${k}=this.value"`;
@@ -941,6 +941,7 @@ function onceAlerts(){
 // ===== المميزات الجديدة (aud: member | sup | admin | all) =====
 let newsAll=false,newsDocs=[],newsEd=null,newsReady=false;
 const NEWS=[
+ {id:'n134',at:1796900000121,aud:'all',t:'👤 المسؤول الثابت',d:'المكان اللي له مسؤول واحد يظهر اسمه بدون «هذا الأسبوع»، وتبقى للأماكن اللي يتناوب عليها أكثر من شخص.'},
  {id:'n133',at:1796900000120,aud:'all',t:'🏆 المسؤوليات في ترتيب الأسبوع الحالي',d:'نتيجة مسؤوليتك تدخل ترتيب نفس الأسبوع بعد أول طلب أو فحص وتتغير لين ينتهي، ويطلع صاحبها في المراكز والتقرير حتى لو ما عنده مهام.'},
  {id:'n132',at:1796900000119,aud:'sup',t:'👤 اسم المسؤول أوضح',d:'في صفحة المسؤوليات يظهر اسم المسؤول هذا الأسبوع بخط واضح، ومين دوره الأسبوع الجاي.'},
  {id:'n131',at:1796900000118,aud:'all',t:'📍 شكل أوضح للمسؤوليات',d:'حالة المكان في الأعلى، والأرقام في مربعات، وطريقة الحساب مطوية، وتقدر تشوف تقييماتك.'},
