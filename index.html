@@ -777,9 +777,13 @@ function onceAlerts(){
 // ===== المميزات الجديدة (aud: member | sup | admin | all) =====
 let newsAll=false,newsDocs=[],newsEd=null,newsReady=false;
 const NEWS=[
+ {id:'n111',at:1796900000099,aud:'admin',t:'🏅 أرقام قياسية لشهر التقرير',d:'الأرقام القياسية في التقرير الشهري صارت من تسليمات نفس الشهر فقط: أسرع تسليم، أطول سلسلة، وأعلى نقاط في أسبوع.'},
+ {id:'n111s',at:1796900000099,aud:'sup',t:'🏅 أرقام قياسية لشهر التقرير',d:'الأرقام القياسية في التقرير الشهري صارت من تسليمات نفس الشهر فقط: أسرع تسليم، أطول سلسلة، وأعلى نقاط في أسبوع.'},
+ {id:'n110',at:1796900000098,aud:'admin',t:'☑️ اختر محتوى التقرير الشهري',d:'قبل مشاركة التقرير تحدد وش يطلع فيه، وأضفنا الأرقام القياسية. اختيارك ينحفظ على جهازك.'},
+ {id:'n110s',at:1796900000098,aud:'sup',t:'☑️ اختر محتوى التقرير الشهري',d:'قبل مشاركة التقرير تحدد وش يطلع فيه، وأضفنا الأرقام القياسية. اختيارك ينحفظ على جهازك.'},
  {id:'n109',at:1796900000097,aud:'admin',t:'✅ اعتماد المميزات قبل نشرها',d:'أي ميزة جديدة موجهة للأعضاء أو المشرفين أو الجميع ما توصلهم إلا بعد اعتمادك. من «المميزات الجديدة» تقدر تعدّلها أو تحذفها أو تضغط «✅ اعتماد».'},
- {id:'n108',at:1796900000096,aud:'admin',t:'📋 التقرير الشهري بشكل ومعلومات جديدة',d:'صورة التقرير صارت ببطاقات مرتبة بدل الأسطر، والأسماء الطويلة ما تنقص. وأضفنا: عدد المشاركين، الأعلى تقييمًا، الأكثر تحسنًا، ومقارنة بالشهر السابق. الأجهزة تحتاج «تحديث التطبيق» عشان تاخذ التعديل.'},
- {id:'n108s',at:1796900000096,aud:'sup',t:'📋 التقرير الشهري بشكل ومعلومات جديدة',d:'صورة التقرير صارت ببطاقات مرتبة بدل الأسطر، والأسماء الطويلة ما تنقص. وأضفنا: عدد المشاركين، الأعلى تقييمًا، الأكثر تحسنًا، ومقارنة بالشهر السابق. الأجهزة تحتاج «تحديث التطبيق» عشان تاخذ التعديل.'},
+ {id:'n108',at:1796900000096,aud:'admin',t:'📋 التقرير الشهري بشكل ومعلومات جديدة',d:'صورة التقرير صارت ببطاقات مرتبة بدل الأسطر، والأسماء الطويلة ما تنقص. وأضفنا: الأعلى تقييمًا، الأكثر تحسنًا، ومقارنة بالشهر السابق.'},
+ {id:'n108s',at:1796900000096,aud:'sup',t:'📋 التقرير الشهري بشكل ومعلومات جديدة',d:'صورة التقرير صارت ببطاقات مرتبة بدل الأسطر، والأسماء الطويلة ما تنقص. وأضفنا: الأعلى تقييمًا، الأكثر تحسنًا، ومقارنة بالشهر السابق.'},
  {id:'n107',at:1796900000095,aud:'all',t:'⭐ تقييم المشرفين مع اللي بعدك',d:'صار في بنود التقييم خيار «المشرفون + اللي بعده في الدور»: البند يقيّمه المشرفون المصرح لهم بالتقييم، ومعهم الشخص اللي استلم المهمة بعدك.'},
  {id:'n106',at:1796900000094,aud:'all',t:'⭐ تقييم من اللي بعدك في الدور',d:'صار في بنود التقييم خيار «اللي بعده في الدور»: البند يقيّمه فقط الشخص اللي استلم المهمة بعدك (عضو أو مشرف)، ويطلع له في «تقييمات باقية عليك».'},
  {id:'n105',at:1796900000087,aud:'admin',t:'👤 اسم صاحب الرقم القياسي صار واضح',d:'في بطاقة «🏅 الأرقام القياسية» صار اسم صاحب كل رقم يظهر في سطر مستقل بخط عريض تحت العنوان مباشرة، والتاريخ تحت الوصف. وإذا العضو محذوف يظهر «(عضو محذوف)».'},
@@ -3063,15 +3067,41 @@ function askMonthlyReport(){
     const prev=document.getElementById('cmodWrap');if(prev)prev.remove();
     const lbl={pm:'الشهر الماضي',m:'هذا الشهر (حتى الآن)'};let sp=ps[0];
     const wrap=document.createElement('div');wrap.id='cmodWrap';wrap.className='cmod-bg';
-    wrap.innerHTML='<div class="cmod" role="dialog" aria-modal="true"><h3>📋 التقرير الشهري</h3>'+(ps.length>1?'<p>اختر الشهر:</p><div class="tabs" id="mrP" style="margin:6px 0 12px">'+ps.map(p=>'<button data-p="'+p+'" class="'+(p===sp?'on':'')+'">'+lbl[p]+'</button>').join('')+'</div>':'')+'<p>اختر طريقة المشاركة:</p><div class="row"><button id="shTxt">📝 نص</button><button id="shImg" class="p">🖼 صورة</button></div><div class="row" style="margin-top:8px"><button id="shNo">إلغاء</button></div></div>';
+    wrap.innerHTML='<div class="cmod" role="dialog" aria-modal="true"><h3>📋 التقرير الشهري</h3>'+(ps.length>1?'<p>اختر الشهر:</p><div class="tabs" id="mrP" style="margin:6px 0 12px">'+ps.map(p=>'<button data-p="'+p+'" class="'+(p===sp?'on':'')+'">'+lbl[p]+'</button>').join('')+'</div>':'')+'<p>وش يطلع في الإنجازات:</p><div style="text-align:right;margin-bottom:10px">'+MR_OPT.map(o=>'<label style="display:block;padding:3px 0"><input type="checkbox" data-mr="'+o[0]+'"'+(mrSel().includes(o[0])?' checked':'')+' style="width:auto"> '+o[1]+'</label>').join('')+'</div><p>اختر طريقة المشاركة:</p><div class="row"><button id="shTxt">📝 نص</button><button id="shImg" class="p">🖼 صورة</button></div><div class="row" style="margin-top:8px"><button id="shNo">إلغاء</button></div></div>';
     document.body.appendChild(wrap);
-    const done=v=>{wrap.remove();res(v)};
+    const done=v=>{if(v)storeSet('mrsel',JSON.stringify([...wrap.querySelectorAll('[data-mr]:checked')].map(x=>x.dataset.mr)));wrap.remove();res(v)};
     wrap.querySelectorAll('#mrP button').forEach(b=>b.onclick=()=>{sp=b.dataset.p;wrap.querySelectorAll('#mrP button').forEach(x=>x.classList.toggle('on',x===b))});
     wrap.querySelector('#shTxt').onclick=()=>done({sp,mode:'txt'});
     wrap.querySelector('#shImg').onclick=()=>done({sp,mode:'img'});
     wrap.querySelector('#shNo').onclick=()=>done(null);
     wrap.addEventListener('click',e=>{if(e.target===wrap)done(null)});
   });
+}
+const MR_OPT=[['rating','⭐ متوسط التقييم'],['ontime','⚡ الأكثر تسليمًا في الوقت'],['top','🌟 الأعلى تقييمًا'],['imp','🚀 الأكثر تحسنًا'],['rec','🏅 أرقام الشهر القياسية'],['members','👥 الأعضاء المشاركين'],['once','🎯 المهام العامة'],['clean','✅ بدون أي تأخير']];
+const MR_ICO={'⭐':'rating','⚡':'ontime','🌟':'top','🚀':'imp','🏅':'rec','👥':'members','🎯':'once','✅':'clean'};
+function mrSel(){try{const a=JSON.parse(storeGet('mrsel')||'null');if(Array.isArray(a))return a}catch(e){}return ['rating','ontime','top','imp','rec']}
+// أرقام قياسية من تسليمات شهر التقرير فقط
+function monthRecords(sp){
+  const [from,to]=periodRange(sp),exs=recExSet(),by={},seen=new Set(),ok=new Set(users.filter(u=>u.role==='member'&&isAct(u)).map(u=>u.id));
+  let fs=null,st=null,pt=null;
+  tasks.forEach(t=>(t.history||[]).forEach(e=>{
+    const end=+e.end||0,k=recKey(t,e);
+    if(!ok.has(e.uid)||end<from||end>=to||seen.has(k))return;seen.add(k);
+    if(exs.has(k))return;
+    (by[e.uid]=by[e.uid]||[]).push(e);
+    const D=+t.durMs||0,h=end-(+e.start||0);
+    if(!e.late&&D>0&&h>=60000&&h<=D&&(!fs||h/D<fs.p))fs={us:[e.uid],p:h/D,h};
+  }));
+  const top=(cur,id,v)=>{if(v>0&&(!cur||v>cur.v))return{us:[id],v};if(cur&&v===cur.v&&!cur.us.includes(id))cur.us.push(id);return cur};
+  Object.keys(by).forEach(id=>{let c=0,best=0;by[id].sort((x,y)=>x.end-y.end).forEach(e=>{c=e.late?0:c+1;best=Math.max(best,c)});st=top(st,id,best)});
+  // أعلى نقاط في أسبوع: الأسابيع اللي تبدأ داخل الشهر
+  const d=new Date(periodRange('w')[0]);
+  while(d.getTime()>=from){
+    const w=d.getTime(),n=new Date(w);n.setDate(n.getDate()+7);
+    if(w<to)statsRange(w,n.getTime()).forEach(x=>{if(x.n>0)pt=top(pt,x.u.id,x.pts)});
+    d.setDate(d.getDate()-7);
+  }
+  return {fast:fs,streak:st,pts:pt};
 }
 function monthlyReportData(sp){
   const rows=stats(sp),act=rows.filter(x=>x.n>0);
@@ -3096,11 +3126,15 @@ function monthlyReportData(sp){
   if(rated.length){const mx=Math.max(...rated.map(x=>x.rs/x.r));cards.push(['🌟','الأعلى تقييمًا',names(rated.filter(x=>x.rs/x.r===mx))+' ('+mx.toFixed(1)+')'])}
   const imp=act.map(x=>{const p=prev.find(y=>y.u.id===x.u.id);return{u:x.u,d:p&&p.n>=3&&x.n>=3?Math.round(100*(p.lt/p.n-x.lt/x.n)):0}}).filter(x=>x.d>0).sort((a,b)=>b.d-a.d);
   if(imp.length)cards.push(['🚀','الأكثر تحسنًا','قلّ تأخير '+shN(imp[0].u.id)+' '+imp[0].d+'%']);
+  const R=monthRecords(sp);
+  ['fast','streak','pts'].forEach(k=>{const r=R[k];if(!r)return;
+    cards.push(['🏅',recDefs[k].l,r.us.map(shN).join(' و ')+' ('+(k==='fast'?dur(r.h):k==='streak'?r.v+' متتالي':r.v+' نقطة')+')'])});
+  const sel=mrSel(),shown=cards.filter(c=>sel.includes(MR_ICO[c[0]]));
   const dn=sp==='pm'&&pn?n-pn:null,dl=pltp===null?null:ltp-pltp;
   const nNote=dn===null?'':dn>0?'▲ '+dn+' عن السابق':dn<0?'▼ '+(-dn)+' عن السابق':'مثل السابق';
   const lNote=dl===null?'':dl>0?'▲ كان '+pltp+'%':dl<0?'▼ كان '+pltp+'%':'مثل السابق';
-  const lines=['📦 التسليمات: '+n+' (في الوقت: '+ok+')'+(nNote?' — '+nNote:''),'⏰ نسبة التأخير: '+ltp+'%'+(lNote?' — '+lNote:'')].concat(cards.map(c=>c[0]+' '+c[1]+': '+c[2]));
-  return {n,ok,lt,ltp,pltp,top,lines,cards,nNote,lNote,rk:rankMap(top)};
+  const lines=['📦 التسليمات: '+n+' (في الوقت: '+ok+')'+(nNote?' — '+nNote:''),'⏰ نسبة التأخير: '+ltp+'%'+(lNote?' — '+lNote:'')].concat(shown.map(c=>c[0]+' '+c[1]+': '+c[2]));
+  return {n,ok,lt,ltp,pltp,top,lines,cards:shown,nNote,lNote,rk:rankMap(top)};
 }
 async function shareMonthlyReport(){
   if(!canShareRank())return toast('مشاركة الترتيب غير متاحة لك');
@@ -3111,7 +3145,7 @@ async function shareMonthlyReport(){
   if(!D.n)return toast('ما فيه تسليمات في هذا الشهر للتقرير');
   const showPts=staff()&&cfg.shPts!==false,md=['🥇','🥈','🥉'],ttl='تقرير '+monthName(sp)+(sp==='m'?' (حتى الآن)':'');
   if(ch.mode==='txt'){
-    const txt='📋 '+ttl+'\n\n🏆 أفضل الأعضاء\n'+D.top.map(x=>(md[D.rk[x.u.id]-1]||D.rk[x.u.id]+'.')+' '+shN(x.u.id)+(showPts?' — '+x.pts+' نقطة':'')).join('\n')+'\n\n📊 الإنجازات\n'+D.lines.join('\n');
+    const txt='📋 '+ttl+'\n\n🏆 أفضل الأعضاء\n'+D.top.map(x=>(md[D.rk[x.u.id]-1]||D.rk[x.u.id]+'.')+' '+shN(x.u.id)+(showPts?' — '+x.pts+' نقطة':'')).join('\n')+'\n\n📊 الملخص\n'+D.lines.join('\n');
     try{await navigator.clipboard.writeText(txt);toast('تم نسخ التقرير ✓')}catch(err){const ta=document.createElement('textarea');ta.value=txt;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');toast('تم نسخ التقرير ✓')}catch(e2){toast('تعذّر النسخ')}ta.remove()}
     return;
   }
@@ -3154,7 +3188,7 @@ async function shareMonthlyReport(){
   });
   // الإنجازات
   let y1=y0+D.top.length*RH+14;
-  c.textAlign='right';c.fillStyle='#f5c542';c.font='bold 44px '+FN;c.fillText('📊 الإنجازات',W-60,y1+30);
+  c.textAlign='right';c.fillStyle='#f5c542';c.font='bold 44px '+FN;if(D.cards.length)c.fillText('📊 الإنجازات',W-60,y1+30);
   y1+=76;
   const cw=(W-96-24)/2;
   const wrapTxt=(t,mw)=>{const o=[];let l='';t.split(' ').forEach(w=>{const q=l?l+' '+w:w;if(l&&c.measureText(q).width>mw){o.push(l);l=w}else l=q});o.push(l);return o};
