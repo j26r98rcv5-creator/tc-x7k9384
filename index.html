@@ -3,7 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>سلسلة المهام</title>
+<title>مُنجَز</title>
+<meta property="og:title" content="مُنجَز">
+<meta name="apple-mobile-web-app-title" content="مُنجَز">
 <style>
 :root{--bg:#f3f2ed;--card:#fff;--tx:#1c1c1a;--mu:#6f6e68;--bd:#e3e1d8;--ac:#1f6f5c;--act:#fff;--rd:#b42318;--wr:#a76a0a;--sh:0 1px 2px #0000000d,0 6px 18px #0000000a;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#141413;--card:#201f1e;--tx:#efeee9;--mu:#a3a199;--bd:#34332f;--ac:#4cb89d;--act:#0f1d19;--rd:#f97066;--wr:#f5b94a;--sh:none;color-scheme:dark}}
@@ -417,7 +419,7 @@ let showRealNames = storeGet('showRealNames') !== '0';
 const sha=async s=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s)))].map(b=>b.toString(16).padStart(2,'0')).join('');
 const U=id=>users.find(u=>u.id===id);
 const rnm=id=>dispName(id,{forceReal:true});
-const BRAND_DEF={name:'سلسلة المهام',icon:'✅',img:''};
+const BRAND_DEF={name:'مُنجَز',icon:'✅',img:''};
 let brand=(()=>{try{const j=JSON.parse(localStorage.getItem('brand')||'null');return j?{...BRAND_DEF,...j}:{...BRAND_DEF}}catch(e){return {...BRAND_DEF}}})();
 const brandName=()=>brand.name||BRAND_DEF.name;
 const brandCustom=()=>!!(brand.img||(brand.icon&&brand.icon!==BRAND_DEF.icon));
@@ -882,6 +884,7 @@ function onceAlerts(){
 // ===== المميزات الجديدة (aud: member | sup | admin | all) =====
 let newsAll=false,newsDocs=[],newsEd=null,newsReady=false;
 const NEWS=[
+ {id:'n123',at:1796900000110,aud:'admin',t:'🏷️ الاسم الجديد في كل مكان',d:'اسم «مُنجَز» صار هو الافتراضي، ونص «أفكار للتطوير» ياخذ اسم التطبيق الحالي تلقائيًا.'},
  {id:'n121',at:1796900000109,aud:'all',t:'📍 المسؤوليات الدائمة',d:'مكان له مسؤول أو اثنين بدون موعد ثابت: المشرف يطلب التنظيف وقت الحاجة، والمسؤول يضغط «تم». كل أسبوع 4 من 5، ترتفع بالفحص الممتاز وتنقص بالتأخير أو الإهمال.'},
  {id:'n122',at:1796900000109,aud:'admin',t:'🔢 الرصيد يقبل الفواصل',d:'تقدر تضيف وتخصم وتسعّر بأرقام مثل 1.5 أو 0.25.'},
  {id:'n120',at:1796900000108,aud:'admin',t:'🗂️ حذف المهمة ما يمسح الإحصائيات',d:'لما تنحذف مهمة (يدويًا أو بالحذف التلقائي للمنتهية) تبقى تسليمات الأعضاء وتقييماتهم وأرقامهم محسوبة. المهام المحذوفة قبل هذا التحديث ما ترجع.'},
@@ -5821,7 +5824,7 @@ document.addEventListener('click',async e=>{
     else if(a==='newsok'){const sn=newsSeen(),keys=d.k==='all'?newsFor().filter(n=>!((+newsSnz()[nkey(n)]||0)>Date.now())).map(nkey):[d.k];keys.forEach(k=>sn.add(k));await newsPersist(sn,newsSnz())}
     else if(a==='ideacopy'){
       const x=IDEAS.find(i=>i.id===d.k);if(!x)return;
-      const txt='أبي أضيف ميزة جديدة في موقع سلسلة المهام:\n\nالاسم: '+x.t+'\nالفايدة: '+x.b+'\nكيف تشتغل: '+x.h+'\n\nنفّذها لي، وأضف لها مدخل في «المميزات الجديدة».';
+      const txt='أبي أضيف ميزة جديدة في موقع '+brandName()+':\n\nالاسم: '+x.t+'\nالفايدة: '+x.b+'\nكيف تشتغل: '+x.h+'\n\nنفّذها لي، وأضف لها مدخل في «المميزات الجديدة».';
       try{await navigator.clipboard.writeText(txt);toast('تم نسخ الفكرة ✓')}catch(err){const ta=document.createElement('textarea');ta.value=txt;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');toast('تم نسخ الفكرة ✓')}catch(e2){toast('تعذّر النسخ')}ta.remove()}
     }
     else if(a==='ideast'){
