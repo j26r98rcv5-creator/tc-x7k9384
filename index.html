@@ -941,6 +941,7 @@ function onceAlerts(){
 // ===== المميزات الجديدة (aud: member | sup | admin | all) =====
 let newsAll=false,newsDocs=[],newsEd=null,newsReady=false;
 const NEWS=[
+ {id:'n135',at:1796900000122,aud:'member',t:'📍 مسؤولياتي صارت فوق',d:'بطاقة «مسؤولياتي» انتقلت لأعلى الرئيسية.'},
  {id:'n134',at:1796900000121,aud:'all',t:'👤 المسؤول الثابت',d:'المكان اللي له مسؤول واحد يظهر اسمه بدون «هذا الأسبوع»، وتبقى للأماكن اللي يتناوب عليها أكثر من شخص.'},
  {id:'n133',at:1796900000120,aud:'all',t:'🏆 المسؤوليات في ترتيب الأسبوع الحالي',d:'نتيجة مسؤوليتك تدخل ترتيب نفس الأسبوع بعد أول طلب أو فحص وتتغير لين ينتهي، ويطلع صاحبها في المراكز والتقرير حتى لو ما عنده مهام.'},
  {id:'n132',at:1796900000119,aud:'sup',t:'👤 اسم المسؤول أوضح',d:'في صفحة المسؤوليات يظهر اسم المسؤول هذا الأسبوع بخط واضح، ومين دوره الأسبوع الجاي.'},
@@ -2650,7 +2651,7 @@ function homeAssemble(S,role){
   const lab=HOME_LBL[role],lay=layGet(),fo=lay.fold||{};
   const keys=layApply(Object.keys(lab),lay.home,k=>k);
   const top=layEdit?layPanelHTML(keys,lab):'';
-  return top+annHomeHTML()+pollHomeHTML()+cheerHomeHTML(true)+dutyHomeHTML()+newsHomeHTML()+howFirstHTML()+keys.map(k=>S[k]?`<div class="hs${(fo[k]===undefined?DEF_CL[k]:fo[k]===1)?' cl':''}" data-hs="${k}">${S[k]}</div>`:'').join('')+dutyMineHTML();
+  return top+annHomeHTML()+pollHomeHTML()+cheerHomeHTML(true)+dutyHomeHTML()+dutyMineHTML()+newsHomeHTML()+howFirstHTML()+keys.map(k=>S[k]?`<div class="hs${(fo[k]===undefined?DEF_CL[k]:fo[k]===1)?' cl':''}" data-hs="${k}">${S[k]}</div>`:'').join('');
 }
 document.addEventListener('click',e=>{
   const h=e.target.closest('.fsec>.fh');
