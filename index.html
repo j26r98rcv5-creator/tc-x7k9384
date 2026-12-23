@@ -360,9 +360,21 @@ const dutyOpen=()=>duties.filter(d=>!d.deleted).flatMap(d=>(d.reqs||[]).filter(q
 function dutyHomeHTML(){
   if(!me)return '';
   const l=dutyOpen().filter(x=>staff()?x.q.doneAt:x.q.uid===me.id&&!x.q.doneAt);
-  // العضو المسؤول عن مكان يلقى اختصار دائم
-  if(!l.length)return !staff()&&duties.some(d=>!d.deleted&&d.owners.includes(me.id))?'<div class="row"><button data-a="tab" data-k="duty" style="flex:1">📍 مسؤولياتي</button></div>':'';
-  return `<div class="card urg"><b>📍 ${staff()?l.length+' تنظيف ينتظر اعتمادك':'مكانك يحتاج تنظيف'}</b><div class="row" style="margin-top:8px"><button class="p" data-a="tab" data-k="duty">افتح المسؤوليات</button></div></div>`;
+  if(!l.length)return '';
+  const places=esc([...new Set(l.map(x=>x.d.title))].join('، '));
+  return `<div class="card urg"><b>📍 ${staff()?'ينتظر اعتمادك: '+places:places+' يحتاج تنظيف'}</b><div class="row" style="margin-top:8px"><button class="p" data-a="tab" data-k="duty">افتح المسؤوليات</button></div></div>`;
+}
+function dutyMineHTML(){
+  if(!me||staff())return '';
+  const mine=duties.filter(d=>!d.deleted&&d.owners.includes(me.id));
+  if(!mine.length)return '';
+  return `<div class="card"><div class="top"><b>📍 مسؤولياتي</b><button data-a="tab" data-k="duty">فتح</button></div>${mine.map(d=>`<div class="st"><b>${esc(d.title)}</b><span class="mu">${dutyOwner(d,dutyWk())===me.id?'عليك هذا الأسبوع':'دورك الأسبوع الجاي'}</span></div>`).join('')}</div>`;
+}
+// فحوصات المكان: المالك يعدّل أي وقت، والمشرف يعدّل فحصه خلال ٢٤ ساعة
+let dutyEd=0;
+const dutyCanEd=c=>me.role==='admin'||(staff()&&c.by===me.id&&Date.now()-c.at<864e5);
+function dutyChecks(d){
+  return (d.checks||[]).slice(-5).reverse().map(c=>`<div class="st"><span>${'★'.repeat(c.stars)} <span class="mu">${esc(nm(c.uid))} · ${when(c.at)}</span></span>${dutyCanEd(c)?`<button data-dt="edit" data-id="${d.id}" data-q="${c.at}">✏️</button>`:''}</div>${dutyEd===c.at&&dutyCanEd(c)?`<div class="row">${[1,2,3,4,5].map(n=>`<button data-dt="set" data-id="${d.id}" data-q="${c.at}" data-n="${n}">${n}★</button>`).join('')}<button class="d" data-dt="rm" data-id="${d.id}" data-q="${c.at}">حذف</button></div>`:''}`).join('');
 }
 function dutyHTML(){
   if(!me)return '';
@@ -371,7 +383,8 @@ function dutyHTML(){
     const s=dutyWeek(d,w),last=dutyWeek(d,w-DWK),mine=s.uid===me.id;
     const reqs=(d.reqs||[]).filter(q=>!q.okAt).map(q=>`<div class="st"><span class="${dutyLate(q)?'rd':'wr'}">${q.doneAt?'بانتظار الاعتماد':dutyLate(q)?'متأخر':'مطلوب قبل '+when(q.due)}</span>${!q.doneAt&&q.uid===me.id?`<button class="p" data-dt="done" data-id="${d.id}" data-q="${q.at}">تم ✓</button>`:''}${q.doneAt&&st?`<button class="p" data-dt="ok" data-id="${d.id}" data-q="${q.at}">اعتماد</button><button data-dt="back" data-id="${d.id}" data-q="${q.at}">رجّعه</button>`:''}</div>`).join('');
     const tools=st?`<div class="row" style="margin-top:8px"><button data-dt="req" data-id="${d.id}">🧹 يحتاج تنظيف</button></div><div class="row"><span>تقييم المكان:</span>${[1,2,3,4,5].map(n=>`<button data-dt="check" data-id="${d.id}" data-n="${n}">${n}★</button>`).join('')}</div>${can('tdelete')?`<button class="d" data-dt="del" data-id="${d.id}">حذف</button>`:''}`:'';
-    return `<div class="card"><div class="top"><b>📍 ${esc(d.title)}</b><span class="badge">${mine?'عليك هذا الأسبوع':esc(nm(s.uid))}</span></div><div class="mu">المهلة ${d.hours} ساعة · هذا الأسبوع: ${s.n} طلب، ${s.late} تأخير، ${s.checks} فحص${s.v===null?'':' · النتيجة '+s.v}</div>${last.v===null?'':`<div class="mu">الأسبوع الماضي: ${esc(nm(last.uid))} — ${last.v} من 5</div>`}${reqs}${tools}</div>`;
+    const extra=st?dutyChecks(d)+(can('tcreate')?`<div class="row"><button data-dt="hours" data-id="${d.id}">⏱ تغيير المهلة</button></div>`:''):'';
+    return `<div class="card"><div class="top"><b>📍 ${esc(d.title)}</b><span class="badge">${mine?'عليك هذا الأسبوع':esc(nm(s.uid))}</span></div><div class="mu">المهلة ${d.hours} ساعة · هذا الأسبوع: ${s.n} طلب، ${s.late} تأخير، ${s.checks} فحص${s.v===null?'':' · النتيجة '+s.v}</div>${last.v===null?'':`<div class="mu">الأسبوع الماضي: ${esc(nm(last.uid))} — ${last.v} من 5</div>`}${reqs}${tools}${extra}</div>`;
   };
   const opts=v=>'<option value="">—</option>'+users.filter(u=>u.role==='member'&&isAct(u)).map(u=>`<option value="${esc(u.id)}"${u.id===v?' selected':''}>${esc(nm(u.id))}</option>`).join('');
   const inp=(k,attr)=>`${attr} value="${esc(dutyD[k])}" oninput="dutyD.${k}=this.value"`;
@@ -395,6 +408,10 @@ document.addEventListener('click',async e=>{
     if(!d)return;
     const up=f=>db.tx('tasks/'+d.id,c=>f(c||d));
     const push=uid=>db.collection('pushQueue').add({kind:'custom',title:'📍 '+d.title,body:'يحتاج تنظيف',aud:'user',uid,by:me.id,at:now,status:'pending'}).catch(()=>{});
+    const sure=m=>askConfirm(m,{});
+    const ask={done:'تأكيد إنك خلصت «'+d.title+'»؟',req:'ترسل طلب تنظيف لـ «'+d.title+'»؟',ok:'تعتمد تنظيف «'+d.title+'»؟',back:'ترجّع الطلب لأن «'+d.title+'» ما تنظف؟',check:'تقييم «'+d.title+'» بـ '+b.dataset.n+' من 5؟',set:'تعدّل التقييم إلى '+b.dataset.n+' من 5؟',rm:'تحذف هذا التقييم؟'}[a];
+    if(a==='edit'){dutyEd=dutyEd===qat?0:qat;return render()}
+    if(ask&&!await sure(ask))return;
     if(a==='done')await up(c=>({reqs:c.reqs.map(q=>q.at===qat&&q.uid===me.id?{...q,doneAt:now}:q)}));
     else if(!staff())return;
     else if(a==='req'){
@@ -405,6 +422,17 @@ document.addEventListener('click',async e=>{
     else if(a==='ok')await up(c=>({reqs:c.reqs.map(q=>q.at===qat?{...q,okAt:now}:q)}));
     else if(a==='back')await up(c=>({reqs:c.reqs.map(q=>q.at===qat?{...q,doneAt:0}:q)}));
     else if(a==='check')await up(c=>({checks:[...(c.checks||[]),{at:now,uid:dutyOwner(d,dutyWk()),stars:+b.dataset.n,by:me.id}].slice(-300)}));
+    else if(a==='set'||a==='rm'){
+      const c=(d.checks||[]).find(x=>x.at===qat);if(!c||!dutyCanEd(c))return;
+      await up(cur=>({checks:a==='rm'?cur.checks.filter(x=>x.at!==qat):cur.checks.map(x=>x.at===qat?{...x,stars:+b.dataset.n}:x)}));dutyEd=0;
+    }
+    else if(a==='hours'){
+      if(!can('tcreate'))return;
+      const v=prompt('المهلة الجديدة بالساعات',d.hours);if(v===null)return;
+      const h=+String(v).replace(/[٠-٩]/g,x=>'٠١٢٣٤٥٦٧٨٩'.indexOf(x)).replace('٫','.');
+      if(!(h>0&&h<=72))return toast('اكتب رقم بين 0 و72');
+      await up(()=>({hours:h}));
+    }
     else if(a==='del'){if(!can('tdelete')||!await askConfirm('حذف «'+d.title+'»؟ النتائج السابقة تبقى محسوبة.',{danger:true}))return;await up(()=>({deleted:true,deletedAt:now}))}
     toast('تم ✓');
   }catch(err){toast('تعذّر الحفظ، حاول مرة ثانية')}
@@ -887,6 +915,7 @@ function onceAlerts(){
 // ===== المميزات الجديدة (aud: member | sup | admin | all) =====
 let newsAll=false,newsDocs=[],newsEd=null,newsReady=false;
 const NEWS=[
+ {id:'n126',at:1796900000113,aud:'all',t:'📍 تحديثات المسؤوليات',d:'تأكيد قبل الأزرار، وتغيير المهلة، وتعديل التقييم أو حذفه (المشرف خلال 24 ساعة والمالك أي وقت)، واسم المكان في التنبيه.'},
  {id:'n125',at:1796900000112,aud:'all',t:'📍 اختصار المسؤوليات',d:'صار للمسؤوليات زر في الرئيسية، وتقدر تضيفها للشريط السفلي من «ترتيب الرئيسية والشريط».'},
  {id:'n124',at:1796900000111,aud:'all',t:'🔄 المسؤوليات تتحدث مباشرة',d:'التقييم وطلب التنظيف و«تم» تظهر على طول بدون ما تطلع وترجع.'},
  {id:'n123',at:1796900000110,aud:'admin',t:'🏷️ الاسم الجديد في كل مكان',d:'اسم «مُنجَز» صار هو الافتراضي، ونص «أفكار للتطوير» ياخذ اسم التطبيق الحالي تلقائيًا.'},
@@ -2572,7 +2601,7 @@ function homeAssemble(S,role){
   const lab=HOME_LBL[role],lay=layGet(),fo=lay.fold||{};
   const keys=layApply(Object.keys(lab),lay.home,k=>k);
   const top=layEdit?layPanelHTML(keys,lab):'';
-  return top+annHomeHTML()+pollHomeHTML()+cheerHomeHTML(true)+dutyHomeHTML()+newsHomeHTML()+howFirstHTML()+keys.map(k=>S[k]?`<div class="hs${(fo[k]===undefined?DEF_CL[k]:fo[k]===1)?' cl':''}" data-hs="${k}">${S[k]}</div>`:'').join('');
+  return top+annHomeHTML()+pollHomeHTML()+cheerHomeHTML(true)+dutyHomeHTML()+newsHomeHTML()+howFirstHTML()+keys.map(k=>S[k]?`<div class="hs${(fo[k]===undefined?DEF_CL[k]:fo[k]===1)?' cl':''}" data-hs="${k}">${S[k]}</div>`:'').join('')+dutyMineHTML();
 }
 document.addEventListener('click',e=>{
   const h=e.target.closest('.fsec>.fh');
