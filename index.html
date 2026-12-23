@@ -964,6 +964,8 @@ function onceAlerts(){
 // ===== المميزات الجديدة (aud: member | sup | admin | all) =====
 let newsAll=false,newsDocs=[],newsEd=null,newsReady=false;
 const NEWS=[
+ {id:'n145',at:1796900000132,aud:'all',t:'🏠 اللي فيه شيء يطلع فوق',d:'أقسام الرئيسية اللي فيها شيء تطلع فوق تلقائيًا، والفاضية تنزل آخر الصفحة.'},
+ {id:'n144',at:1796900000131,aud:'all',t:'⭐ التقييمات الباقية صارت فوق',d:'إذا عليك تقييمات تطلع في أعلى الرئيسية، عشان ما تفوتك.'},
  {id:'n143',at:1796900000130,aud:'member',t:'📊 إحصائيات أقل زحمة',d:'بطاقة «ترتيب جاهز» تظهر أول يومين بعد نهاية الأسبوع أو الشهر ثم تختفي، والترتيب يبقى في التبويبات تحت.'},
  {id:'n142',at:1796900000129,aud:'all',t:'🏠 رئيسية أرتب',d:'الملخص أول شيء، والقسم الفاضي ينطوي، وإذا انضاف فيه شيء ينفتح تلقائيًا.'},
  {id:'n141',at:1796900000128,aud:'sup',t:'➕ زر صغير لإضافة مسؤولية',d:'نموذج المسؤولية الجديدة صار يفتح من زر «➕ مسؤولية».'},
@@ -2696,8 +2698,16 @@ function homeAssemble(S,role){
   const keys=layApply(Object.keys(lab),lay.home,k=>k);
   const top=layEdit?layPanelHTML(keys,lab):'';
   const sec=k=>{if(!S[k])return '';const cl=HS_AUTO.includes(k)?hsClosed(k,lay):(fo[k]===undefined?DEF_CL[k]:fo[k]===1);return `<div class="hs${cl?' cl':''}" data-hs="${k}">${S[k]}</div>`};
-  // أول أربعة أقسام (الملخص والمهم) ثم الإعلانات والتنبيهات العامة ثم الباقي
-  return top+keys.slice(0,4).map(sec).join('')+annHomeHTML()+pollHomeHTML()+cheerHomeHTML(true)+dutyHomeHTML()+newsHomeHTML()+howFirstHTML()+keys.slice(4).map(sec).join('');
+  // اللي فيه شيء يطلع فوق، والفاضي ينزل آخر الصفحة
+  const has=k=>!!S[k]&&(hsItems[k]||[]).length>0;
+  if(has('rate')&&keys.includes('rate')){
+    keys.splice(keys.indexOf('rate'),1);
+    keys.splice(keys.indexOf(role==='member'?'alerts':'att')+1,0,'rate');
+  }
+  const up=keys.filter(k=>k==='tiles'||(HS_AUTO.includes(k)&&has(k)));
+  const mid=keys.filter(k=>k!=='tiles'&&!HS_AUTO.includes(k));
+  const down=keys.filter(k=>HS_AUTO.includes(k)&&!has(k));
+  return top+up.map(sec).join('')+annHomeHTML()+pollHomeHTML()+cheerHomeHTML(true)+dutyHomeHTML()+newsHomeHTML()+howFirstHTML()+mid.concat(down).map(sec).join('');
 }
 document.addEventListener('click',e=>{
   const h=e.target.closest('.fsec>.fh');
