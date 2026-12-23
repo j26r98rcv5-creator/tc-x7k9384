@@ -800,6 +800,7 @@ function onceAlerts(){
 // ===== المميزات الجديدة (aud: member | sup | admin | all) =====
 let newsAll=false,newsDocs=[],newsEd=null,newsReady=false;
 const NEWS=[
+ {id:'n118',at:1796900000106,aud:'member',t:'👋 شرح الموقع أول مرة',d:'بطاقة «كيف يشتغل الموقع؟» تطلع لك في الرئيسية لين تضغط «فهمت»، وبعدها تلقاها في «⚙️ خيارات».'},
  {id:'n117',at:1796900000105,aud:'all',t:'📱 رئيسية مرتبة',d:'الأزرار العلوية صارت داخل «⚙️ خيارات» (ومعها «كيف يشتغل الموقع؟»)، وزر التحديث 🔄 جنبها، والأرقام والاختصارات مرتبة بدون تكرار.'},
  {id:'n116',at:1796900000104,aud:'admin',t:'🧭 فهرس للإعدادات',d:'أعلى صفحة الإعدادات صار فيه أزرار بأسماء الأقسام، تضغط القسم فينفتح ويوديك له على طول.'},
  {id:'n115',at:1796900000103,aud:'admin',t:'🧹 رئيسية أخف',d:'بطاقتا «حجم البيانات المحمّلة» و«بيانات الحسابات المحذوفة» انتقلوا من الرئيسية إلى آخر صفحة «الإعدادات».'},
@@ -1075,6 +1076,11 @@ async function newsPersist(seenSet,snz){
 function howHTML(){
   const steps=['📥 <b>تستلم</b> المهمة لما يوصلك دورك، وتلقاها في «مهامي».','⏱ <b>تنجزها وتسلّمها</b> قبل ما ينتهي وقتها، لأن التأخير ينحسب عليك.','⭐ <b>التقييم:</b> يقيّمك المشرفين. وفي بعض المهام تقيّم اللي قبلك، واللي بعدك يقيّمك.','🏆 <b>الترتيب:</b> تقييمك وتسليمك في الوقت يرفعون مركزك.','💰 <b>الرصيد:</b> تصرفه في المتجر، وتنخصم منه العقوبات.'];
   return `<details class="card"${storeGet('howo')==='1'?' open':''} ontoggle="storeSet('howo',this.open?'1':'0')"><summary><b>❓ كيف يشتغل الموقع؟</b></summary>${steps.map(x=>'<div style="margin-top:8px">'+x+'</div>').join('')}</details>`;
+}
+// الشرح يظهر للعضو في الرئيسية إلى أن يضغط «فهمت»
+function howFirstHTML(){
+  if(!me||me.role!=='member'||storeGet('howseen'+me.id)==='1')return '';
+  return `<div>${howHTML().replace('<details class="card"','<details open class="card"').replace(/ ontoggle="[^"]*"/,'')}<div class="row"><button class="p" onclick="storeSet('howseen${esc(me.id)}','1');this.closest('.row').parentElement.remove()">فهمت ✓</button></div></div>`;
 }
 function newsHomeHTML(){
   if(!me||!newsReady)return '';
@@ -2467,7 +2473,7 @@ function homeAssemble(S,role){
   const lab=HOME_LBL[role],lay=layGet(),fo=lay.fold||{};
   const keys=layApply(Object.keys(lab),lay.home,k=>k);
   const top=layEdit?layPanelHTML(keys,lab):'';
-  return top+annHomeHTML()+pollHomeHTML()+cheerHomeHTML(true)+newsHomeHTML()+keys.map(k=>S[k]?`<div class="hs${(fo[k]===undefined?DEF_CL[k]:fo[k]===1)?' cl':''}" data-hs="${k}">${S[k]}</div>`:'').join('');
+  return top+annHomeHTML()+pollHomeHTML()+cheerHomeHTML(true)+newsHomeHTML()+howFirstHTML()+keys.map(k=>S[k]?`<div class="hs${(fo[k]===undefined?DEF_CL[k]:fo[k]===1)?' cl':''}" data-hs="${k}">${S[k]}</div>`:'').join('');
 }
 document.addEventListener('click',e=>{
   const h=e.target.closest('.fsec>.fh');
