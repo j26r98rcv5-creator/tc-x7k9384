@@ -788,6 +788,7 @@ function onceAlerts(){
 // ===== المميزات الجديدة (aud: member | sup | admin | all) =====
 let newsAll=false,newsDocs=[],newsEd=null,newsReady=false;
 const NEWS=[
+ {id:'n114',at:1796900000102,aud:'all',t:'🏆 كل صفحات الترتيب في مكان واحد',d:'قسم «الترتيب والإنجازات» في «المزيد» صار يعرض الترتيب ولوحة الشرف والتقييمات مع بعض، حتى لو كانت موجودة في الشريط السفلي.'},
  {id:'n113',at:1796900000101,aud:'all',t:'🧭 ترتيب أوضح وشرح للموقع',d:'قسم جديد «الترتيب والإنجازات» في المزيد، وأسماء أوضح للاقتراحات، وتوضيح الفرق بين الرصيد ونقاط الترتيب، وبطاقة «كيف يشتغل الموقع؟» في الرئيسية.'},
  {id:'n112',at:1796900000100,aud:'all',t:'✨ تحسينات في الشكل',d:'خيارات النوافذ صارت أكبر وأسهل في الضغط، والنافذة الطويلة تتمرر، والأسماء والعناوين الطويلة ما تطلع برا البطاقة.'},
  {id:'n111',at:1796900000099,aud:'admin',t:'🏅 أرقام قياسية لشهر التقرير',d:'الأرقام القياسية في التقرير الشهري صارت من تسليمات نفس الشهر فقط: أسرع تسليم، أطول سلسلة، وأعلى نقاط في أسبوع.'},
@@ -2349,7 +2350,7 @@ function moreClose(){const e=document.getElementById('moreSheet');if(e)e.remove(
 function moreToggle(){
   if(document.getElementById('moreSheet'))return moreClose();
   const rest=layNavItems().slice(NAV_MAIN),used=new Set(),nav=document.querySelector('.bnav');if(!nav)return;
-  const g=NAV_GRP.map(([t,ks])=>{const it=rest.filter(x=>ks.includes(x[0]));it.forEach(x=>used.add(x[0]));return [t,it]});
+  const g=NAV_GRP.map(([t,ks])=>{const it=(t.startsWith('🏆')?layNavItems():rest).filter(x=>ks.includes(x[0]));it.forEach(x=>used.add(x[0]));return [t,it]});
   const o=rest.filter(x=>!used.has(x[0]));if(o.length)g.push(['أخرى',o]);
   const tile=([k,ic,l])=>`<button class="mt${tab===k?' on':''}" data-a="tab" data-k="${k}" data-t="${esc(l)}"><i>${ic}</i>${esc(l)}</button>`;
   nav.insertAdjacentHTML('beforebegin',`<div class="msheet" id="moreSheet"><div class="mbk" data-a="moreclose"></div><div class="mbody"><input id="moreQ" placeholder="🔎 ابحث عن قسم" style="width:100%"><div id="moreG">${g.filter(x=>x[1].length).map(([t,it])=>`<div class="mgp"><div class="mg">${t}</div><div class="mgrid">${it.map(tile).join('')}</div></div>`).join('')}</div></div></div>`);
