@@ -964,6 +964,7 @@ function onceAlerts(){
 // ===== المميزات الجديدة (aud: member | sup | admin | all) =====
 let newsAll=false,newsDocs=[],newsEd=null,newsReady=false;
 const NEWS=[
+ {id:'n148',at:1796900000135,aud:'all',t:'🔢 عدد المهام تحت الاسم',d:'في التقرير الشهري يظهر عدد المهام والعامة تحت اسم كل عضو. والمهمة العامة صارت تنحسب بتاريخ تسليمها، في التقرير والإحصائيات.'},
  {id:'n147',at:1796900000134,aud:'all',t:'📋 التقرير الشهري: عدد مهام كل عضو',d:'خيار جديد يعرض لكل عضو عدد المهام والمهام العامة. وصلحنا احتساب أرقام الأسبوع على طرف الشهر، ومن أنجز مهام عامة فقط.'},
  {id:'n146',at:1796900000133,aud:'all',t:'🆕 الجديد يطلع فوق',d:'المميزات الجديدة والإعلانات والتصويتات وباقي الأقسام اللي فيها شيء تطلع فوق عشان تنشاف.'},
  {id:'n145',at:1796900000132,aud:'all',t:'🏠 اللي فيه شيء يطلع فوق',d:'أقسام الرئيسية اللي فيها شيء تطلع فوق تلقائيًا، والفاضية تنزل آخر الصفحة.'},
@@ -3354,7 +3355,7 @@ const diffBadge=t=>{if(!t||!t.diff||cfg.diffOn===false)return '';const d=DIFF.fi
 function statsRange(from,to){
   const m={};
   users.filter(u=>u.role==='member'&&isAct(u)).forEach(u=>{m[u.id]={u,n:0,ok:0,okw:0,r:0,rs:0,rsw:0,oc:0}});
-  (typeof bounties!=='undefined'?bounties:[]).forEach(b=>(b.takers||[]).forEach(k=>{const x=m[k.uid];if(x&&k.state==='paid'&&(+k.paidAt||0)>=from&&(+k.paidAt||0)<to)x.oc++}));
+  (typeof bounties!=='undefined'?bounties:[]).forEach(b=>(b.takers||[]).forEach(k=>{const x=m[k.uid];const at=+k.doneAt||+k.paidAt||0;if(x&&k.state==='paid'&&at>=from&&at<to)x.oc++}));
   histTasks().forEach(t=>(t.history||[]).forEach(e=>{
     const x=m[e.uid];if(!x||e.end<from||e.end>=to)return;
     const dw=(+e.dw>0)?+e.dw:1;
@@ -3454,9 +3455,9 @@ function monthlyReportData(sp){
   const nNote=dn===null?'':dn>0?'▲ '+dn+' عن السابق':dn<0?'▼ '+(-dn)+' عن السابق':'مثل السابق';
   const lNote=dl===null?'':dl>0?'▲ كان '+pltp+'%':dl<0?'▼ كان '+pltp+'%':'مثل السابق';
   const lines=['📦 التسليمات: '+n+' (في الوقت: '+ok+')'+(nNote?' — '+nNote:''),'⏰ نسبة التأخير: '+ltp+'%'+(lNote?' — '+lNote:'')].concat(shown.map(c=>c[0]+' '+c[1]+': '+c[2]));
-  const per=sel.includes('per')?part.filter(x=>x.n||x.oc).sort((a,b)=>(b.n+b.oc)-(a.n+a.oc)).map(x=>({name:shN(x.u.id),n:x.n,oc:x.oc})):[];
-  if(per.length)lines.push('','🔢 عدد مهام كل عضو',...per.map(x=>x.name+': '+x.n+' مهام · '+x.oc+' عامة'));
-  return {per,oc,n,ok,lt,ltp,pltp,top,lines,cards:shown,nNote,lNote,rk:rankMap(top)};
+  const per=sel.includes('per')?part:[];
+  const list=per.length?part:top;
+  return {per:per.length?per:null,oc,n,ok,lt,ltp,pltp,top:list,lines,cards:shown,nNote,lNote,rk:rankMap(list)};
 }
 async function shareMonthlyReport(){
   if(!canShareRank())return toast('مشاركة الترتيب غير متاحة لك');
@@ -3467,11 +3468,11 @@ async function shareMonthlyReport(){
   if(!D.n&&!D.oc)return toast('ما فيه تسليمات في هذا الشهر للتقرير');
   const showPts=staff()&&cfg.shPts!==false,md=['🥇','🥈','🥉'],ttl='تقرير '+monthName(sp)+(sp==='m'?' (حتى الآن)':'');
   if(ch.mode==='txt'){
-    const txt='📋 '+ttl+'\n\n🏆 أفضل الأعضاء\n'+D.top.map(x=>(md[D.rk[x.u.id]-1]||D.rk[x.u.id]+'.')+' '+shN(x.u.id)+(showPts?' — '+x.pts+' نقطة':'')).join('\n')+'\n\n📊 الملخص\n'+D.lines.join('\n');
+    const txt='📋 '+ttl+'\n\n🏆 '+(D.per?'الأعضاء':'أفضل الأعضاء')+'\n'+D.top.map(x=>(md[D.rk[x.u.id]-1]||D.rk[x.u.id]+'.')+' '+shN(x.u.id)+(showPts?' — '+x.pts+' نقطة':'')+(D.per?'\n     المهام: '+x.n+' · العامة: '+x.oc:'')).join('\n')+'\n\n📊 الملخص\n'+D.lines.join('\n');
     try{await navigator.clipboard.writeText(txt);toast('تم نسخ التقرير ✓')}catch(err){const ta=document.createElement('textarea');ta.value=txt;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');toast('تم نسخ التقرير ✓')}catch(e2){toast('تعذّر النسخ')}ta.remove()}
     return;
   }
-  const W=1080,RH=140,HD=380,TL=210,LH=74,CH=190,GR=Math.ceil(D.cards.length/2),PH=D.per.length?90+D.per.length*70:0,H=HD+TL+90+D.top.length*RH+90+GR*CH+PH+170,cv=document.createElement('canvas');cv.width=W;cv.height=H;
+  const W=1080,RH=140,HD=380,TL=210,LH=74,CH=190,GR=Math.ceil(D.cards.length/2),H=HD+TL+90+D.top.length*RH+90+GR*CH+170,cv=document.createElement('canvas');cv.width=W;cv.height=H;
   const c=cv.getContext('2d'),FN='Tahoma,Arial,"Noto Naskh Arabic",sans-serif',col=['#f5c542','#c9d1dc','#d98c4a'];
   const rr=(x,y,w,h,r)=>{c.beginPath();if(c.roundRect)c.roundRect(x,y,w,h,r);else c.rect(x,y,w,h)};
   const bg=c.createLinearGradient(0,0,W,H);bg.addColorStop(0,'#1d2a4d');bg.addColorStop(.55,'#121a33');bg.addColorStop(1,'#0a0f1f');c.fillStyle=bg;c.fillRect(0,0,W,H);
@@ -3494,7 +3495,7 @@ async function shareMonthlyReport(){
     c.fillStyle='#8fa0c6';c.font='bold 26px '+FN;c.fillText(t[4],x+tw/2,y+156)});
   // أفضل الأعضاء
   let y0=HD+TL+10;
-  c.textAlign='right';c.fillStyle='#f5c542';c.font='bold 44px '+FN;c.fillText('🏆 أفضل الأعضاء',W-60,y0+30);
+  c.textAlign='right';c.fillStyle='#f5c542';c.font='bold 44px '+FN;c.fillText('🏆 '+(D.per?'الأعضاء':'أفضل الأعضاء'),W-60,y0+30);
   y0+=70;
   D.top.forEach((x,k)=>{
     const y=y0+k*RH,h=RH-22,r=D.rk[x.u.id],cc=col[r-1]||'#6b7ba3',top3=r<=3,cy=y+h/2;
@@ -3503,7 +3504,8 @@ async function shareMonthlyReport(){
     c.fillStyle=top3?'#1a1a1a':'#fff';c.textAlign='center';c.font='bold 42px '+FN;c.fillText(String(r),W-118,cy+2);
     let nmx=shN(x.u.id);c.font='bold 44px '+FN;c.textAlign='right';c.fillStyle='#fff';
     const mw=showPts?560:780;while(nmx.length>1&&c.measureText(nmx).width>mw)nmx=nmx.slice(0,-1);
-    c.fillText(nmx,W-190,cy+2);
+    c.fillText(nmx,W-190,D.per?cy-20:cy+2);
+    if(D.per){c.fillStyle='#cdd8f0';c.font='bold 28px '+FN;c.fillText('المهام: '+x.n+' · العامة: '+x.oc,W-190,cy+28)}
     if(showPts){const pt=x.pts+' نقطة';c.font='bold 36px '+FN;const bw=c.measureText(pt).width+50;
       rr(84,cy-30,bw,60,30);c.fillStyle=top3?cc+'33':'rgba(255,255,255,0.08)';c.fill();
       c.textAlign='center';c.fillStyle=top3?cc:'#cdd8f0';c.fillText(pt,84+bw/2,cy+2)}
@@ -3521,14 +3523,7 @@ async function shareMonthlyReport(){
     let size=40,ls;do{c.font='bold '+size+'px '+FN;ls=wrapTxt(cd[2],w-40);size-=2}while(ls.length>2&&size>22);
     c.fillStyle='#fff';ls.slice(0,2).forEach((l,i)=>c.fillText(l,mid,y+(ls.length>1?92+i*44:108),w-40));
   });
-  if(D.per.length){
-    const py=y1+GR*CH;c.textAlign='right';c.fillStyle='#f5c542';c.font='bold 44px '+FN;c.fillText('🔢 عدد مهام كل عضو',W-60,py+30);
-    D.per.forEach((x,i)=>{const y=py+80+i*70;
-      rr(48,y,W-96,60,18);c.fillStyle='rgba(255,255,255,0.07)';c.fill();
-      c.textAlign='right';c.fillStyle='#fff';c.font='bold 34px '+FN;c.fillText(x.name,W-80,y+31,520);
-      c.textAlign='left';c.fillStyle='#cdd8f0';c.font='bold 30px '+FN;c.fillText(x.n+' مهام · '+x.oc+' عامة',80,y+31)});
-  }
-  const fy=y1+GR*CH+PH+10;
+  const fy=y1+GR*CH+10;
   c.fillStyle=dv;c.fillRect(140,fy,W-280,2);
   c.textAlign='center';c.fillStyle='#8fa0c6';c.font='bold 32px '+FN;c.fillText(document.title||'',W/2,fy+52);
   c.fillStyle='#5f7096';c.font='26px '+FN;c.fillText('✨ شكرًا لكل من التزم، وشهر جديد أقوى',W/2,fy+100);
