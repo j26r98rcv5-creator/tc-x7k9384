@@ -383,6 +383,14 @@ function dutyChecks(d){
   const row=c=>`<div class="dck"><div class="top"><b><span class="dst">${'★'.repeat(c.stars)}<i>${'★'.repeat(5-c.stars)}</i></span> ${c.stars} من 5 · ${dutyWord(c.stars)}</b>${dutyCanEd(c)?`<button data-dt="edit" data-id="${d.id}" data-q="${c.at}">${dutyEd===c.at?'✖':'✏️ تعديل'}</button>`:''}</div><div class="mu">المسؤول: ${esc(nm(c.uid))}</div><div class="mu">قيّمه: ${c.by?esc(nm(c.by)):'—'} · ${when(c.at)}</div>${dutyEd===c.at&&dutyCanEd(c)?`<div class="row">${[1,2,3,4,5].map(n=>`<button data-dt="set" data-id="${d.id}" data-q="${c.at}" data-n="${n}">${n}★</button>`).join('')}<button class="d" data-dt="rm" data-id="${d.id}" data-q="${c.at}">🗑 حذف</button></div>`:''}</div>`;
   return `<details style="margin-top:8px"${dutyShow[d.id]?' open':''} ontoggle="dutyShow['${esc(d.id)}']=this.open"><summary><b>🗒 التقييمات السابقة (${l.length})</b></summary>${l.map(row).join('')}</details>`;
 }
+function dutyLog(d){
+  const l=(d.reqs||[]).slice(-15).reverse();
+  if(!l.length)return '';
+  const k=d.id+'_r';
+  const row=q=>{const st=q.okAt?(dutyLate(q)?['rd','⏰ انعمل متأخر']:['ok','✅ في الوقت']):q.doneAt?['wr','⏸ بانتظار الاعتماد']:dutyLate(q)?['rd','❌ ما انعمل']:['wr','🧹 مطلوب'];
+    return `<div class="dck"><div class="top"><b class="${st[0]}">${st[1]}</b></div><div class="mu">المسؤول: ${esc(nm(q.uid))}</div><div class="mu">الطلب: ${when(q.at)}${q.by?' · من '+esc(nm(q.by)):''}</div><div class="mu">المهلة إلى: ${when(q.due)}</div>${q.doneAt?`<div class="mu">«تم»: ${when(q.doneAt)} · بعد ${dur(q.doneAt-q.at)}</div>`:''}${q.okAt?`<div class="mu">الاعتماد: ${when(q.okAt)}${q.okBy?' · '+esc(nm(q.okBy)):''}</div>`:''}${q.rej?`<div class="rd">انرفض ${q.rej} مرة</div>`:''}</div>`};
+  return `<details style="margin-top:8px"${dutyShow[k]?' open':''} ontoggle="dutyShow['${esc(k)}']=this.open"><summary><b>🧹 سجل طلبات التنظيف (${l.length})</b></summary>${l.map(row).join('')}</details>`;
+}
 // دقائق المهلة المتبقية بين وقتين (بدون ساعات الليل)
 function dutyLeft(a,b){let n=0;for(let x=a+6e4;x<=b;x+=6e4){const h=new Date(x).getHours();if(h>=6&&h<22)n++}return n}
 function dutyHTML(){
@@ -393,7 +401,7 @@ function dutyHTML(){
     const reqs=(d.reqs||[]).filter(q=>!q.okAt).map(q=>`<div class="st"><span class="${dutyLate(q)?'rd':'wr'}">${q.doneAt?'⏸ الوقت متوقف · بانتظار الاعتماد'+(q.doneAt>q.due?' (سُلّم متأخر)':''):dutyLate(q)?'متأخر':'مطلوب قبل '+when(q.due)}</span>${!q.doneAt&&q.uid===me.id?`<button class="p" data-dt="done" data-id="${d.id}" data-q="${q.at}">تم ✓</button>`:''}${q.doneAt&&st?`<button class="p" data-dt="ok" data-id="${d.id}" data-q="${q.at}">اعتماد</button><button data-dt="back" data-id="${d.id}" data-q="${q.at}">رجّعه</button>`:''}</div>`).join('');
     const tools=st?`<div class="row" style="margin-top:8px"><button data-dt="req" data-id="${d.id}">🧹 يحتاج تنظيف</button></div><div class="row"><span>تقييم المكان:</span>${[1,2,3,4,5].map(n=>`<button data-dt="check" data-id="${d.id}" data-n="${n}">${n}★</button>`).join('')}</div>${can('tdelete')?`<button class="d" data-dt="del" data-id="${d.id}">حذف</button>`:''}`:'';
     const extra=st?dutyChecks(d)+(can('tcreate')?`<div class="row"><button data-dt="hours" data-id="${d.id}">⏱ تغيير المهلة</button></div>`:''):'';
-    return `<div class="card"><div class="top"><b>📍 ${esc(d.title)}</b><span class="badge">${mine?'عليك هذا الأسبوع':esc(nm(s.uid))}</span></div><div class="mu">المهلة ${d.hours} ساعة · هذا الأسبوع: ${s.n} طلب، ${s.late} تأخير، ${s.checks} فحص${s.v===null?'':' · النتيجة '+s.v}</div>${last.v===null?'':`<div class="mu">الأسبوع الماضي: ${esc(nm(last.uid))} — ${last.v} من 5</div>`}${reqs}${tools}${extra}</div>`;
+    return `<div class="card"><div class="top"><b>📍 ${esc(d.title)}</b><span class="badge">${mine?'عليك هذا الأسبوع':esc(nm(s.uid))}</span></div><div class="mu">المهلة ${d.hours} ساعة · هذا الأسبوع: ${s.n} طلب، ${s.late} تأخير، ${s.checks} فحص${s.v===null?'':' · النتيجة '+s.v}</div>${last.v===null?'':`<div class="mu">الأسبوع الماضي: ${esc(nm(last.uid))} — ${last.v} من 5</div>`}${reqs}${tools}${extra}${dutyLog(d)}</div>`;
   };
   const opts=v=>'<option value="">—</option>'+users.filter(u=>u.role==='member'&&isAct(u)).map(u=>`<option value="${esc(u.id)}"${u.id===v?' selected':''}>${esc(nm(u.id))}</option>`).join('');
   const inp=(k,attr)=>`${attr} value="${esc(dutyD[k])}" oninput="dutyD.${k}=this.value"`;
@@ -428,8 +436,8 @@ document.addEventListener('click',async e=>{
       if((d.reqs||[]).some(q=>!q.okAt&&q.uid===uid))return toast('فيه طلب مفتوح على هذا المكان');
       await up(c=>({reqs:[...(c.reqs||[]),{at:now,uid,due:dutyDue(now,c.hours),by:me.id}].slice(-300)}));push(uid);
     }
-    else if(a==='ok')await up(c=>({reqs:c.reqs.map(q=>q.at===qat?{...q,okAt:now}:q)}));
-    else if(a==='back')await up(c=>({reqs:c.reqs.map(q=>q.at===qat?{...q,doneAt:0,due:q.doneAt&&q.doneAt<=q.due?dutyDue(now,dutyLeft(q.doneAt,q.due)/60):q.due}:q)}));
+    else if(a==='ok')await up(c=>({reqs:c.reqs.map(q=>q.at===qat?{...q,okAt:now,okBy:me.id}:q)}));
+    else if(a==='back')await up(c=>({reqs:c.reqs.map(q=>q.at===qat?{...q,doneAt:0,rej:(q.rej||0)+1,due:q.doneAt&&q.doneAt<=q.due?dutyDue(now,dutyLeft(q.doneAt,q.due)/60):q.due}:q)}));
     else if(a==='check')await up(c=>({checks:[...(c.checks||[]),{at:now,uid:dutyOwner(d,dutyWk()),stars:+b.dataset.n,by:me.id}].slice(-300)}));
     else if(a==='set'||a==='rm'){
       const c=(d.checks||[]).find(x=>x.at===qat);if(!c||!dutyCanEd(c))return;
@@ -924,6 +932,7 @@ function onceAlerts(){
 // ===== المميزات الجديدة (aud: member | sup | admin | all) =====
 let newsAll=false,newsDocs=[],newsEd=null,newsReady=false;
 const NEWS=[
+ {id:'n130',at:1796900000117,aud:'all',t:'🧹 سجل طلبات التنظيف',d:'تحت كل مكان سجل مطوي بآخر الطلبات وحالتها ومتى انعملت ومن اعتمدها.'},
  {id:'n129',at:1796900000116,aud:'all',t:'⏸ الوقت يتوقف عند «تم»',d:'بعد «تم» يتوقف وقت المهلة لين يعتمد المشرف أو يرفض، وعند الرفض يرجع لك الوقت الباقي. والتقييمات السابقة صارت مطوية وأوضح.'},
  {id:'n128',at:1796900000115,aud:'admin',t:'🔔 إشعار المتجر باختيارك',d:'عند زيادة كمية منتج أو تجديد مدته تختار: حفظ مع إشعار للأعضاء أو بدون.'},
  {id:'n127',at:1796900000114,aud:'all',t:'🔕 إشعارات المتجر أخف',d:'العضو الجديد ما تجيه إشعارات العروض القديمة، والعروض الجديدة تنجمع في إشعار واحد، وتغيّر الكمية ما يعيد الإشعار.'},
