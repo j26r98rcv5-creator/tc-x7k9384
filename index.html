@@ -156,6 +156,9 @@ button.sr:active{background:color-mix(in srgb,var(--ac) 10%,transparent)}
 .card,.al,.sum .sr{overflow-wrap:anywhere}
 .badge{overflow-wrap:normal}
 .top>b{flex:1;min-width:0}
+.setg{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin-top:8px}
+.setg button{font-size:13.5px;line-height:1.35}
+.fsec,#settings>*{scroll-margin-top:12px}
 </style>
 </head>
 <body>
@@ -788,6 +791,7 @@ function onceAlerts(){
 // ===== المميزات الجديدة (aud: member | sup | admin | all) =====
 let newsAll=false,newsDocs=[],newsEd=null,newsReady=false;
 const NEWS=[
+ {id:'n116',at:1796900000104,aud:'admin',t:'🧭 فهرس للإعدادات',d:'أعلى صفحة الإعدادات صار فيه أزرار بأسماء الأقسام، تضغط القسم فينفتح ويوديك له على طول.'},
  {id:'n115',at:1796900000103,aud:'admin',t:'🧹 رئيسية أخف',d:'بطاقتا «حجم البيانات المحمّلة» و«بيانات الحسابات المحذوفة» انتقلوا من الرئيسية إلى آخر صفحة «الإعدادات».'},
  {id:'n114',at:1796900000102,aud:'all',t:'🏆 كل صفحات الترتيب في مكان واحد',d:'قسم «الترتيب والإنجازات» في «المزيد» صار يعرض الترتيب ولوحة الشرف والتقييمات مع بعض، حتى لو كانت موجودة في الشريط السفلي.'},
  {id:'n113',at:1796900000101,aud:'all',t:'🧭 ترتيب أوضح وشرح للموقع',d:'قسم جديد «الترتيب والإنجازات» في المزيد، وأسماء أوضح للاقتراحات، وتوضيح الفرق بين الرصيد ونقاط الترتيب، وبطاقة «كيف يشتغل الموقع؟» في الرئيسية.'},
@@ -2357,8 +2361,33 @@ function moreToggle(){
   nav.insertAdjacentHTML('beforebegin',`<div class="msheet" id="moreSheet"><div class="mbk" data-a="moreclose"></div><div class="mbody"><input id="moreQ" placeholder="🔎 ابحث عن قسم" style="width:100%"><div id="moreG">${g.filter(x=>x[1].length).map(([t,it])=>`<div class="mgp"><div class="mg">${t}</div><div class="mgrid">${it.map(tile).join('')}</div></div>`).join('')}</div></div></div>`);
 }
 const setSt={};let setQ='';
+// فهرس سريع أعلى الإعدادات
+function setItems(box){
+  const main=box.closest('.fsec'),out=[];
+  [...box.children].forEach(c=>{const h=c.querySelector(':scope>h3,:scope>summary>b');if(h)out.push({el:c,t:h.textContent.trim()})});
+  if(main)[...main.parentElement.children].forEach(f=>{if(f!==main&&f.classList.contains('fsec')){const h=f.querySelector(':scope>.fh>span');if(h)out.push({el:f,t:h.textContent.trim()})}});
+  return out;
+}
+function setIndex(box){
+  const main=box.closest('.fsec');if(!main)return;
+  let w=document.getElementById('setIdx');
+  if(!w){main.insertAdjacentHTML('beforebegin','<div id="setIdx" class="card"></div>');w=document.getElementById('setIdx')}
+  const html='<b>🧭 اختر القسم</b><div class="setg">'+setItems(box).map((x,i)=>'<button data-si="'+i+'">'+esc(x.t.replace(/\s*\((للمالك|الافتراضي)[^)]*\)?/,''))+'</button>').join('')+'</div>';
+  if(w.dataset.h!==html){w.dataset.h=html;w.innerHTML=html}
+}
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-si]');if(!b)return;
+  const box=document.getElementById('settings');if(!box)return;
+  setQ='';settingsEnhance();
+  const x=setItems(box)[+b.dataset.si];if(!x)return;
+  const open=f=>{if(f&&f.classList.contains('cl'))f.querySelector(':scope>.fh').click()};
+  if(box.contains(x.el)){open(box.closest('.fsec'));if(x.el.tagName==='DETAILS')x.el.open=true;else{setSt[x.t]=true;x.el.classList.remove('scl')}}
+  else open(x.el);
+  x.el.scrollIntoView({behavior:'smooth',block:'start'});
+});
 function settingsEnhance(){
   const box=document.getElementById('settings');if(!box)return;
+  setIndex(box);
   if(!document.getElementById('setSearch'))box.insertAdjacentHTML('beforebegin','<input id="setSearch" placeholder="🔎 ابحث في الإعدادات" style="width:100%;margin-bottom:10px">');
   const inp=document.getElementById('setSearch');if(inp.value!==setQ)inp.value=setQ;const q=setQ.trim();
   [...box.children].forEach(c=>{if(!c.classList||!c.classList.contains('card'))return;const h=c.querySelector(':scope>h3');if(!h)return;
