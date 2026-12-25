@@ -964,6 +964,8 @@ function onceAlerts(){
 // ===== المميزات الجديدة (aud: member | sup | admin | all) =====
 let newsAll=false,newsDocs=[],newsEd=null,newsReady=false;
 const NEWS=[
+ {id:'n150',at:1796900000137,aud:'admin',t:'🔥 أرقام تهنئة السلسلة صارت بيدك',d:'تهنئة التسليمات المتتالية صارت عند 10 و25 و50 و100 و150 و200. وتقدر تعدلها من «الإعدادات» ← «🏅 الأرقام القياسية وجدار التهاني».'},
+ {id:'n149',at:1796900000136,aud:'all',t:'🔥 بطاقة وحدة بدل بطاقتين',d:'إذا أكملت سلسلة تسليمات وكسرت فيها الرقم القياسي بنفس الوقت، تطلع لك تهنئة وحدة في جدار التهاني تجمع الاثنين.'},
  {id:'n148',at:1796900000135,aud:'all',t:'🔢 عدد المهام تحت الاسم',d:'في التقرير الشهري يظهر عدد المهام والعامة تحت اسم كل عضو. والمهمة العامة صارت تنحسب بتاريخ تسليمها، في التقرير والإحصائيات.'},
  {id:'n147',at:1796900000134,aud:'all',t:'📋 التقرير الشهري: عدد مهام كل عضو',d:'خيار جديد يعرض لكل عضو عدد المهام والمهام العامة. وصلحنا احتساب أرقام الأسبوع على طرف الشهر، ومن أنجز مهام عامة فقط.'},
  {id:'n146',at:1796900000133,aud:'all',t:'🆕 الجديد يطلع فوق',d:'المميزات الجديدة والإعلانات والتصويتات وباقي الأقسام اللي فيها شيء تطلع فوق عشان تنشاف.'},
@@ -2147,7 +2149,10 @@ const lvBadge=uid=>{if(!lvShow(uid))return '';const x=lvInfo(uid).lv;return ` <s
 
 // ===== الأرقام القياسية + جدار التهاني =====
 let cheers=[],chrAt=0,chrBusy=false;
-const CHR_ST=[5,10,15,20,30,50,75,100,150,200];
+const CHR_ST=[10,25,50,100,150,200];
+// أرقام تهنئة السلسلة: المالك يعدلها من الإعدادات (تقبل الأرقام العربية)
+function chrNums(v){const t=String(v||'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d));return [...new Set((t.match(/\d+/g)||[]).map(Number).filter(x=>x>0))].sort((a,b)=>a-b)}
+const chrSteps=()=>{const l=chrNums(cfg.stSteps);return l.length?l:CHR_ST};
 const recDefs={fast:{i:'⚡',l:'أسرع تسليم'},streak:{i:'🔥',l:'أطول سلسلة تسليمات في الوقت'},pts:{i:'⭐',l:'أعلى نقاط ترتيب في أسبوع'}};
 const cheerOn=()=>cfg.cheerOn!==false;
 function lvIdx(uid){const p=lvPts(uid),l=lvList();let i=0;l.forEach((x,k)=>{if(p>=x.m)i=k});return i}
@@ -2156,9 +2161,20 @@ function recTxt(k,r){
   if(k==='streak')return (+r.v||0)+' تسليم متتالي في الوقت';
   return (+r.v||0)+' نقطة ترتيب في أسبوع واحد';
 }
+// لو «أكمل N تسليمات» و«كسر رقم أطول سلسلة» طلعوا مع بعض لنفس العضو، تنعرض بطاقة وحدة
+function cheerMerge(list){
+  const ids=c=>c.uids||[c.uid],drop=new Set(),comb={};
+  list.forEach(r=>{
+    if(r.type!=='record'||r.rk!=='streak'||ids(r).length!==1)return;
+    const s=list.find(x=>x.type==='streak'&&!drop.has(x.id)&&ids(x).length===1&&ids(x)[0]===ids(r)[0]&&(+x.n||0)===(+r.v||0)&&Math.abs((+x.at||0)-(+r.at||0))<10*6e4);
+    if(s){drop.add(s.id);comb[r.id]={...r,both:true,react:{...(s.react||{}),...(r.react||{})}}}
+  });
+  return list.filter(c=>!drop.has(c.id)).map(c=>comb[c.id]||c);
+}
 function cheerInfo(c){
   const n=(c.uids||[c.uid]).filter(id=>U(id)).map(id=>nm(id)).join(' و ');
   if(c.type==='level')return {i:c.e||'🏅',t:n+' وصل إلى مستوى «'+(c.ln||'')+'»'};
+  if(c.both)return {i:'🔥',t:n+' أكمل '+(+c.v||0)+' تسليمات متتالية في الوقت وكسر الرقم القياسي'};
   if(c.type==='streak')return {i:'🔥',t:n+' أكمل '+(+c.n||0)+' تسليمات متتالية في الوقت'};
   if(c.type==='record'){const d=recDefs[c.rk]||{i:'🏅',l:'رقم قياسي'};return {i:d.i,t:n+' كسر الرقم القياسي: '+d.l,s:recTxt(c.rk,c)}}
   return {i:'🎉',t:n};
@@ -2184,7 +2200,7 @@ function cheerHot(c){
 }
 function cheerHomeHTML(hot){
   if(!me||!cheerOn())return '';
-  const l=cheers.filter(c=>Date.now()-(+c.at||0)<14*864e5&&canSeeCheer(c)&&cheerHot(c)===!!hot).slice(0,6);
+  const l=cheerMerge(cheers).filter(c=>Date.now()-(+c.at||0)<14*864e5&&canSeeCheer(c)&&cheerHot(c)===!!hot).slice(0,6);
   if(!l.length)return '';
   const rows=l.map(c=>{
     const x=cheerInfo(c),mine=(c.uids||[c.uid]).includes(me.id),r=c.react||{},my=r[me.id]||'',cnt=e=>Object.values(r).filter(v=>v===e).length;
@@ -2225,6 +2241,7 @@ function cheerCfgHTML(){
   const tg=(l,k,on)=>`<div class="mu" style="margin-top:8px">${l}</div><div class="tabs" style="margin:6px 0 4px"><button class="${on?'on':''}" data-a="cfg" data-k="${k}" data-v="1">مفعّل</button><button class="${!on?'on':''}" data-a="cfg" data-k="${k}" data-v="0">معطّل</button></div>`;
   return `<div class="card"><h3>🏅 الأرقام القياسية وجدار التهاني (للمالك)</h3><div class="mu">تتحدث تلقائيًا لما يفتح الموقع المالك أو أي مشرف.</div>`+
     tg('🎉 جدار التهاني (بطاقات الرئيسية والتفاعل)','cheerOn',cheerOn())+
+`<div class="mu" style="margin-top:8px">🔥 أرقام تهنئة التسليمات المتتالية (افصل بينها بفاصلة)</div><input data-ststeps="1" value="${chrSteps().join('، ')}" style="width:100%">`+
     tg('🔔 إشعار تهنئة لصاحب الرقم القياسي لما ينكسر','recPush',cfg.recPush!==false)+recExHTML()+`</div>`;
 }
 const recExSet=()=>new Set(Array.isArray(cfg.recExcl)?cfg.recExcl:[]);
@@ -2278,10 +2295,10 @@ async function runCheers(){
       const got=await db.tx('cfg/main',c=>{const s=c&&c.lvSeen?c.lvSeen[u.id]:undefined;prev=s;return s!==undefined&&s>=idx?null:{['lvSeen.'+u.id]:idx}});
       if(got&&prev!==undefined&&cheerOn()){const x=lvList()[idx];if(x)await cheerAdd('lv_'+u.id+'_'+idx,{type:'level',uid:u.id,e:x.e,ln:x.n})}
     }
-    // 2) محطات سلسلة التسليمات في الوقت (5، 10، 15...)
+    // 2) محطات سلسلة التسليمات في الوقت (حسب أرقام الإعدادات)
     const ST=recStreaks();
     for(const u of mem){
-      const s=ST[u.id]||{cur:0};let ms=0;CHR_ST.forEach(x=>{if(s.cur>=x)ms=x});
+      const s=ST[u.id]||{cur:0};let ms=0;chrSteps().forEach(x=>{if(s.cur>=x)ms=x});
       const m=(cfg.stSeen||{})[u.id];
       if(m!==undefined&&ms===m)continue;
       let prev;
@@ -5238,7 +5255,7 @@ document.addEventListener('click',async e=>{
     else if(a==='per'){per=d.k;if(d.go){tab=d.go}}
     else if(a==='rkhide'){storeSet(d.k,'1')}
     else if(a==='cheer'){
-      const c=cheers.find(x=>x.id===d.id);if(!c||!me||!['🎉','👏'].includes(d.e))return;
+      const c=cheerMerge(cheers).find(x=>x.id===d.id);if(!c||!me||!['🎉','👏'].includes(d.e))return;
       if((c.uids||[c.uid]).includes(me.id))return;
       const cur=(c.react||{})[me.id]||'';
       chrMark(c.id);
@@ -6377,7 +6394,8 @@ document.addEventListener('change',async e=>{
     }
     if(ds.lim&&me&&me.role==='admin'){const u=U(ds.lim);if(u)await db.doc('users/'+u.id).update({perms:{...(u.perms||{}),ptsMax:Math.max(0,r2(+t.value||0))}})}
     else if(ds.chg&&me&&me.role==='admin'){const [cu,ck]=ds.chg.split('|');if(cu&&(ck==='w'||ck==='m'))await db.doc('cfg/main').set({chalUG:{[cu]:{[ck]:Math.max(0,r2(+t.value||0))}}},{merge:true})}
-    else if(ds.cfgn&&me&&me.role==='admin')await db.doc('cfg/main').set({[ds.cfgn]:Math.max(0,r2(+t.value||0))},{merge:true});
+    else if(ds.ststeps&&me&&me.role==='admin')await db.doc('cfg/main').set({stSteps:chrNums(t.value).join(',')},{merge:true});
+  else if(ds.cfgn&&me&&me.role==='admin')await db.doc('cfg/main').set({[ds.cfgn]:Math.max(0,r2(+t.value||0))},{merge:true});
     else if(t.id==='impf'&&t.files&&t.files[0]){const txt=await t.files[0].text();t.value='';await doImport(txt)}
     else if(ds.dcn!==undefined){draftCrits[+ds.dcn].name=t.value.slice(0,60);}
     else if(ds.dcs!==undefined){draftCrits[+ds.dcs].scope=t.value;if(t.value!=='custom')draftCrits[+ds.dcs].users=[];renderDraftCrits();}
