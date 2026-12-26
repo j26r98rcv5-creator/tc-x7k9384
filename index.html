@@ -1558,8 +1558,10 @@ function check(){
 }
 
 function colorPickHTML(){return (!window.clrOpen?'':'<div class="clr"><span class="mu">اختر لونك:</span>'+[['','أخضر','#3f6b61'],['blue','أزرق','#3d628c'],['purple','بنفسجي','#665591'],['pink','وردي','#945470'],['brown','بني','#85603f'],['gray','رمادي','#565d66']].map(([k,n,c])=>{const on=(me.color||'')===k;return `<button type="button" data-color="${k}" aria-label="${n}" title="${n}" class="${on?'on':''}" style="background:${c}">${on?'✓':''}</button>`}).join('')+'</div>')}
-document.addEventListener('click',e=>{if(!e.target.closest('[data-clrtog]'))return;window.clrOpen=!window.clrOpen;render()});
-document.addEventListener('click',async e=>{const b=e.target.closest('[data-color]');if(!b||!me)return;const c=b.dataset.color;me.color=c;render();try{await db.doc('users/'+me.id).update({color:c})}catch(err){toast('تعذّر حفظ اللون')}});
+// الشريط العلوي ما يُعاد رسمه مع render، فنحدّث لوحة الألوان مباشرة
+function colorPickDraw(){const hd=document.querySelector('header.hd');if(!hd)return;const old=hd.querySelector('.clr'),h=colorPickHTML(),t=hd.querySelector('[data-clrtog]');if(old)old.remove();const m=hd.querySelector('.hmenu');if(h&&m)m.insertAdjacentHTML('beforebegin',h);if(t)t.setAttribute('aria-expanded',!!window.clrOpen)}
+document.addEventListener('click',e=>{if(!e.target.closest('[data-clrtog]'))return;window.clrOpen=!window.clrOpen;colorPickDraw()});
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-color]');if(!b||!me)return;const c=b.dataset.color;me.color=c;document.documentElement.dataset.ac=c;colorPickDraw();try{await db.doc('users/'+me.id).update({color:c})}catch(err){toast('تعذّر حفظ اللون')}});
 function render(){
   document.documentElement.dataset.ac=(me&&me.color)||'';
   const v=!(ready.u&&ready.t)?'load':!users.length?(storeGet('ownerSet')==='1'||!usersSrv?'noconn':'setup'):!me?'login'+lmode+(maintOn()?'M|'+maintMsg():''):maintBlock()?'maint|'+maintMsg():me.role+tab+(me.role==='sup'?JSON.stringify(me.perms||{}):'')+(me.role==='member'?JSON.stringify([me.mp||0,cfg.mp||0]):'')+'_'+(showRealNames?1:0);
