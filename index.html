@@ -192,6 +192,23 @@ h2.foldbtn{font-size:18px;font-weight:700;padding:14px 16px;margin:22px 0 10px;b
 /* عنصر (عضو): سطر هادي بدون لون */
 .fsec[data-fk^="pbal_"]>div.fh,.fsec[data-fk^="mem_"]>div.fh,.fsec[data-fk^="penm_"]>div.fh{font-size:14.5px;font-weight:500;padding:9px 12px;margin:0 8px 6px;border-inline-start-width:1px;border-inline-start-color:var(--bd)}
 .foldbtn .fch,.foldbtn>span:last-child{color:var(--mu)}
+/* ألوان الحساب */
+:root[data-ac="blue"]{--ac:#3d628c}
+@media (prefers-color-scheme:dark){:root[data-ac="blue"]:not([data-theme="light"]){--ac:#8fb4dc}}
+:root[data-theme="dark"][data-ac="blue"]{--ac:#8fb4dc}
+:root[data-ac="purple"]{--ac:#665591}
+@media (prefers-color-scheme:dark){:root[data-ac="purple"]:not([data-theme="light"]){--ac:#b7a6de}}
+:root[data-theme="dark"][data-ac="purple"]{--ac:#b7a6de}
+:root[data-ac="pink"]{--ac:#945470}
+@media (prefers-color-scheme:dark){:root[data-ac="pink"]:not([data-theme="light"]){--ac:#dda0bb}}
+:root[data-theme="dark"][data-ac="pink"]{--ac:#dda0bb}
+:root[data-ac="brown"]{--ac:#85603f}
+@media (prefers-color-scheme:dark){:root[data-ac="brown"]:not([data-theme="light"]){--ac:#d2ac88}}
+:root[data-theme="dark"][data-ac="brown"]{--ac:#d2ac88}
+:root[data-ac="gray"]{--ac:#565d66}
+@media (prefers-color-scheme:dark){:root[data-ac="gray"]:not([data-theme="light"]){--ac:#b3bac4}}
+:root[data-theme="dark"][data-ac="gray"]{--ac:#b3bac4}
+.clr{width:100%;display:flex;flex-wrap:wrap;gap:8px;align-items:center}.clr button{width:40px;height:40px;padding:0;border-radius:50%;border:3px solid var(--card);color:#fff;font-weight:700}.clr button.on{outline:2px solid var(--tx)}
 </style>
 </head>
 <body>
@@ -978,6 +995,7 @@ function onceAlerts(){
 // ===== المميزات الجديدة (aud: member | sup | admin | all) =====
 let newsAll=false,newsDocs=[],newsEd=null,newsReady=false;
 const NEWS=[
+ {id:'n157',at:1796900000144,aud:'all',t:'🎨 اختر لونك',d:'من أيقونة 🎨 فوق تختار لون الموقع لحسابك: أخضر، أزرق، بنفسجي، وردي، بني أو رمادي.'},
  {id:'n156',at:1796900000143,aud:'all',t:'🎨 ألوان أهدأ وعناوين أوضح',d:'خففنا الألوان، وصار العنوان الرئيسي أكبر، والفرعي أصغر بخط جانبي، والعناصر داخله أسطر هادية.'},
  {id:'n155',at:1796900000142,aud:'admin',t:'🗂 ترتيب الأعضاء والعقوبات',d:'كل عضو في قسم الأعضاء وقسم العقوبات صار في سطر واحد، اضغط على اسمه عشان تشوف تفاصيله وأزراره.'},
  {id:'n154',at:1796900000141,aud:'admin',t:'🗂 ترتيب قسم الأرصدة',d:'إعدادات النقاط صارت مقسمة لأقسام واضحة تفتح وتقفل، وأرصدة الأعضاء مرتبة من الأعلى، واضغط على اسم العضو عشان تضيف أو تخصم.'},
@@ -1539,7 +1557,11 @@ function check(){
   });
 }
 
+function colorPickHTML(){return (!window.clrOpen?'':'<div class="clr"><span class="mu">اختر لونك:</span>'+[['','أخضر','#3f6b61'],['blue','أزرق','#3d628c'],['purple','بنفسجي','#665591'],['pink','وردي','#945470'],['brown','بني','#85603f'],['gray','رمادي','#565d66']].map(([k,n,c])=>{const on=(me.color||'')===k;return `<button type="button" data-color="${k}" aria-label="${n}" title="${n}" class="${on?'on':''}" style="background:${c}">${on?'✓':''}</button>`}).join('')+'</div>')}
+document.addEventListener('click',e=>{if(!e.target.closest('[data-clrtog]'))return;window.clrOpen=!window.clrOpen;render()});
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-color]');if(!b||!me)return;const c=b.dataset.color;me.color=c;render();try{await db.doc('users/'+me.id).update({color:c})}catch(err){toast('تعذّر حفظ اللون')}});
 function render(){
+  document.documentElement.dataset.ac=(me&&me.color)||'';
   const v=!(ready.u&&ready.t)?'load':!users.length?(storeGet('ownerSet')==='1'||!usersSrv?'noconn':'setup'):!me?'login'+lmode+(maintOn()?'M|'+maintMsg():''):maintBlock()?'maint|'+maintMsg():me.role+tab+(me.role==='sup'?JSON.stringify(me.perms||{}):'')+(me.role==='member'?JSON.stringify([me.mp||0,cfg.mp||0]):'')+'_'+(showRealNames?1:0);
   if(v!==view){view=v;shell(v);if(v.startsWith('login')&&maintOn()){const ap=$('#app');if(ap)ap.insertAdjacentHTML('afterbegin',maintLoginBanner())}}
   if(me&&!maintBlock()){ensureAudit();ensureFb();picks();lists();check();foldify();settingsEnhance()}
@@ -2819,7 +2841,7 @@ function shell(v){
     : '';
   const nickLabel = me.role==='member' ? ` · اللقب: ${esc(me.nickname||me.name)}` : '';
   const hmHome=tab==='home'?'<button data-a="layedit">🔀 ترتيب الرئيسية والشريط</button><button data-a="newsall">🆕 المميزات</button>':'';
-  const head=`<header class="hd${window.hmOpen?' open':''}"><div><h1>${brandHead()}${esc(brandName())}</h1><span class="mu">${esc(me.name)}${nickLabel} · ${role}</span></div><div class="hbtns"><button data-a="refreshApp" aria-label="تحديث التطبيق">🔄</button><button onclick="window.hmOpen=!window.hmOpen;this.closest('header').classList.toggle('open',window.hmOpen)">⚙️ خيارات</button></div><div class="hmenu">${nameToggleBtn}${window.Notification&&Notification.permission!=='granted'?'<button data-a="notif">🔔 تفعيل الإشعارات</button>':''}${hmHome}${me.role==='admin'?'<button data-a="copylink">🔗 رابط الأعضاء</button>':''}${mcan('chpw')?'<button data-a="pwt">🔑 كلمة السر</button>':''}<button data-a="logout">🚪 خروج</button>${howHTML()}</div></header>`;
+  const head=`<header class="hd${window.hmOpen?' open':''}"><div><h1>${brandHead()}${esc(brandName())}</h1><span class="mu">${esc(me.name)}${nickLabel} · ${role}</span></div><div class="hbtns"><button type="button" data-clrtog aria-label="لون الموقع" title="لون الموقع" aria-expanded="${!!window.clrOpen}">🎨</button><button data-a="refreshApp" aria-label="تحديث التطبيق">🔄</button><button onclick="window.hmOpen=!window.hmOpen;this.closest('header').classList.toggle('open',window.hmOpen)">⚙️ خيارات</button></div>${colorPickHTML()}<div class="hmenu">${nameToggleBtn}${window.Notification&&Notification.permission!=='granted'?'<button data-a="notif">🔔 تفعيل الإشعارات</button>':''}${hmHome}${me.role==='admin'?'<button data-a="copylink">🔗 رابط الأعضاء</button>':''}${mcan('chpw')?'<button data-a="pwt">🔑 كلمة السر</button>':''}<button data-a="logout">🚪 خروج</button>${howHTML()}</div></header>`;
 
   const newTask=`<h2>مهمة جديدة</h2><div class="card">
    <div class="row"><input id="tt" placeholder="عنوان المهمة" style="flex:1"></div>
