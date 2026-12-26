@@ -358,13 +358,15 @@ function dutyWeek(d,w){
   let v=avg===null?4:avg;
   v=missed?0:Math.round(Math.max(0,v-late)*100)/100;
   const off=(d.createdAt||0)>=w+DWK||(d.deleted&&((d.deletedAt||0)<w||(!cs.length&&!qs.length&&(d.deletedAt||0)<w+DWK)));
-  return {uid,v:off?null:v,n:qs.length,late,checks:cs.length};
+  return {uid,v:off?null:v,n:qs.length,late,checks:cs.length,missed};
 }
-// نتيجة كل أسبوع (ومنه الحالي، مؤقتة) تنحسب تقييمًا واحدًا في الترتيب
+// كل أماكن العضو في الأسبوع = تقييم واحد (متوسطها) + مكافأة لكل مكان إضافي اشتغل عليه بدون ما يفوته طلب. المكان بلا طلب ولا فحص ما ينحسب
+const dutyBonus=()=>Math.max(0,+(cfg.dutyBonus??0.5)||0);
 function dutyScores(from,to){
   const out=[],now=dutyWk();
-  duties.forEach(d=>{for(let w=now,i=0;i<104&&w>=from;i++,w-=DWK){if(w<to){const s=dutyWeek(d,w);if(s.v!==null&&(w<dutyWk()||s.n||s.checks))out.push(s)}}});
-  return out;
+  duties.forEach(d=>{for(let w=now,i=0;i<104&&w>=from;i++,w-=DWK){if(w<to){const s=dutyWeek(d,w);if(s.v!==null&&(s.n||s.checks))out.push({...s,w})}}});
+  const g={};out.forEach(s=>{const x=g[s.uid+'|'+s.w]||(g[s.uid+'|'+s.w]={uid:s.uid,sum:0,c:0,ok:0});x.sum+=s.v;x.c++;if(!s.missed)x.ok++});
+  return Object.values(g).map(x=>({uid:x.uid,v:Math.round(x.sum/x.c*100)/100,b:Math.max(0,x.ok-1)*dutyBonus()}));
 }
 const dutyOpen=()=>duties.filter(d=>!d.deleted).flatMap(d=>(d.reqs||[]).filter(q=>!q.okAt).map(q=>({d,q})));
 function dutyHomeHTML(){
@@ -424,7 +426,7 @@ function dutyHTML(){
   const inp=(k,attr)=>`${attr} value="${esc(dutyD[k])}" oninput="dutyD.${k}=this.value"`;
   const addBtn=st&&can('tcreate')?`<div class="row" style="margin-bottom:8px"><button data-dt="form">${dutyForm?'✖ إغلاق':'➕ مسؤولية'}</button></div>`:'';
   const form=addBtn&&dutyForm?`<div class="card"><h3>➕ مسؤولية جديدة</h3><div class="row"><input ${inp('t','placeholder="اسم المكان" maxlength="60"')}></div><div class="row"><span>المسؤول</span><select onchange="dutyD.a=this.value">${opts(dutyD.a)}</select></div><div class="row"><span>الثاني (اختياري، بالتناوب أسبوعيًا)</span><select onchange="dutyD.b=this.value">${opts(dutyD.b)}</select></div><div class="row"><span>المهلة بالساعات</span><input ${inp('h','type="number" min="1" step="any"')} style="width:90px"></div><button class="p" data-dt="add">إضافة</button></div>`:'';
-  return '<h2>📍 المسؤوليات الدائمة</h2>'+addBtn+form+'<details class="card"><summary><b>❓ كيف تنحسب النتيجة؟</b></summary><div style="margin-top:6px">✅ كل أسبوع تبدأ بـ4 من 5.</div><div style="margin-top:6px">⭐ إذا فيه فحوصات: النتيجة = متوسطها بالكسور. مثال: 5 و1 و1 و2 = 2.25.</div><div style="margin-top:6px">⏰ كل تأخير ينقص 1.</div><div style="margin-top:6px">❌ طلب ما انعمل = صفر.</div><div style="margin-top:6px">🏆 تدخل في ترتيب الأسبوع الحالي بعد أول طلب أو فحص، وتتغير لين ينتهي.</div></details>'+(list.map(card).join('')||'<div class="mu">ما فيه مسؤوليات</div>');
+  return '<h2>📍 المسؤوليات الدائمة</h2>'+addBtn+form+'<details class="card"><summary><b>❓ كيف تنحسب النتيجة؟</b></summary><div style="margin-top:6px">✅ كل مكان يبدأ أسبوعه بـ4 من 5.</div><div style="margin-top:6px">⭐ إذا فيه فحوصات: النتيجة = متوسطها بالكسور. مثال: 5 و1 و1 و2 = 2.25.</div><div style="margin-top:6px">⏰ كل تأخير ينقص 1.</div><div style="margin-top:6px">❌ طلب ما انعمل = صفر.</div><div style="margin-top:6px">🏆 نتيجتك في الأسبوع = متوسط أماكنك اللي صار فيها طلب أو فحص، واللي ما صار فيها شي ما تنحسب.</div><div style="margin-top:6px">➕ كل مكان إضافي اشتغلت عليه وما فاتك فيه طلب يزيدك '+fmtF(dutyBonus())+' نقطة.</div></div></details>'+(list.map(card).join('')||'<div class="mu">ما فيه مسؤوليات</div>');
 }
 document.addEventListener('click',async e=>{
   const b=e.target.closest('[data-dt]');if(!b)return;
@@ -964,6 +966,8 @@ function onceAlerts(){
 // ===== المميزات الجديدة (aud: member | sup | admin | all) =====
 let newsAll=false,newsDocs=[],newsEd=null,newsReady=false;
 const NEWS=[
+ {id:'n153',at:1796900000140,aud:'all',t:'📍 المسؤوليات صارت أعدل في الترتيب',d:'كل أماكنك في الأسبوع تطلع لها نتيجة وحدة (متوسطها)، مع مكافأة بسيطة لكل مكان إضافي اشتغلت عليه. والمكان اللي ما صار فيه طلب ولا فحص ما ينحسب.'},
+ {id:'n152',at:1796900000139,aud:'admin',t:'➕ التحكم بمكافأة المكان الإضافي',d:'من إعدادات الإحصائيات تحدد كم نقطة يزيد كل مكان إضافي (الافتراضي نص نقطة، و0 يلغيها).'},
  {id:'n151',at:1796900000138,aud:'all',t:'🖼 عدد المهام في صور الترتيب والتقرير',d:'في صورة الترتيب والتقرير الشهري يطلع تحت اسم كل عضو عدد مهامه ومهامه العامة، ومعها المجموع لكل الأعضاء.'},
  {id:'n150',at:1796900000137,aud:'admin',t:'🔥 أرقام تهنئة السلسلة صارت بيدك',d:'تهنئة التسليمات المتتالية صارت عند 10 و25 و50 و100 و150 و200. وتقدر تعدلها من «الإعدادات» ← «🏅 الأرقام القياسية وجدار التهاني».'},
  {id:'n149',at:1796900000136,aud:'all',t:'🔥 بطاقة وحدة بدل بطاقتين',d:'إذا أكملت سلسلة تسليمات وكسرت فيها الرقم القياسي بنفس الوقت، تطلع لك تهنئة وحدة في جدار التهاني تجمع الاثنين.'},
@@ -3381,7 +3385,7 @@ function statsRange(from,to){
     const rv=cfg.statsSrc==='peer'?entryPeerRating(e,t):entryRating(e,t);
     if(rv>0){x.r++;x.rs+=rv;x.rsw+=rv*dw}
   }));
-  dutyScores(from,to).forEach(q=>{const x=m[q.uid];if(x){x.dn=(x.dn||0)+1;x.r++;x.rs+=q.v;x.rsw+=q.v}});
+  dutyScores(from,to).forEach(q=>{const x=m[q.uid];if(x){x.dn=(x.dn||0)+1;x.r++;x.rs+=q.v;x.rsw+=q.v+q.b}});
   return Object.values(m).map(x=>({...x,avg:x.r?x.rs/x.r:0,pts:Math.round((x.rsw+x.okw+(cfg.statsOnce?x.oc:0))*10)/10,pct:x.n?Math.round(100*x.ok/x.n):0,lt:x.n-x.ok,ltp:x.n?Math.round(100*(x.n-x.ok)/x.n):0})).sort((a,b)=>{const mn=+(cfg.statsMin||0),ea=a.r>=mn?1:0,eb=b.r>=mn?1:0;if(ea!==eb)return eb-ea;return cfg.statsSort==='avg'?(b.avg-a.avg||b.pts-a.pts||b.n-a.n):(b.pts-a.pts||b.avg-a.avg||b.n-a.n)});
 }
 
@@ -3778,6 +3782,7 @@ function pointsPanelHTML(){
     <div class="mu" style="margin-top:6px"><b>🔁 مكافآت متكررة بعد ذلك</b> (مثلاً: كل 5 تسليمات إلى التسليم 50، ثم كل 10 إلى 100). كل مرحلة تبدأ بعد اللي قبلها.</div>
     ${(Array.isArray(cfg.streakRules)?cfg.streakRules:[]).map((r,i)=>`<div class="row"><span>كل</span><input type="number" min="1" data-sre="${i}" value="${+r.every||''}" style="width:60px"><span>تسليمات إلى رقم</span><input type="number" min="1" data-sru="${i}" value="${+r.upTo||''}" style="width:70px"><span>← نقاط</span><input type="number" step="0.01" inputmode="decimal" min="0" data-srp="${i}" value="${+r.p||0}" style="width:60px"><button class="d" data-a="srdel" data-i="${i}">✖</button></div>`).join('')}
     <div class="row"><button data-a="sradd">➕ إضافة مرحلة متكررة</button><button class="p" data-a="srsave">حفظ المراحل</button></div>
+    <div class="row"><span style="flex:1">📍 مكافأة كل مكان إضافي في المسؤوليات بالأسبوع (نقاط، 0 = بدون)</span><input type="number" min="0" step="0.1" inputmode="decimal" data-cfgn="dutyBonus" value="${cfg.dutyBonus??0.5}" style="width:90px"></div>
     <div class="row"><span style="flex:1">أول يوم في الأسبوع (للإحصائيات)</span><select data-cfgn="weekStart">${['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'].map((n,i)=>`<option value="${i}"${(+(cfg.weekStart??6))===i?' selected':''}>${n}</option>`).join('')}</select></div>
     <div class="row"><span style="flex:1">ملاحظة التسليم للي بعدك</span><select data-cfgn="noteMode">${[['0','بدون'],['1','اختيارية'],['2','إجبارية']].map(([v,l])=>`<option value="${v}"${String(cfg.noteMode??1)===v?' selected':''}>${l}</option>`).join('')}</select></div>
     <div class="row"><span style="flex:1">رسوم تحويل النقاط بين الأعضاء % (0 = بدون)</span><input type="number" min="0" data-cfgn="giftFee" value="${cfg.giftFee||0}" style="width:90px"></div>
