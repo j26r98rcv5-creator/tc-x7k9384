@@ -995,6 +995,7 @@ function onceAlerts(){
 // ===== المميزات الجديدة (aud: member | sup | admin | all) =====
 let newsAll=false,newsDocs=[],newsEd=null,newsReady=false;
 const NEWS=[
+ {id:'n160',at:1796900000147,aud:'all',t:'🔥 تهنئة السلسلة بدون تكرار',d:'تهنئة التسليمات المتتالية صارت عند الأرقام المحددة فقط، بدون تهنئة ثانية لكسر الرقم القياسي.'},
  {id:'n159',at:1796900000146,aud:'admin',t:'🏅 تحديد نوع الاستبعاد من الأرقام القياسية',d:'في «الإعدادات» ← «الأرقام القياسية» تقدر تستبعد التسليم من الوقت فقط، أو من التسليمات المتتالية فقط، أو من الاثنين.'},
  {id:'n158',at:1796900000145,aud:'admin',t:'😴 تنبيه الخامل',d:'لو عضو أو مشرف ما فتح الموقع من عدد أيام تحدده، يوصلك إشعار، وتلقاه في الرئيسية ومعه زر «تذكير» وزر «سحب مؤقت». تضبط الأيام من «الإعدادات».'},
  {id:'n157',at:1796900000144,aud:'all',t:'🎨 اختر لونك',d:'من أيقونة 🎨 فوق تختار لون الموقع لحسابك: أخضر، أزرق، بنفسجي، وردي، بني أو رمادي.'},
@@ -2261,13 +2262,8 @@ function recTxt(k,r){
 }
 // لو «أكمل N تسليمات» و«كسر رقم أطول سلسلة» طلعوا مع بعض لنفس العضو، تنعرض بطاقة وحدة
 function cheerMerge(list){
-  const ids=c=>c.uids||[c.uid],drop=new Set(),comb={};
-  list.forEach(r=>{
-    if(r.type!=='record'||r.rk!=='streak'||ids(r).length!==1)return;
-    const s=list.find(x=>x.type==='streak'&&!drop.has(x.id)&&ids(x).length===1&&ids(x)[0]===ids(r)[0]&&(+x.n||0)===(+r.v||0)&&Math.abs((+x.at||0)-(+r.at||0))<10*6e4);
-    if(s){drop.add(s.id);comb[r.id]={...r,both:true,react:{...(s.react||{}),...(r.react||{})}}}
-  });
-  return list.filter(c=>!drop.has(c.id)).map(c=>comb[c.id]||c);
+  // بطاقات «كسر رقم أطول سلسلة» (ومنها القديمة) ما تنعرض، تكفي تهنئة الأرقام المحددة
+  return list.filter(c=>!(c.type==='record'&&c.rk==='streak'));
 }
 function cheerInfo(c){
   const n=(c.uids||[c.uid]).filter(id=>U(id)).map(id=>nm(id)).join(' و ');
@@ -2415,16 +2411,9 @@ async function runCheers(){
       const got=await db.tx('cfg/main',c=>{const o=c&&c.records?c.records[k]:undefined;prev=o;return better(o)?{['records.'+k]:cand}:null});
       if(!got||!prev)continue;
       const pu=(prev.us||[prev.u])[0];
-      if(k==='streak'&&pu===cand.us[0])continue;
+      if(k==='streak')continue; // تهنئة السلسلة من الأرقام المحددة فقط
       if(cheerOn())await cheerAdd('rec_'+k+'_'+cand.at+'_'+cand.us[0],{type:'record',rk:k,uid:cand.us[0],uids:cand.us,...cand});
       recPushTo(cand.us,k,cand);
-    }
-    // لو صاحب رقم السلسلة الحالي ما له بطاقة (الجدار لسه يعرض اللي قبله) ننشئها مرة وحدة
-    const h=(cfg.records||{}).streak,last=cheers.filter(c=>c.type==='record'&&c.rk==='streak').sort((x,y)=>(+y.at||0)-(+x.at||0))[0];
-    if(cheerOn()&&h&&h.us&&last&&!h.us.includes(last.uid)&&(+h.v||0)>(+last.v||0)){
-      const key=h.us[0]+'_'+h.v;
-      const got=await db.tx('cfg/main',c=>c&&c.recStCh===key?null:{recStCh:key});
-      if(got)await cheerAdd('rec_streak_fix_'+key,{type:'record',rk:'streak',uid:h.us[0],uids:h.us,...h});
     }
     // 4) أعلى نقاط ترتيب في أسبوع (تُحسب بعد اكتمال تقييمات الأسبوع)
     const n=new Date(),d0=new Date(n.getFullYear(),n.getMonth(),n.getDate()),ws=new Date(d0);
