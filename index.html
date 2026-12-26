@@ -180,6 +180,18 @@ button.sr:active{background:color-mix(in srgb,var(--ac) 10%,transparent)}
 .dstats b{display:block;font-size:20px;color:var(--ac)}.dstats span{font-size:12px;opacity:.7}
 .dcard details>summary{padding:6px 0}
 .down{margin-top:8px;font-size:16px}.down b{color:var(--ac);font-size:18px}
+/* ===== تدرّج العناوين: رئيسي ← فرعي ← عنصر ===== */
+:root{--ac:#3f6b61}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--ac:#86b8aa}}
+:root[data-theme="dark"]{--ac:#86b8aa}
+/* رئيسي: كبير بلون خفيف */
+h2.foldbtn{font-size:18px;font-weight:700;padding:14px 16px;margin:22px 0 10px;background:color-mix(in srgb,var(--ac) 16%,var(--card));color:var(--tx);border:1px solid color-mix(in srgb,var(--ac) 40%,var(--bd));box-shadow:none}
+/* فرعي: أصغر، أبيض بخط جانبي */
+.fsec>div.fh,.card .fsec>div.fh,.tsec>div.fh,.card .tsec>div.fh{font-size:15px;font-weight:600;padding:10px 14px;margin:8px 0;background:var(--card);color:var(--tx);border:1px solid var(--bd);border-inline-start:4px solid var(--ac);box-shadow:none}
+.card .tsec>div.fh{font-size:14px}
+/* عنصر (عضو): سطر هادي بدون لون */
+.fsec[data-fk^="pbal_"]>div.fh,.fsec[data-fk^="mem_"]>div.fh,.fsec[data-fk^="penm_"]>div.fh{font-size:14.5px;font-weight:500;padding:9px 12px;margin:0 8px 6px;border-inline-start-width:1px;border-inline-start-color:var(--bd)}
+.foldbtn .fch,.foldbtn>span:last-child{color:var(--mu)}
 </style>
 </head>
 <body>
@@ -966,6 +978,7 @@ function onceAlerts(){
 // ===== المميزات الجديدة (aud: member | sup | admin | all) =====
 let newsAll=false,newsDocs=[],newsEd=null,newsReady=false;
 const NEWS=[
+ {id:'n156',at:1796900000143,aud:'all',t:'🎨 ألوان أهدأ وعناوين أوضح',d:'خففنا الألوان، وصار العنوان الرئيسي أكبر، والفرعي أصغر بخط جانبي، والعناصر داخله أسطر هادية.'},
  {id:'n155',at:1796900000142,aud:'admin',t:'🗂 ترتيب الأعضاء والعقوبات',d:'كل عضو في قسم الأعضاء وقسم العقوبات صار في سطر واحد، اضغط على اسمه عشان تشوف تفاصيله وأزراره.'},
  {id:'n154',at:1796900000141,aud:'admin',t:'🗂 ترتيب قسم الأرصدة',d:'إعدادات النقاط صارت مقسمة لأقسام واضحة تفتح وتقفل، وأرصدة الأعضاء مرتبة من الأعلى، واضغط على اسم العضو عشان تضيف أو تخصم.'},
  {id:'n153',at:1796900000140,aud:'all',t:'📍 المسؤوليات صارت أعدل في الترتيب',d:'كل أماكنك في الأسبوع تطلع لها نتيجة وحدة (متوسطها)، مع مكافأة بسيطة لكل مكان إضافي اشتغلت عليه. والمكان اللي ما صار فيه طلب ولا فحص ما ينحسب.'},
