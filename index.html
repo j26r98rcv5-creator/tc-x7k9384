@@ -995,6 +995,7 @@ function onceAlerts(){
 // ===== المميزات الجديدة (aud: member | sup | admin | all) =====
 let newsAll=false,newsDocs=[],newsEd=null,newsReady=false;
 const NEWS=[
+ {id:'n159',at:1796900000146,aud:'admin',t:'🏅 تحديد نوع الاستبعاد من الأرقام القياسية',d:'في «الإعدادات» ← «الأرقام القياسية» تقدر تستبعد التسليم من الوقت فقط، أو من التسليمات المتتالية فقط، أو من الاثنين.'},
  {id:'n158',at:1796900000145,aud:'admin',t:'😴 تنبيه الخامل',d:'لو عضو أو مشرف ما فتح الموقع من عدد أيام تحدده، يوصلك إشعار، وتلقاه في الرئيسية ومعه زر «تذكير» وزر «سحب مؤقت». تضبط الأيام من «الإعدادات».'},
  {id:'n157',at:1796900000144,aud:'all',t:'🎨 اختر لونك',d:'من أيقونة 🎨 فوق تختار لون الموقع لحسابك: أخضر، أزرق، بنفسجي، وردي، بني أو رمادي.'},
  {id:'n156',at:1796900000143,aud:'all',t:'🎨 ألوان أهدأ وعناوين أوضح',d:'خففنا الألوان، وصار العنوان الرئيسي أكبر، والفرعي أصغر بخط جانبي، والعناصر داخله أسطر هادية.'},
@@ -2317,18 +2318,19 @@ function recordsHTML(){
   return `<div class="card" style="margin-bottom:12px"><h3>🏅 الأرقام القياسية</h3>${['fast','streak','pts'].map(row).join('')}<div class="mu" style="margin-top:6px">تتحدث تلقائيًا، ولما ينكسر رقم يوصل صاحبه تهنئة.</div></div>`;
 }
 function recExHTML(){
-  const ex=recExSet(),seen=new Set(),rows=[];
+  const exF=recExSet('fast'),exS=recExSet('streak'),seen=new Set(),rows=[];
   histTasks().forEach(t=>(t.history||[]).forEach(e=>{
     if(!e.uid||!(+e.end))return;const u=U(e.uid);if(!u||u.role!=='member')return;
     const k=recKey(t,e);if(seen.has(k))return;seen.add(k);rows.push({t,e,k});
   }));
   rows.sort((a,b)=>(+b.e.end||0)-(+a.e.end||0));
-  const exr=rows.filter(r=>ex.has(r.k)),rest=rows.filter(r=>!ex.has(r.k));
-  const row=r=>{const D=+r.t.durMs||0,h=(+r.e.end||0)-(+r.e.start||0),pc=(!r.e.late&&D>0&&h>0)?' · '+(Math.round(h/D*1000)/10)+'%':'',on=ex.has(r.k);
-    return `<div class="sr" style="flex-wrap:wrap"><span style="flex:1;min-width:55%"><b>${esc(String(r.t.title||''))}</b><div class="mu">${esc(nm(r.e.uid))} · ${when(r.e.end)} · ${r.e.late?'متأخر':'في الوقت'}${pc}</div></span><button class="${on?'':'p'}" data-a="recex" data-k="${esc(r.k)}">${on?'↩️ إرجاع':'🚫 استبعاد'}</button></div>`};
+  const isEx=r=>exF.has(r.k)||exS.has(r.k),exr=rows.filter(isEx),rest=rows.filter(r=>!isEx(r));
+  const row=r=>{const D=+r.t.durMs||0,h=(+r.e.end||0)-(+r.e.start||0),pc=(!r.e.late&&D>0&&h>0)?' · '+(Math.round(h/D*1000)/10)+'%':'',f=exF.has(r.k),st=exS.has(r.k);
+    const btn=(w,on,l)=>`<button class="${on?'d':''}" data-a="recex" data-k="${esc(r.k)}" data-w="${w}">${l}: ${on?'🚫 مستبعد':'✓ محسوب'}</button>`;
+    return `<div class="sr" style="flex-wrap:wrap"><span style="flex:1;min-width:55%"><b>${esc(String(r.t.title||''))}</b><div class="mu">${esc(nm(r.e.uid))} · ${when(r.e.end)} · ${r.e.late?'متأخر':'في الوقت'}${pc}</div></span><div class="row" style="width:100%;margin:6px 0 0">${btn('fast',f,'⚡ الوقت')}${btn('streak',st,'🔥 المتتالية')}<button data-a="recex" data-k="${esc(r.k)}" data-w="all">${f&&st?'↩️ إرجاع الكل':'🚫 استبعاد من الكل'}</button></div></div>`};
   const head=`<div class="mu" style="margin-top:12px"><b>🚫 استبعاد تسليمات من الأرقام القياسية</b> (للتسليمات التجريبية)${exr.length?' · المستبعد: '+exr.length:''}</div>`;
   if(!recExOpen)return head+`<div class="row" style="margin-top:6px"><button data-a="recexui">عرض التسليمات</button></div>`;
-  return head+`<div class="mu">المستبعد ما ينحسب في «أسرع تسليم» ولا في «أطول سلسلة». يتحدث الرقم القياسي مباشرة بعد كل تغيير. (رقم نقاط الأسبوع ما يتأثر.)</div>`+
+  return head+`<div class="mu">لكل تسليم تختار: تستبعده من «أسرع تسليم» (الوقت)، أو من «أطول سلسلة» (المتتالية)، أو من الاثنين. يتحدث الرقم القياسي مباشرة بعد كل تغيير. (رقم نقاط الأسبوع ما يتأثر.)</div>`+
     (exr.length?`<div class="mu" style="margin-top:8px">المستبعدة حاليًا</div>${exr.map(row).join('')}`:'')+
     `<div class="mu" style="margin-top:8px">آخر التسليمات</div>${rest.slice(0,recExN).map(row).join('')||'<div class="mu">ما فيه تسليمات.</div>'}`+
     `<div class="row" style="margin-top:6px">${rest.length>recExN?`<button data-a="recexui" data-v="more">عرض المزيد (${rest.length-recExN})</button>`:''}<button data-a="recexui">إخفاء</button></div>`;
@@ -2341,11 +2343,12 @@ function cheerCfgHTML(){
 `<div class="mu" style="margin-top:8px">🔥 أرقام تهنئة التسليمات المتتالية (افصل بينها بفاصلة)</div><input data-ststeps="1" value="${chrSteps().join('، ')}" style="width:100%">`+
     tg('🔔 إشعار تهنئة لصاحب الرقم القياسي لما ينكسر','recPush',cfg.recPush!==false)+recExHTML()+`</div>`;
 }
-const recExSet=()=>new Set(Array.isArray(cfg.recExcl)?cfg.recExcl:[]);
+// w = 'fast' أو 'streak'. القائمة القديمة recExcl تعني الاستبعاد من الاثنين
+const recExSet=w=>new Set([].concat(cfg.recExcl||[],(w==='fast'?cfg.recExFast:cfg.recExStreak)||[]));
 const recKey=(t,e)=>t.id+':'+e.start+':'+e.uid;
 let recExOpen=false,recExN=15;
 function recStreaks(useEx){
-  const by={},seen=new Set(),exs=useEx?recExSet():null;
+  const by={},seen=new Set(),exs=useEx?recExSet('streak'):null;
   histTasks().forEach(t=>(t.history||[]).forEach(e=>{if(!e.uid)return;const k=t.id+':'+e.start+':'+e.uid;if(seen.has(k))return;seen.add(k);if(exs&&exs.has(k))return;(by[e.uid]=by[e.uid]||[]).push(e)}));
   const out={};
   Object.keys(by).forEach(uid=>{
@@ -2356,14 +2359,14 @@ function recStreaks(useEx){
   return out;
 }
 function recCalc(){
-  const ST=recStreaks(true),exs=recExSet(),isM=id=>{const u=U(id);return !!u&&u.role==='member'};
+  const ST=recStreaks(true),exs=recExSet('streak'),exF=recExSet('fast'),isM=id=>{const u=U(id);return !!u&&u.role==='member'};
   let st=null,fs=null;
   Object.keys(ST).forEach(id=>{if(!isM(id))return;const s=ST[id];if(s.best>0&&(!st||s.best>st.v||(s.best===st.v&&s.bestAt<st.at)))st={us:[id],v:s.best,at:s.bestAt}});
   // عدّاد 🔥 المحفوظ على حساب العضو يدخل في المقارنة (إلا لو له تسليم مستبعد)
   const exU=new Set([...exs].map(k=>String(k).split(':').pop()));
   users.forEach(u=>{if(!isM(u.id)||exU.has(u.id))return;const k=u.streak||{},v=Math.max(+k.best||0,+k.cur||0);if(v>0&&(!st||v>st.v))st={us:[u.id],v,at:+k.at||Date.now()}});
   histTasks().forEach(t=>{const D=+t.durMs||0;if(!(D>0))return;(t.history||[]).forEach(e=>{
-    if(!e.uid||e.late||!isM(e.uid)||exs.has(recKey(t,e)))return;
+    if(!e.uid||e.late||!isM(e.uid)||exF.has(recKey(t,e)))return;
     const h=(+e.end||0)-(+e.start||0);if(!(h>=60000&&h<=D))return;
     const p=h/D;if(!fs||p<fs.p-1e-9)fs={us:[e.uid],p:Math.round(p*10000)/10000,at:+e.end,task:String(t.title||'').slice(0,60),h,D};
   })});
@@ -3513,15 +3516,14 @@ const MR_ICO={'⭐':'rating','⚡':'ontime','🌟':'top','🚀':'imp','🏅':'re
 function mrSel(){try{const a=JSON.parse(storeGet('mrsel')||'null');if(Array.isArray(a))return a}catch(e){}return ['rating','ontime','top','imp','rec']}
 // أرقام قياسية من تسليمات شهر التقرير فقط
 function monthRecords(sp){
-  const [from,to]=periodRange(sp),exs=recExSet(),by={},seen=new Set(),ok=new Set(users.filter(u=>u.role==='member'&&isAct(u)).map(u=>u.id));
+  const [from,to]=periodRange(sp),exs=recExSet('streak'),exF=recExSet('fast'),by={},seen=new Set(),ok=new Set(users.filter(u=>u.role==='member'&&isAct(u)).map(u=>u.id));
   let fs=null,st=null,pt=null;
   histTasks().forEach(t=>(t.history||[]).forEach(e=>{
     const end=+e.end||0,k=recKey(t,e);
     if(!ok.has(e.uid)||end<from||end>=to||seen.has(k))return;seen.add(k);
-    if(exs.has(k))return;
-    (by[e.uid]=by[e.uid]||[]).push(e);
+    if(!exs.has(k))(by[e.uid]=by[e.uid]||[]).push(e);
     const D=+t.durMs||0,h=end-(+e.start||0);
-    if(!e.late&&D>0&&h>=60000&&h<=D&&(!fs||h/D<fs.p))fs={us:[e.uid],p:h/D,h};
+    if(!exF.has(k)&&!e.late&&D>0&&h>=60000&&h<=D&&(!fs||h/D<fs.p))fs={us:[e.uid],p:h/D,h};
   }));
   const top=(cur,id,v)=>{if(v>0&&(!cur||v>cur.v))return{us:[id],v};if(cur&&v===cur.v&&!cur.us.includes(id))cur.us.push(id);return cur};
   Object.keys(by).forEach(id=>{let c=0,best=0;by[id].sort((x,y)=>x.end-y.end).forEach(e=>{c=e.late?0:c+1;best=Math.max(best,c)});st=top(st,id,best)});
@@ -5380,10 +5382,12 @@ document.addEventListener('click',async e=>{
     }
     else if(a==='recexui'){if(d.v==='more')recExN+=20;else recExOpen=!recExOpen}
     else if(a==='recex'){
-      const ex=[...recExSet()],i=ex.indexOf(d.k),was=i>=0;if(was)ex.splice(i,1);else ex.push(d.k);
-      await db.doc('cfg/main').set({recExcl:ex},{merge:true});cfg.recExcl=ex;
+      const F=recExSet('fast'),S=recExSet('streak'),sets=d.w==='fast'?[F]:d.w==='streak'?[S]:[F,S];
+      const was=sets.every(x=>x.has(d.k));sets.forEach(x=>was?x.delete(d.k):x.add(d.k));
+      const upd={recExcl:[],recExFast:[...F],recExStreak:[...S]};
+      await db.doc('cfg/main').set(upd,{merge:true});Object.assign(cfg,upd);
       await recRebuild();
-      audit('cfg',(was?'أرجع':'استبعد')+' تسليمًا '+(was?'إلى':'من')+' الأرقام القياسية',true);
+      audit('cfg',(was?'أرجع':'استبعد')+' تسليمًا '+(was?'إلى':'من')+' '+(d.w==='fast'?'رقم أسرع تسليم':d.w==='streak'?'رقم أطول سلسلة':'الأرقام القياسية'),true);
       toast(was?'رجع التسليم للحسبة ✓':'تم استبعاد التسليم ✓');
     }
     else if(a==='cfg'){const val=(d.k==='statsSrc'||d.k==='statsSort'||d.k==='statsMin'||d.k==='statsVisCur'||d.k==='statsVisPrev'||d.k==='shTop'||d.k==='cardTop'||d.k==='homeTop'||d.k==='shWho'||d.k==='penReqImg'||d.k==='ratNotif'||d.k==='chalMode'||d.k==='lvlVis')?(['statsMin','shTop','cardTop','homeTop'].includes(d.k)?(+d.v||0):d.v):d.v!==undefined?(d.v==='1'||d.v==='true'):b.checked;await db.doc('cfg/main').set({[d.k]:val},{merge:true})}
