@@ -995,6 +995,7 @@ function onceAlerts(){
 // ===== المميزات الجديدة (aud: member | sup | admin | all) =====
 let newsAll=false,newsDocs=[],newsEd=null,newsReady=false;
 const NEWS=[
+ {id:'n158',at:1796900000145,aud:'admin',t:'😴 تنبيه الخامل',d:'لو عضو أو مشرف ما فتح الموقع من عدد أيام تحدده، يوصلك إشعار، وتلقاه في الرئيسية ومعه زر «تذكير» وزر «سحب مؤقت». تضبط الأيام من «الإعدادات».'},
  {id:'n157',at:1796900000144,aud:'all',t:'🎨 اختر لونك',d:'من أيقونة 🎨 فوق تختار لون الموقع لحسابك: أخضر، أزرق، بنفسجي، وردي، بني أو رمادي.'},
  {id:'n156',at:1796900000143,aud:'all',t:'🎨 ألوان أهدأ وعناوين أوضح',d:'خففنا الألوان، وصار العنوان الرئيسي أكبر، والفرعي أصغر بخط جانبي، والعناصر داخله أسطر هادية.'},
  {id:'n155',at:1796900000142,aud:'admin',t:'🗂 ترتيب الأعضاء والعقوبات',d:'كل عضو في قسم الأعضاء وقسم العقوبات صار في سطر واحد، اضغط على اسمه عشان تشوف تفاصيله وأزراره.'},
@@ -1349,6 +1350,55 @@ function touchSeen(){
     db.doc('presence/'+me.id).update({at:now,role:me.role}).catch(()=>{});
   }catch(e){}
 }
+// ===== تنبيه الخامل (من «آخر فتح») =====
+const idleDays=()=>Math.max(0,+(cfg.idleDays??3)||0);
+const idleAwayDays=()=>Math.max(1,Math.round(+(cfg.idleAwayDays??7))||7);
+function idleList(at,now){
+  const d=idleDays();if(!d)return [];now=now||Date.now();
+  return users.filter(u=>isAct(u)&&u.role!=='admin'&&at[u.id]>0&&now-at[u.id]>=d*864e5&&!isUserAwayNow(u,now)&&!(u.away&&u.away.status==='pending'));
+}
+let idleBusy=false;
+// يفحص من أي جهاز مسجل دخول (مرة كل 6 ساعات) ويرسل للمالك إشعارًا واحدًا لكل غياب
+async function idleScan(){
+  try{
+    if(idleBusy||!window.cfgLoaded||!me||!idleDays()||!users.length)return;
+    if(Date.now()-(+storeGet('idleScan')||0)<6*36e5)return;
+    idleBusy=true;storeSet('idleScan',String(Date.now()));
+    const owner=users.find(u=>u.role==='admin');if(!owner)return;
+    const at={};(await db.collection('presence').get()).docs.forEach(d=>{at[d.id]=(d.data()||{}).at||0});
+    for(const u of idleList(at)){
+      if(u.id===me.id)continue;
+      const got=await db.tx('presence/'+u.id,x=>x&&x.at===at[u.id]&&x.idleSent!==x.at?{idleSent:x.at}:null);
+      if(got)await db.collection('pushQueue').add({kind:'custom',title:'😴 تنبيه خامل',body:nm(u.id)+' ما فتح الموقع من '+Math.floor((Date.now()-at[u.id])/864e5)+' يوم. افتح الرئيسية واختر: تذكير أو سحب مؤقت.',aud:'user',uid:owner.id,by:me.id,at:Date.now(),status:'pending'});
+    }
+  }catch(e){}finally{idleBusy=false}
+}
+function idleCardHTML(){
+  if(me.role!=='admin')return '';
+  const l=idleList(presence).sort((a,b)=>presence[a.id]-presence[b.id]);
+  if(!l.length)return '';
+  return `<div class="card sum"><div class="sec">😴 خاملين <span class="cnt">${l.length}</span></div>${l.map(u=>{const id=esc(u.id);return `<div class="sr"><span style="flex:1"><b>${esc(nm(u.id))}</b> <span class="mu">${u.role==='sup'?'مشرف · ':''}آخر فتح قبل ${dur(Date.now()-presence[u.id])}</span></span><button data-idle="remind" data-id="${id}">🔔 تذكير</button><button data-idle="away" data-id="${id}">⏸ سحب مؤقت</button></div>`}).join('')}</div>`;
+}
+document.addEventListener('click',async e=>{
+  const b=e.target.closest('[data-idle]');if(!b||!me||me.role!=='admin')return;
+  const u=U(b.dataset.id);if(!u)return;
+  try{
+    if(b.dataset.idle==='remind'){
+      b.disabled=true;
+      await db.collection('pushQueue').add({kind:'custom',title:'👋 وينك؟',body:'لك فترة ما فتحت الموقع. ادخل وشيّك على مهامك.',aud:'user',uid:u.id,by:me.id,at:Date.now(),status:'pending'});
+      toast('أُرسل التذكير');return;
+    }
+    const days=idleAwayDays();
+    if(!await askConfirm('سحب '+nm(u.id)+' مؤقتًا لمدة '+days+' يوم بدون رسوم؟ لو عنده دور الحين ينتقل للي بعده.',{danger:true}))return;
+    const now=Date.now(),day=ts=>localDT(ts).slice(0,10),fd=day(now),td=day(now+(days-1)*864e5);
+    for(const t of tasks.filter(x=>x.status==='active'&&x.chain[x.idx]===u.id&&x.awayHoldPrompt))await db.doc('tasks/'+t.id).update({awayHoldPrompt:false});
+    await db.doc('users/'+u.id).update({away:{fromDate:fd,toDate:td,fromMs:parseDayMs(fd,false),toMs:parseDayMs(td,true),fee:0,status:'ok',reason:'خمول (ما فتح الموقع)',by:me.id,at:now,decidedAt:now}});
+    audit('mem','سحب مؤقت بسبب الخمول: '+rnm(u.id)+' لمدة '+days+' يوم');
+    toast('تم السحب المؤقت');
+  }catch(err){b.disabled=false;toast('تعذّر التنفيذ، حاول مرة ثانية')}
+});
+function idleCfgHTML(){return `<div class="card"><h3>😴 تنبيه الخامل</h3><div class="row"><span style="flex:1">نبّهني إذا ما فتح الموقع من (أيام، 0 = إيقاف)</span><input type="number" min="0" data-cfgn="idleDays" value="${idleDays()}" style="width:90px"></div><div class="row"><span style="flex:1">مدة السحب المؤقت (أيام)</span><input type="number" min="1" data-cfgn="idleAwayDays" value="${idleAwayDays()}" style="width:90px"></div></div>`}
+
 function lastSeenHTML(){
   const l=users.filter(u=>isAct(u)&&u.role!=='admin').map(u=>({u,t:presence[u.id]||0})).sort((a,b)=>a.t-b.t);
   if(!l.length)return '<div class="mu">لا يوجد أعضاء</div>';
@@ -1431,6 +1481,7 @@ function remindCheck(){
 }
 function check(){
   if(!me||maintBlock())return;
+  idleScan();
   loadSeen();
   const onc=(k,m,bad)=>{if(!seen.has(k)){mark(k);ping(m,bad)}};
   tasks.filter(t=>t.status==='scheduled'&&t.startAt&&t.startAt<=Date.now()&&!actv.has(t.id)).forEach(t=>{actv.add(t.id);db.doc('tasks/'+t.id).update({status:'active',startedAt:Date.now(),...nextSlot(t,Date.now()),log:lg(t,'start','','','')}).catch(handleDbErr)});
@@ -4311,9 +4362,10 @@ function staffHomeHTML(){
   const att=[];
   tasks.filter(t=>t.status==='active'&&t.pausedAt).forEach(t=>att.push(srow('⏸','«'+esc(t.title)+'» متوقفة مؤقتًا','tasks')));
   mem.filter(lowRunU).forEach(u=>att.push(srow('⚠️',W(nm(u.id))+' — آخر 3 تقييمات نجمتان أو أقل','people')));
-  hsItems.att=tasks.filter(t=>t.status==='active'&&t.pausedAt).map(t=>'p'+t.id).concat(mem.filter(lowRunU).map(u=>'l'+u.id));
+  hsItems.att=tasks.filter(t=>t.status==='active'&&t.pausedAt).map(t=>'p'+t.id).concat(mem.filter(lowRunU).map(u=>'l'+u.id),me.role==='admin'?idleList(presence).map(u=>'i'+u.id):[]);
   h+=`<div class="card sum"><div class="sec">تنبيهات <span class="cnt${att.length?'':' z'}">${att.length}</span></div>${att.join('')||'<div class="ok0 ok">✅ ما فيه تنبيهات</div>'}</div>`;
 
+  h+=idleCardHTML();
   S.att=h;h='';
   const top=stats('w').filter(x=>x.n>0||x.dn).slice(0,3),medal=['🥇','🥈','🥉'];
   if(top.length)h+=`<div class="card sum"><div class="sec">🏆 متصدرو هذا الأسبوع</div>${top.map((x,i)=>srow(medal[denseRanks(top)[i]-1]||'🏅',W(nm(x.u.id))+' <span class="mu">· '+x.n+' مراحل · '+x.pct+'% في الوقت</span>','stats').replace('<span class="mu">‹</span>','<span class="badge">⭐ '+x.pts+' نقطة أداء</span>')).join('')}</div>`;
@@ -4443,7 +4495,7 @@ function lists(){
   put('#duty',dutyHTML());
   if(me&&!pushLogSub&&(me.role==='admin'||can('push'))){pushLogSub=db.collection('pushLog').onSnapshot(s=>{pushLogs=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.at||0)-(a.at||0));render()},()=>{})}
   if(me&&!blogSub&&(me.role==='admin'||can('pts'))){blogSub=db.collection('blog').onSnapshot(s=>{blogs=s.docs.map(d=>({id:d.id,...d.data()}));render()},()=>{})}
-  if(me&&me.role==='admin'&&!presSub){presSub=db.collection('presence').onSnapshot(s=>{presence={};s.docs.forEach(d=>{presence[d.id]=(d.data()||{}).at||0});put('#lastSeenList',lastSeenHTML())},()=>{})}
+  if(me&&me.role==='admin'&&!presSub){presSub=db.collection('presence').onSnapshot(s=>{presence={};s.docs.forEach(d=>{presence[d.id]=(d.data()||{}).at||0});put('#lastSeenList',lastSeenHTML());render()},()=>{})}
   put('#lastSeenList',lastSeenHTML());
   put('#ledgerList',ledgerHTML());
   put('#newsMgr',newsMgrHTML());
@@ -4492,7 +4544,7 @@ function lists(){
     );
 
     put('#settings',
-      adminCfgHTML()+(can('mperm')?`<div class="card"><h3>صلاحيات الأعضاء (الافتراضية للجميع)</h3>${Object.keys(MP).map(k=>`<label class="row"><input type="checkbox" data-a="mpg" data-k="${k}"${(cfg.mp||{})[k]!==false?' checked':''}> ${MP[k]}</label>`).join('')}<div class="mu">لتخصيص عضو معيّن افتح بطاقته من قسم الأعضاء.</div></div>`:'') +levelsCfgHTML()+cheerCfgHTML()+
+      adminCfgHTML()+(me.role==='admin'?idleCfgHTML():'')+(can('mperm')?`<div class="card"><h3>صلاحيات الأعضاء (الافتراضية للجميع)</h3>${Object.keys(MP).map(k=>`<label class="row"><input type="checkbox" data-a="mpg" data-k="${k}"${(cfg.mp||{})[k]!==false?' checked':''}> ${MP[k]}</label>`).join('')}<div class="mu">لتخصيص عضو معيّن افتح بطاقته من قسم الأعضاء.</div></div>`:'') +levelsCfgHTML()+cheerCfgHTML()+
       `<div class="card"><h3>بنود التقييم</h3><div class="mu">لها خانة مستقلة: تبويب ⭐ التقييم، وكل مهمة لها بنودها الخاصة.</div></div>`+maintCfgHTML()+(me.role==='admin'?dataSizeCard()+orphanCard():'')
     );
   }else{
@@ -6535,7 +6587,7 @@ service cloud.firestore {
     db.collection('auctions',{limit:12}).onSnapshot(s=>{auctions=s.docs.map(d=>({id:d.id,...d.data()}));render()},()=>{});
     db.collection('cheers',{limit:30}).onSnapshot(s=>{cheers=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.at||0)-(a.at||0));render()},()=>{});
     db.collection('pts').onSnapshot(s=>{pts=s.docs.map(d=>({id:d.id,...d.data()}));ptsReady=1;render()},er);
-    db.doc('cfg/main').onSnapshot(s=>{cfg=s.exists?(s.data()||{}):{};syncBrand();if(me&&cfg.vapidKey&&window.Notification&&Notification.permission==='granted')enableWebPush(true);render()},()=>{});
+    db.doc('cfg/main').onSnapshot(s=>{cfg=s.exists?(s.data()||{}):{};window.cfgLoaded=1;syncBrand();if(me&&cfg.vapidKey&&window.Notification&&Notification.permission==='granted')enableWebPush(true);render()},()=>{});
     setInterval(()=>{if(me&&!maintBlock()){lists();check()}},5000);
   }catch(e){$('#app').textContent='تعذّر تشغيل الصفحة.'}
 })();
