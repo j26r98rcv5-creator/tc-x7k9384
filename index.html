@@ -215,6 +215,18 @@ h2.foldbtn{font-size:18px;font-weight:700;padding:14px 16px;margin:22px 0 10px;b
 <div class="w"><div id="maintBar"></div><div id="alerts"></div><div id="app" class="mu">جارٍ التحميل…</div></div>
 <div id="toast"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-check-compat.js"></script>
+<script>
+/* App Check: يثبت لـ Firebase أن الطلب جاي من الموقع نفسه */
+let appCheckOn=false;
+function startAppCheck(app){
+  try{
+    if(appCheckOn||!firebase.appCheck||app.options.projectId!=='test-bbe04')return;
+    firebase.appCheck(app).activate(new firebase.appCheck.ReCaptchaEnterpriseProvider('6LeQtlMuAAAAAOzwWZH_mg5damBND6Nnn7ainQip'),true);
+    appCheckOn=true;
+  }catch(e){console.warn('App Check',e)}
+}
+</script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js"></script>
 <script>
@@ -317,7 +329,7 @@ function setupScreen(){
 
 function makeDb(c){
   const mStop=()=>{try{return typeof maintBlock==='function'&&maintBlock()}catch(e){return false}};
-  const app = firebase.apps.length ? firebase.app() : firebase.initializeApp(c);
+  const app = firebase.apps.length ? firebase.app() : firebase.initializeApp(c); startAppCheck(app);
   const f = app.firestore();
   if(!window.__fsPersist){window.__fsPersist=1;try{f.enablePersistence({synchronizeTabs:true}).catch(()=>{})}catch(e){}}
   window.__rd=window.__rd||{t0:Date.now(),by:{},tot:0};
@@ -751,7 +763,7 @@ async function enableWebPush(silent){
     if(swReady.active){
       swReady.active.postMessage({ type: 'INIT_FCM', config: fc });
     }
-    const app = firebase.apps.length ? firebase.app() : firebase.initializeApp(fc);
+    const app = firebase.apps.length ? firebase.app() : firebase.initializeApp(fc); startAppCheck(app);
     if(!firebase.messaging) return false;
     const messaging = firebase.messaging(app);
     if(!fcmForegroundBound){
@@ -995,6 +1007,9 @@ function onceAlerts(){
 // ===== المميزات الجديدة (aud: member | sup | admin | all) =====
 let newsAll=false,newsDocs=[],newsEd=null,newsReady=false;
 const NEWS=[
+  {id:'n163',at:1796900000150,aud:'admin',t:'🛡 حماية App Check',d:'أضفنا للموقع تحقق يثبت لـ Firebase أن الطلبات جاية منه. ما يتفعل المنع إلا لما تضغط Enforce في Firebase Console بعد ما تتأكد إن الطلبات «Verified».'},
+  {id:'n162',at:1796900000149,aud:'sup',t:'📥 صندوق الطلبات',d:'كل الطلبات اللي تنتظر موافقتك صارت في تبويب «الطلبات» بالشريط السفلي مع عدّاد. و«لمرة واحدة» صار اسمها «المهام العامة».'},
+  {id:'n161',at:1796900000148,aud:'admin',t:'📥 صندوق الطلبات',d:'الموافقات والمقترحات والانضمام والانسحاب والشراء والاعتراضات صارت في تبويب «الطلبات» بالشريط السفلي مع عدّاد. و«لمرة واحدة» صار اسمها «المهام العامة».'},
  {id:'n160',at:1796900000147,aud:'all',t:'🔥 تهنئة السلسلة بدون تكرار',d:'تهنئة التسليمات المتتالية صارت عند الأرقام المحددة فقط، بدون تهنئة ثانية لكسر الرقم القياسي.'},
  {id:'n159',at:1796900000146,aud:'admin',t:'🏅 تحديد نوع الاستبعاد من الأرقام القياسية',d:'في «الإعدادات» ← «الأرقام القياسية» تقدر تستبعد التسليم من الوقت فقط، أو من التسليمات المتتالية فقط، أو من الاثنين.'},
  {id:'n158',at:1796900000145,aud:'admin',t:'😴 تنبيه الخامل',d:'لو عضو أو مشرف ما فتح الموقع من عدد أيام تحدده، يوصلك إشعار، وتلقاه في الرئيسية ومعه زر «تذكير» وزر «سحب مؤقت». تضبط الأيام من «الإعدادات».'},
@@ -2680,13 +2695,14 @@ function layApply(arr,saved,kf){
   const pos=k=>{const i=saved.indexOf(k);return i<0?1e6:i};
   return arr.map((x,i)=>[x,i]).sort((a,b)=>pos(kf(a[0]))-pos(kf(b[0]))||a[1]-b[1]).map(x=>x[0]);
 }
+const canInbox=()=>!!me&&staff()&&(me.role==='admin'||['review','approve','swap','tprop','mapprove','nrname','away','orders'].some(k=>can(k)));
 function layNavBase(){const st=staff();return (st
-    ? [['home','🏠','الرئيسية'],['tasks','📋','المهام'],['ratings','⭐','التقييمات'],['stats','📊','الإحصائيات'],statsVis('pm')?['fame','🏆','لوحة الشرف']:null,['once','🎯','لمرة واحدة'],['duty','📍','المسؤوليات'],['past','🗂️','الماضية'],can('rcrit')?['rating','⚙️','إعداد بنود التقييم']:null,['people','👥','الأعضاء'],['points','💰','الأرصدة'],(me.role==='admin'||can('pts'))?['ledger','📒','حركة الرصيد']:null,(me.role==='admin'||can('news'))?['news','🆕','المميزات الجديدة']:null,(me.role==='admin'||can('ideas'))?['ideas','✨','أفكار للتطوير']:null,['punish','⚖️','العقوبات'],['shop','🛒','المتجر'],(me.role==='admin'||can('mperm'))?['settings','🔧','الإعدادات']:null,['fb','💡','بلّغ عن مشكلة أو اقتراح'],['notif','🔔','سجل الإشعارات'],['polls','🗳','التصويت'],me.role==='admin'?['audit','🧾','سجل الإدارة']:null]
-    : [['home','🏠','الرئيسية'],['tasks','📋','مهامي'],['ratings','⭐','التقييمات'],['points','💰','رصيدي'],['once','🎯','لمرة واحدة'],['duty','📍','المسؤوليات'],mcan('propose')?['prop','➕','اقترح مهمة']:null,['punish','⚖️','عقوباتي'],['shop','🛒','المتجر'],mcan('stats')?['stats','📊','الترتيب']:null,(mcan('stats')&&statsVis('pm'))?['fame','🏆','لوحة الشرف']:null,['fb','💡','بلّغ عن مشكلة أو اقتراح'],['notif','🔔','الإشعارات'],['polls','🗳','التصويت'],['hist','📜','سجلي'],['me','👤','حسابي']]).filter(Boolean)}
-function layNavItems(){return layApply(layNavBase(),layGet().nav,x=>x[0])}
-const NAV_MAIN=4,NAV_GRP=[['📋 المهام',['duty','tasks','once','past','prop','rating','hist']],['🏆 الترتيب والإنجازات',['stats','fame','ratings']],['💰 الأعضاء والنقاط',['people','points','ledger','punish','shop','me']],['💬 التواصل',['polls','fb','notif','news','ideas']],['📊 الإدارة',['settings','audit']]];
+    ? [['home','🏠','الرئيسية'],['tasks','📋','المهام'],canInbox()?['inbox','📥','الطلبات']:null,['ratings','⭐','التقييمات'],['stats','📊','الإحصائيات'],statsVis('pm')?['fame','🏆','لوحة الشرف']:null,['once','🎯','المهام العامة'],['duty','📍','المسؤوليات'],['past','🗂️','الماضية'],can('rcrit')?['rating','⚙️','إعداد بنود التقييم']:null,['people','👥','الأعضاء'],['points','💰','الأرصدة'],(me.role==='admin'||can('pts'))?['ledger','📒','حركة الرصيد']:null,(me.role==='admin'||can('news'))?['news','🆕','المميزات الجديدة']:null,(me.role==='admin'||can('ideas'))?['ideas','✨','أفكار للتطوير']:null,['punish','⚖️','العقوبات'],['shop','🛒','المتجر'],(me.role==='admin'||can('mperm'))?['settings','🔧','الإعدادات']:null,['fb','💡','بلّغ عن مشكلة أو اقتراح'],['notif','🔔','سجل الإشعارات'],['polls','🗳','التصويت'],me.role==='admin'?['audit','🧾','سجل الإدارة']:null]
+    : [['home','🏠','الرئيسية'],['tasks','📋','مهامي'],['ratings','⭐','التقييمات'],['points','💰','رصيدي'],['once','🎯','المهام العامة'],['duty','📍','المسؤوليات'],mcan('propose')?['prop','➕','اقترح مهمة']:null,['punish','⚖️','عقوباتي'],['shop','🛒','المتجر'],mcan('stats')?['stats','📊','الترتيب']:null,(mcan('stats')&&statsVis('pm'))?['fame','🏆','لوحة الشرف']:null,['fb','💡','بلّغ عن مشكلة أو اقتراح'],['notif','🔔','الإشعارات'],['polls','🗳','التصويت'],['hist','📜','سجلي'],['me','👤','حسابي']]).filter(Boolean)}
+function layNavItems(){const sv=layGet().nav,base=layNavBase().filter(Boolean),r=layApply(base,sv,x=>x[0]);if(Array.isArray(sv)&&sv.length&&!sv.includes('inbox')){const i=r.findIndex(x=>x[0]==='inbox');if(i>2)r.splice(2,0,r.splice(i,1)[0])}return r}
+const NAV_MAIN=4,NAV_GRP=[['📋 المهام',['inbox','duty','tasks','once','past','prop','rating','hist']],['🏆 الترتيب والإنجازات',['stats','fame','ratings']],['💰 الأعضاء والنقاط',['people','points','ledger','punish','shop','me']],['💬 التواصل',['polls','fb','notif','news','ideas']],['📊 الإدارة',['settings','audit']]];
 function buildNav(){const all=layNavItems(),main=all.slice(0,NAV_MAIN),inMore=all.slice(NAV_MAIN).some(x=>x[0]===tab);
-  return `<nav class="bnav">${main.map(([k,ic,l])=>`<button class="${tab===k?'on':''}" data-a="tab" data-k="${k}"><i>${ic}</i>${l}${k==='home'?'<span class="nb" id="hb"></span>':''}</button>`).join('')}<button class="${inMore?'on':''}" data-a="more"><i>☰</i>المزيد</button></nav>`}
+  return `<nav class="bnav">${main.map(([k,ic,l])=>`<button class="${tab===k?'on':''}" data-a="tab" data-k="${k}"><i>${ic}</i>${l}${k==='home'?'<span class="nb" id="hb"></span>':k==='inbox'?'<span class="nb" id="ib"></span>':''}</button>`).join('')}<button class="${inMore?'on':''}" data-a="more"><i>☰</i>المزيد</button></nav>`}
 function moreClose(){const e=document.getElementById('moreSheet');if(e)e.remove()}
 function moreToggle(){
   if(document.getElementById('moreSheet'))return moreClose();
@@ -3009,10 +3025,17 @@ service cloud.firestore {
     if(tab==='home'){
       body = '<div id="homeBox"></div>';
     }else if(tab==='tasks'){
-      body = (can('approve')||can('swap')||can('review') ? '<h2>طلبات تنتظر الموافقة</h2><div id="appr"></div>' : '') +
-             (can('tprop') ? '<h2>مهام مقترحة</h2><div id="props"></div>' : '') +
+      body =              
              (can('tcreate') ? newTask : '') +
              '<h2>المهام</h2><div id="tasks"></div>';
+    }else if(tab==='inbox'&&canInbox()){
+      body = '<h2>📥 الطلبات</h2><div id="inboxTop"></div>' +
+        (can('approve')||can('swap')||can('review') ? fh2('in_appr','موافقات المهام','appr') : '') +
+        (can('tprop') ? fh2('in_prop','مهام مقترحة','props') : '') +
+        ((can('mapprove')||can('nrname')) ? fh2('in_join','الانضمام وتغيير الأسماء','joins') : '') +
+        (can('away') ? fh2('in_away','الانسحاب المؤقت','aways') : '') +
+        (can('orders') ? fh2('in_ord','طلبات الشراء','orders') : '') +
+        (me.role==='admin' ? fh2('in_app','الاعتراضات','appeals') : '');
     }else if(tab==='ratings'){
     body = '<div id="ratingsPanel"></div>';
   }else if(tab==='once'){
@@ -3028,7 +3051,7 @@ service cloud.firestore {
     }else if(tab==='punish'){
       body = fh2('pen_mgr','إدارة العقوبات','punishPanel');
     }else if(tab==='shop'){
-      body = (can('orders') ? fh2('shop_ord','طلبات الشراء','orders') : '') +
+      body = 
              (can('shop') ? shopForm : '<h2>المتجر</h2>') + '<div id="shopl"></div>';
     }else if(tab==='duty'){
       body = '<div id="duty"></div>';
@@ -3040,9 +3063,9 @@ service cloud.firestore {
       body = ownCard + fh2('set_main','الإعدادات','settings') +
              (me.role==='admin' ? fsec('set_sup','المشرفون',fsec('set_addsup','➕ إضافة مشرف',addS,false)+'<div id="sups"></div>',true,true) + fsec('set_brand','🏷️ اسم التطبيق وأيقونته',brandCard,false,true) + fsec('set_ann','📌 الإعلان المثبت',annAdminHTML(),false,true) + fsec('set_bk','نسخة احتياطية',bkCard,false,true) : '');
     }else{
-      body = (can('push') ? pushForm : '') + (me.role==='admin' ? fh2('pp_app','الاعتراضات','appeals') : '') + ((can('mapprove')||can('nrname')) ? fh2('pp_join','طلبات الانضمام وتغيير الأسماء','joins') : '') +
+      body = (can('push') ? pushForm : '') + 
              (can('madd') ? '<h2>إضافة عضو</h2>' + addP : '') +
-             (can('away') ? fh2('pp_away','طلبات الانسحاب المؤقت','aways') : '') +
+             
              (me.role==='admin' ? fsec('pp_seen','🕒 آخر دخول للجميع','<div id="lastSeenList"></div>',false) : '') +
              fh2('pp_mem','الأعضاء','members');
     }
@@ -4240,15 +4263,15 @@ const handIdle=t=>t.pausedAt||t.pending||(t.rev&&t.rev.status==='pending');
 const timerH=t=>(isWk(t)&&!t.pausedAt&&!handIdle(t)&&handWait(t)>0&&handSt(t).indexOf('🔒')>=0)?'':timer(t);
 function pendingList(){
   const act=tasks.filter(t=>t.status==='active'),tl=t=>'«'+esc(t.title)+'»',P=[];
-  if(can('review'))act.filter(t=>t.rev&&t.rev.status==='pending').forEach(t=>P.push(['🔎','مراجعة '+tl(t)+' — '+W(nm(t.chain[t.idx])),'tasks#appr']));
-  if(can('approve'))act.filter(t=>t.early&&t.early.status==='pending').forEach(t=>P.push(['⏩','تسليم مبكر '+tl(t)+' — '+W(nm(t.chain[t.idx])),'tasks#appr']));
-  if(can('swap'))act.filter(t=>t.swap&&t.swap.status==='sup').forEach(t=>P.push(['🔁','تبديل '+W(nm(t.swap.from))+' ⇄ '+W(nm(t.swap.to))+' في '+tl(t),'tasks#appr']));
-  if(can('tprop'))tasks.filter(t=>t.status==='proposed').forEach(t=>P.push(['💡','اقتراح مهمة '+tl(t)+' من '+W(nm(t.proposedBy)),'tasks#props']));
-  if(can('mapprove'))users.filter(u=>u.role==='member'&&u.status==='pending').forEach(u=>P.push(['🙋','طلب انضمام '+W(nm(u.id,{forceReal:true})),'people#joins']));
-  if(can('nrname'))users.filter(u=>u.nameReq&&u.nameReq.status==='pending').forEach(u=>P.push(['✏️','تغيير اسم '+W(nm(u.id,{forceReal:true}))+' ← '+esc(u.nameReq.newName),'people#joins']));
-  if(can('away'))users.filter(u=>u.away&&u.away.status==='pending').forEach(u=>P.push(['⏸','انسحاب مؤقت '+W(nm(u.id))+' ('+awayRangeLabel(u.away)+')','people#aways']));
-  if(can('orders'))orders.filter(o=>o.status==='pending').forEach(o=>P.push(['🛒',W(nm(o.uid))+' يطلب شراء '+esc(o.name)+' ('+o.price+' نقطة)','shop#orders']));
-  if(me.role==='admin')appeals.filter(a=>!isPrK(a)&&a.status==='pending').forEach(a=>P.push(['📣','اعتراض من '+W(nm(a.uid)),'people#appeals']));
+  if(can('review'))act.filter(t=>t.rev&&t.rev.status==='pending').forEach(t=>P.push(['🔎','مراجعة '+tl(t)+' — '+W(nm(t.chain[t.idx])),'inbox#appr']));
+  if(can('approve'))act.filter(t=>t.early&&t.early.status==='pending').forEach(t=>P.push(['⏩','تسليم مبكر '+tl(t)+' — '+W(nm(t.chain[t.idx])),'inbox#appr']));
+  if(can('swap'))act.filter(t=>t.swap&&t.swap.status==='sup').forEach(t=>P.push(['🔁','تبديل '+W(nm(t.swap.from))+' ⇄ '+W(nm(t.swap.to))+' في '+tl(t),'inbox#appr']));
+  if(can('tprop'))tasks.filter(t=>t.status==='proposed').forEach(t=>P.push(['💡','اقتراح مهمة '+tl(t)+' من '+W(nm(t.proposedBy)),'inbox#props']));
+  if(can('mapprove'))users.filter(u=>u.role==='member'&&u.status==='pending').forEach(u=>P.push(['🙋','طلب انضمام '+W(nm(u.id,{forceReal:true})),'inbox#joins']));
+  if(can('nrname'))users.filter(u=>u.nameReq&&u.nameReq.status==='pending').forEach(u=>P.push(['✏️','تغيير اسم '+W(nm(u.id,{forceReal:true}))+' ← '+esc(u.nameReq.newName),'inbox#joins']));
+  if(can('away'))users.filter(u=>u.away&&u.away.status==='pending').forEach(u=>P.push(['⏸','انسحاب مؤقت '+W(nm(u.id))+' ('+awayRangeLabel(u.away)+')','inbox#aways']));
+  if(can('orders'))orders.filter(o=>o.status==='pending').forEach(o=>P.push(['🛒',W(nm(o.uid))+' يطلب شراء '+esc(o.name)+' ('+o.price+' نقطة)','inbox#orders']));
+  if(me.role==='admin')appeals.filter(a=>!isPrK(a)&&a.status==='pending').forEach(a=>P.push(['📣','اعتراض من '+W(nm(a.uid)),'inbox#appeals']));
   if(can('punish')||can('pts'))appeals.filter(a=>a.kind==='penfix'&&(a.status==='verify'||(a.status==='open'&&Date.now()>a.fixUntil))).forEach(a=>P.push([a.status==='verify'?'🛠':'⏰',(a.status==='verify'?'طلب تحقق من ':'انتهت مهلة تصحيح ')+W(nm(a.uid)),'punish']));
   if(can('punish')||can('pts'))appeals.filter(a=>a.kind==='penreq'&&a.status==='pending').forEach(a=>P.push(['⚖️','طلب عقوبة من '+W(nm(a.uid))+' على '+esc(prNames(a)),'punish']));
   bounties.filter(b=>(me.role==='admin'||b.by===me.id)).forEach(b=>(b.takers||[]).filter(x=>x.state==='review').forEach(x=>P.push(['🎯','اعتماد إنجاز «'+esc(b.title)+'» — '+W(nm(x.uid)),'once'])));
@@ -4660,6 +4683,10 @@ function lists(){
   put('#perf', me&&me.role==='member'?perfHTML(me.id):'');
   put('#streak', streakHTML());
   autoTopup();
+  const ib=$('#ib'),it=$('#inboxTop');
+  if(ib||it){const P=pendingList();if(ib)ib.textContent=P.length>9?'9+':(P.length||'');
+    const other=P.filter(p=>!String(p[2]).startsWith('inbox'));
+    put('#inboxTop',!P.length?'<div class="card ok">✅ لا توجد طلبات تنتظرك</div>':other.length?`<div class="card">${other.map(p=>`<div class="sr"><span style="flex:1">${p[0]} ${p[1]}</span><button data-go="${p[2]}">فتح</button></div>`).join('')}</div>`:'')}
   const hb=$('#hb');if(hb){const n=homeCount();hb.textContent=n>9?'9+':(n||'')}
 }
 
