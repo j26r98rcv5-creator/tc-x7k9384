@@ -1007,6 +1007,8 @@ function onceAlerts(){
 // ===== المميزات الجديدة (aud: member | sup | admin | all) =====
 let newsAll=false,newsDocs=[],newsEd=null,newsReady=false;
 const NEWS=[
+  {id:'n165',at:1796900000152,aud:'sup',t:'🗂 ترتيب أسهل',d:'الأقسام المتشابهة انجمعت بتبويبات داخلية، ومعها بحث في المهام والأعضاء وزر «مهمة جديدة» العائم.'},
+  {id:'n164',at:1796900000151,aud:'admin',t:'🗂 ترتيب أسهل وإضافات',d:'دمجنا المهام والنقاط والإحصائيات والتقييمات بتبويبات داخلية، وأضفنا بحث، وزر «مهمة جديدة»، وجولة تعريفية للعضو الجديد، وتذكير أسبوعي بالنسخة الاحتياطية.'},
   {id:'n163',at:1796900000150,aud:'admin',t:'🛡 حماية App Check',d:'أضفنا للموقع تحقق يثبت لـ Firebase أن الطلبات جاية منه. ما يتفعل المنع إلا لما تضغط Enforce في Firebase Console بعد ما تتأكد إن الطلبات «Verified».'},
   {id:'n162',at:1796900000149,aud:'sup',t:'📥 صندوق الطلبات',d:'كل الطلبات اللي تنتظر موافقتك صارت في تبويب «الطلبات» بالشريط السفلي مع عدّاد. و«لمرة واحدة» صار اسمها «المهام العامة».'},
   {id:'n161',at:1796900000148,aud:'admin',t:'📥 صندوق الطلبات',d:'الموافقات والمقترحات والانضمام والانسحاب والشراء والاعتراضات صارت في تبويب «الطلبات» بالشريط السفلي مع عدّاد. و«لمرة واحدة» صار اسمها «المهام العامة».'},
@@ -1824,6 +1826,7 @@ function myOrdersHTML(){
 }
 
 function doExport(){
+  try{localStorage.setItem('lastBk',Date.now())}catch(e){}
   const blob=new Blob([JSON.stringify({v:3,at:Date.now(),users,tasks:histTasks(),pts,shop,orders,once:bounties,appeals,penlog,cfg})],{type:'application/json'}),a=document.createElement('a');
   a.href=URL.createObjectURL(blob);a.download='tasks-backup-'+new Date().toISOString().slice(0,10)+'.json';document.body.appendChild(a);a.click();a.remove();
 }
@@ -2697,12 +2700,32 @@ function layApply(arr,saved,kf){
 }
 const canInbox=()=>!!me&&staff()&&(me.role==='admin'||['review','approve','swap','tprop','mapprove','nrname','away','orders'].some(k=>can(k)));
 function layNavBase(){const st=staff();return (st
-    ? [['home','🏠','الرئيسية'],['tasks','📋','المهام'],canInbox()?['inbox','📥','الطلبات']:null,['ratings','⭐','التقييمات'],['stats','📊','الإحصائيات'],statsVis('pm')?['fame','🏆','لوحة الشرف']:null,['once','🎯','المهام العامة'],['duty','📍','المسؤوليات'],['past','🗂️','الماضية'],can('rcrit')?['rating','⚙️','إعداد بنود التقييم']:null,['people','👥','الأعضاء'],['points','💰','الأرصدة'],(me.role==='admin'||can('pts'))?['ledger','📒','حركة الرصيد']:null,(me.role==='admin'||can('news'))?['news','🆕','المميزات الجديدة']:null,(me.role==='admin'||can('ideas'))?['ideas','✨','أفكار للتطوير']:null,['punish','⚖️','العقوبات'],['shop','🛒','المتجر'],(me.role==='admin'||can('mperm'))?['settings','🔧','الإعدادات']:null,['fb','💡','بلّغ عن مشكلة أو اقتراح'],['notif','🔔','سجل الإشعارات'],['polls','🗳','التصويت'],me.role==='admin'?['audit','🧾','سجل الإدارة']:null]
+    ? [['home','🏠','الرئيسية'],['tasks','📋','المهام'],canInbox()?['inbox','📥','الطلبات']:null,['ratings','⭐','التقييمات'],['stats','📊','الإحصائيات'],statsVis('pm')?['fame','🏆','لوحة الشرف']:null,['once','🎯','المهام العامة'],['duty','📍','المسؤوليات'],['past','🗂️','الماضية'],can('rcrit')?['rating','⚙️','إعداد بنود التقييم']:null,['people','👥','الأعضاء'],['points','💰','الأرصدة'],(me.role==='admin'||can('pts'))?['ledger','📒','حركة الرصيد']:null,(me.role==='admin'||can('news'))?['news','🆕','المميزات الجديدة']:null,(me.role==='admin'||can('ideas'))?['ideas','✨','خطة التطوير']:null,['punish','⚖️','العقوبات'],['shop','🛒','المتجر'],(me.role==='admin'||can('mperm'))?['settings','🔧','الإعدادات']:null,['fb','💡','بلّغ عن مشكلة أو اقتراح'],['notif','🔔','سجل الإشعارات'],['polls','🗳','التصويت'],me.role==='admin'?['audit','🧾','سجل الإدارة']:null]
     : [['home','🏠','الرئيسية'],['tasks','📋','مهامي'],['ratings','⭐','التقييمات'],['points','💰','رصيدي'],['once','🎯','المهام العامة'],['duty','📍','المسؤوليات'],mcan('propose')?['prop','➕','اقترح مهمة']:null,['punish','⚖️','عقوباتي'],['shop','🛒','المتجر'],mcan('stats')?['stats','📊','الترتيب']:null,(mcan('stats')&&statsVis('pm'))?['fame','🏆','لوحة الشرف']:null,['fb','💡','بلّغ عن مشكلة أو اقتراح'],['notif','🔔','الإشعارات'],['polls','🗳','التصويت'],['hist','📜','سجلي'],['me','👤','حسابي']]).filter(Boolean)}
-function layNavItems(){const sv=layGet().nav,base=layNavBase().filter(Boolean),r=layApply(base,sv,x=>x[0]);if(Array.isArray(sv)&&sv.length&&!sv.includes('inbox')){const i=r.findIndex(x=>x[0]==='inbox');if(i>2)r.splice(2,0,r.splice(i,1)[0])}return r}
+const SUBS=[['tasks','once','past'],['points','ledger','shop','punish'],['stats','fame'],['ratings','rating']];
+const subOf=k=>SUBS.find(g=>g.includes(k));
+const navKey=k=>{const g=subOf(k);if(!g)return k;const h=layNavBase().filter(Boolean).map(x=>x[0]);return g.find(y=>h.includes(y))||k};
+function subBar(){const g=subOf(tab);if(!g)return'';const all=layNavBase().filter(Boolean),it=g.map(k=>all.find(x=>x[0]===k)).filter(Boolean);return it.length<2?'':`<div class="row" style="flex-wrap:wrap">${it.map(([k,ic,l])=>`<button data-a="tab" data-k="${k}" style="${tab===k?'outline:2px solid currentColor;font-weight:700':''}">${ic} ${l}</button>`).join('')}</div>`}
+function pageExtras(){
+  let h=subBar();
+  if(tab==='tasks'||tab==='people')h+=`<div class="row"><input id="pageQ" placeholder="🔎 بحث" value="${esc(pageQ)}" style="flex:1"></div>`;
+  if(tab==='home'&&me&&me.role==='admin'){let t=0;try{t=+localStorage.getItem('lastBk')||0}catch(e){}
+    if(Date.now()-t>6048e5)h+='<div class="card">💾 ما أخذت نسخة احتياطية من هذا الجهاز خلال آخر أسبوع. <button data-a="exp">صدّر الآن</button></div>'}
+  return h}
+let pageQ='';
+function applyQ(){if(!$('#pageQ'))return;const q=pageQ.trim();document.querySelectorAll('.card').forEach(c=>{if(q){if(!c.textContent.includes(q)){c.style.display='none';c.dataset.qh=1}else if(c.dataset.qh){c.style.display='';delete c.dataset.qh}}else if(c.dataset.qh){c.style.display='';delete c.dataset.qh}})}
+document.addEventListener('input',e=>{if(e.target.id==='pageQ'){pageQ=e.target.value;applyQ()}});
+document.addEventListener('click',e=>{if(!e.target.closest('#fab'))return;const h=[...document.querySelectorAll('h2.foldbtn')].find(x=>x.dataset.t==='مهمة جديدة');if(!h)return;if(!foldSt['مهمة جديدة'])h.click();h.scrollIntoView({behavior:'smooth'})});
+function tour(){
+  try{if(!me||me.role==='admin'||localStorage.getItem('tour1'))return;localStorage.setItem('tour1','1')}catch(e){return}
+  const st=['📋 مهمتك الحالية تلقاها في «الرئيسية».','✅ إذا خلصتها سلّمها من زر التسليم في بطاقة المهمة.','⭐ التقييمات المطلوبة منك تظهر لك في الرئيسية.'];let i=0;
+  const o=document.createElement('div');o.style.cssText='position:fixed;inset:0;z-index:999;background:#0008;display:flex;align-items:center;justify-content:center;padding:20px';
+  const draw=()=>{o.innerHTML=`<div class="card" style="max-width:340px;width:100%"><p>${st[i]}</p><button>${i<2?'التالي':'تمام'}</button></div>`;o.querySelector('button').onclick=()=>{if(++i>2)o.remove();else draw()}};
+  draw();document.body.appendChild(o)}
+function layNavItems(){const sv=layGet().nav,base=layNavBase().filter(Boolean),r=layApply(base,sv,x=>x[0]);if(Array.isArray(sv)&&sv.length&&!sv.includes('inbox')){const i=r.findIndex(x=>x[0]==='inbox');if(i>2)r.splice(2,0,r.splice(i,1)[0])}const h=r.map(x=>x[0]);return r.filter(x=>{const g=subOf(x[0]);return !g||g.find(k=>h.includes(k))===x[0]})}
 const NAV_MAIN=4,NAV_GRP=[['📋 المهام',['inbox','duty','tasks','once','past','prop','rating','hist']],['🏆 الترتيب والإنجازات',['stats','fame','ratings']],['💰 الأعضاء والنقاط',['people','points','ledger','punish','shop','me']],['💬 التواصل',['polls','fb','notif','news','ideas']],['📊 الإدارة',['settings','audit']]];
-function buildNav(){const all=layNavItems(),main=all.slice(0,NAV_MAIN),inMore=all.slice(NAV_MAIN).some(x=>x[0]===tab);
-  return `<nav class="bnav">${main.map(([k,ic,l])=>`<button class="${tab===k?'on':''}" data-a="tab" data-k="${k}"><i>${ic}</i>${l}${k==='home'?'<span class="nb" id="hb"></span>':k==='inbox'?'<span class="nb" id="ib"></span>':''}</button>`).join('')}<button class="${inMore?'on':''}" data-a="more"><i>☰</i>المزيد</button></nav>`}
+function buildNav(){const all=layNavItems(),main=all.slice(0,NAV_MAIN),cur=navKey(tab),inMore=all.slice(NAV_MAIN).some(x=>x[0]===cur);
+  return `<nav class="bnav">${main.map(([k,ic,l])=>`<button class="${cur===k?'on':''}" data-a="tab" data-k="${k}"><i>${ic}</i>${l}${k==='home'?'<span class="nb" id="hb"></span>':k==='inbox'?'<span class="nb" id="ib"></span>':''}</button>`).join('')}<button class="${inMore?'on':''}" data-a="more"><i>☰</i>المزيد</button></nav>`}
 function moreClose(){const e=document.getElementById('moreSheet');if(e)e.remove()}
 function moreToggle(){
   if(document.getElementById('moreSheet'))return moreClose();
@@ -2895,7 +2918,7 @@ function shell(v){
 
   const st=staff();
   const NAV=layNavItems();
-  if(!NAV.some(x=>x[0]===tab))tab=NAV[0][0];
+  if(!layNavBase().filter(Boolean).some(x=>x[0]===tab))tab=NAV[0][0];
   const navHtml=buildNav();
 
   const role=me.role==='admin'?'مالك':me.role==='sup'?'مشرف':'عضو';
@@ -3016,7 +3039,7 @@ service cloud.firestore {
   }else if(tab==='notif'){
     body = '<h2>🔔 سجل الإشعارات</h2><div id="notifList"></div>';
   }else if(tab==='ideas'&&(me.role==='admin'||can('ideas'))){
-    body = '<h2>✨ أفكار للتطوير</h2><div id="ideasBox"></div>';
+    body = '<h2>✨ خطة التطوير</h2><div id="ideasBox"></div>';
   }else if(tab==='fame'){
     body = '<h2>🏆 لوحة الشرف</h2><div class="mu" style="margin-bottom:8px">كل من فاز بجائزة أفضل عضو في الأسبوع أو الشهر، من الأحدث للأقدم.</div><div id="fameBox"></div>';
   }else if(tab==='fb'){
@@ -3098,7 +3121,8 @@ service cloud.firestore {
            '<h2>مهامي الحالية</h2><div id="mine"></div>' +
            '<h2>قادمة إليّ</h2><div class="row"><button data-a="hq">' + (hq()?'إظهار':'إخفاء') + ' ترتيب الانتظار</button></div><div id="next"></div>';
   }
-  a.innerHTML = head + (pwOpen?pwBox:'') + body + navHtml;
+  a.innerHTML = head + (pwOpen?pwBox:'') + pageExtras() + body + (tab==='tasks'&&staff()?'<button id="fab" style="position:fixed;left:14px;bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:50;border-radius:999px;box-shadow:0 4px 12px #0005">➕ مهمة جديدة</button>':'') + navHtml;
+  tour();
 }
 
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.target.id==='p'||e.target.id==='rp')){const b=document.querySelector('[data-a="login"],[data-a="setup"],[data-a="reg"]');if(b)b.click()}});
@@ -4683,6 +4707,7 @@ function lists(){
   put('#perf', me&&me.role==='member'?perfHTML(me.id):'');
   put('#streak', streakHTML());
   autoTopup();
+  applyQ();
   const ib=$('#ib'),it=$('#inboxTop');
   if(ib||it){const P=pendingList();if(ib)ib.textContent=P.length>9?'9+':(P.length||'');
     const other=P.filter(p=>!String(p[2]).startsWith('inbox'));
