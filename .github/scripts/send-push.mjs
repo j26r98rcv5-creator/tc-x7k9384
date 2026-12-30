@@ -174,6 +174,41 @@ if (needEvents) {
     }
   }
 
+  // الملخص الشهري: أول الشهر عن الشهر اللي قبله، مرة واحدة
+  if (due.time && cfg.monthSum !== false) {
+    const d = new Date(now), ms = +new Date(d.getFullYear(), d.getMonth(), 1), pm = new Date(d.getFullYear(), d.getMonth() - 1, 1);
+    const id = 'ms_' + pm.getFullYear() + '_' + (pm.getMonth() + 1);
+    const hourMs = Math.min(23, Math.max(0, +(cfg.weekSumHour ?? 9))) * 3600e3;
+    if (!(cfg.awardDone || {})[id] && now >= ms + hourMs) {
+      const cfgRef = db.doc('cfg/main');
+      const s = buildWeekSummary(users, tasks, onceList, cfg, +pm, ms, false, true);
+      if (now >= ms + 3 * 864e5 || !s.nAct) await cfgRef.set({ awardDone: { [id]: now } }, { merge: true });
+      else if (s.awaiting && now < ms + 864e5) console.log('monthly summary: waiting for ratings');
+      else {
+        const got = await db.runTransaction(async tx => {
+          const snap = await tx.get(cfgRef), c = snap.exists ? snap.data() : {};
+          if ((c.awardDone || {})[id]) return false;
+          tx.set(cfgRef, { awardDone: { [id]: now } }, { merge: true });
+          return true;
+        });
+        if (got) {
+          const title = '📊 ملخص شهرك', okIds = [];
+          try {
+            for (const it of s.items) {
+              await deliver(it.uid, { title, body: it.body, key: id + ':' + it.uid, tag: 'ms' + it.uid });
+              okIds.push(it.uid);
+            }
+          } catch (e) {
+            console.error('monthly summary failed:', e.message);
+            if (!okIds.length) await cfgRef.set({ awardDone: { [id]: 0 } }, { merge: true });
+          }
+          if (okIds.length) await db.collection('pushLog').add({ title, body: 'ملخص شهر ' + s.lab + ' (تلقائي)', aud: 'members', n: okIds.length, uids: okIds, kind: 'monthsum', by: '', at: now });
+          console.log('monthly summary sent to', okIds.length, 'members');
+        }
+      }
+    }
+  }
+
   // المزاد الأسبوعي: إعلان الفائز وخصم نقاطه عند انتهاء المدة (نفس منطق التطبيق، ومقفل بحالة المزاد فلا يتكرر)
   if (due.time) {
     const openA = (await db.collection('auctions').where('status', '==', 'open').get().catch(() => ({ docs: [] }))).docs.map(d => ({ id: d.id, ...d.data() }));

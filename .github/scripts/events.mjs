@@ -285,7 +285,22 @@ export function weekWindow(now, cfg) {
   return { pw: +pw, ws: +ws, id: 'ws_' + pw.getFullYear() + '_' + (pw.getMonth() + 1) + '_' + pw.getDate() };
 }
 
-export function buildWeekSummary(users, tasks, once, cfg, from, to) {
+// نص الملخص الأسبوعي (نفسه في index.html و events.mjs)
+function weekBody(x, rk, act, prk, showRank, lab, mon) {
+  const last = mon ? 'الشهر الماضي' : 'الأسبوع الماضي', now = mon ? 'هالشهر' : 'هالأسبوع';
+  if (!x.n) return 'ما سجّلت تسليمات في ' + (mon ? 'شهر ' : 'أسبوع ') + lab + '. ' + now + ' فرصة جديدة 💪';
+  const r = rk[x.u.id], up = prk && r ? prk - r : 0;
+  const head = showRank && r === 1 ? '🥇 كنت الأول ' + last + '، كفو!' : showRank && up > 0 ? '🚀 تقدمت ' + up + ' بالترتيب عن ' + (mon ? 'الشهر' : 'الأسبوع') + ' اللي قبله' : !x.lt ? '👏 كل تسليماتك بوقتها' : '💪 ' + now + ' سلّم بوقتك وترتفع';
+  const L = [head, '✅ تسليماتك: ' + x.n + ' (بالوقت ' + x.ok + (x.lt ? '، متأخرة ' + x.lt : '') + ')'];
+  if (x.avg > 0) L.push('⭐ متوسط تقييمك: ' + (Math.round(x.avg * 10) / 10));
+  if (showRank && r) {
+    L.push('🏆 ترتيبك: ' + r + ' من ' + act.length + ' · نقاط الترتيب: ' + x.pts);
+    const above = act.filter(y => rk[y.u.id] < r).pop(), d = above ? Math.round((above.pts - x.pts) * 10) / 10 : 0;
+    if (d > 0) L.push('🎯 كان بينك وبين اللي قبلك ' + d + ' من النقاط، عوّضها ' + now);
+  }
+  return L.join('\n');
+}
+export function buildWeekSummary(users, tasks, once, cfg, from, to, noPrev, mon) {
   const peer = cfg.statsSrc === 'peer';
   const critsOf = t => (Array.isArray(t.criteria) && t.criteria.length) ? t.criteria
     : (Array.isArray(cfg.criteria) && cfg.criteria.length) ? cfg.criteria.map(c => ({ scope: 'all', ...c }))
@@ -324,18 +339,11 @@ export function buildWeekSummary(users, tasks, once, cfg, from, to) {
   const act = rows.filter(x => x.n > 0);
   const rk = {}; { let r = 0, pk = null; act.forEach(x => { const k = x.pts + '|' + x.avg.toFixed(2) + '|' + x.n; if (k !== pk) { r++; pk = k; } rk[x.u.id] = r; }); }
   const fm = x => new Date(x).toLocaleDateString('ar', { day: 'numeric', month: 'long' });
-  const lab = fm(from) + ' – ' + fm(to - 1);
+  const lab = mon ? new Date(from).toLocaleDateString('ar', { month: 'long' }) : fm(from) + ' – ' + fm(to - 1);
   const showRank = (cfg.statsVisPrev || 'all') === 'all';
-  const items = rows.map(x => {
-    let body;
-    if (!x.n) body = 'ما سجّلت تسليمات في أسبوع ' + lab + '. أسبوع جديد وفرصة جديدة 💪';
-    else {
-      body = 'أسبوع ' + lab + ': سلّمت ' + (x.n === 2 ? '' : x.n) + (x.n === 1 ? ' مهمة' : x.n === 2 ? ' مهمتين' : ' مهام') + ' (' + x.ok + ' في الوقت' + (x.lt ? ' و' + x.lt + ' متأخرة' : '') + ')';
-      if (showRank) body += ' · نقاط الترتيب: ' + x.pts + ' · ترتيبك: ' + rk[x.u.id] + ' من ' + act.length + (rk[x.u.id] === 1 ? ' 🥇' : '');
-    }
-    return { uid: x.u.id, body };
-  });
-  return { items, nAct: act.length, awaiting: used && pend > 0, lab };
+  const prk = noPrev ? {} : buildWeekSummary(users, tasks, once, cfg, mon ? +new Date(new Date(from).getFullYear(), new Date(from).getMonth() - 1, 1) : from - 7 * 864e5, from, true, mon).rk;
+  const items = rows.map(x => ({ uid: x.u.id, body: weekBody(x, rk, act, prk[x.u.id], showRank, lab, mon) }));
+  return { items, rk, nAct: act.length, awaiting: used && pend > 0, lab };
 }
 
 // ===== المزاد الأسبوعي: مرشّحو الفوز مرتبين (أعلى مزايدة لكل عضو، الأعلى أولًا، وعند التساوي الأسبق) =====
