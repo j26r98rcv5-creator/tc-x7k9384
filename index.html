@@ -834,6 +834,9 @@ function calcStreak(uid){
   return {cur,best,n:ev.length};
 }
 let lgDup=false,lgEd={};
+const dupKey=id=>String(id).replace(/[^\w-]/g,'_');
+const dupExtra=x=>(x.aw?x.items:x.items.slice(1)).map(i=>i.id);
+const dupIgnored=x=>dupExtra(x).every(id=>(cfg.dupIg||{})[dupKey(id)]);
 function dupGroups(){
   const g=[],by=new Map();
   pts.filter(p=>['stage','streak','late'].includes(p.kind)).sort((a,b)=>(a.at||0)-(b.at||0)).forEach(p=>{
@@ -854,9 +857,10 @@ function dupGroups(){
 function dupBoxHTML(){
   if(me.role!=='admin')return '';
   if(!lgDup)return '<div class="row"><button data-a="dupscan">🧹 فحص النقاط المكررة</button></div>';
-  const g=dupGroups();
-  if(!g.length)return '<div class="card"><b>✅ ما لقيت نقاط مكررة</b><div class="row"><button data-a="dupscan">إخفاء</button></div></div>';
-  return '<div class="card"><b>🧹 نقاط مكررة ('+g.length+')</b><div class="mu">يُحذف المكرر ويبقى الأول فقط. الحذف يخصم النقاط الزائدة من رصيد العضو.</div>'+g.map(x=>x.aw?`<div class="card"><div class="top"><b>🏆 جائزة مكررة لنفس الفترة</b><span class="rd">${x.items.length} زائدة</span></div>${x.items.map(i=>`<div>${esc(nm(i.uid))} · +${i.amt} · ${esc(i.reason||'')} · <span class="mu">${when(i.at)}</span></div>`).join('')}<div class="mu">تبقى الجائزة الأولى لـ: ${esc(x.keep.map(i=>nm(i.uid)).join('، ')||'—')}</div><div class="row"><button class="d" data-a="dupdel" data-ids="${x.items.map(i=>esc(i.id)).join(',')}">حذف ${x.items.length} زائد</button></div></div>`:`<div class="card"><div class="top"><b>${esc(nm(x.items[0].uid))}</b><span class="rd">${x.items.length} مرات × ${x.items.map(i=>i.amt).join(' + ')}</span></div><div>${x.items.map(i=>esc(i.reason||'')).join('<br>')}</div><div class="mu">${when(x.items[0].at)}</div><div class="row"><button class="d" data-a="dupdel" data-ids="${x.items.slice(1).map(i=>esc(i.id)).join(',')}">حذف ${x.items.length-1} مكرر</button></div></div>`).join('')+'<div class="row"><button data-a="dupscan">إخفاء</button></div></div>';
+  const all=dupGroups(),g=all.filter(x=>!dupIgnored(x));
+  const un=all.length>g.length?`<button data-a="dupunig">إرجاع المتجاهلة (${all.length-g.length})</button>`:'';
+  if(!g.length)return '<div class="card"><b>✅ ما لقيت نقاط مكررة</b><div class="row">'+un+'<button data-a="dupscan">إخفاء</button></div></div>';
+  return '<div class="card"><b>🧹 نقاط مكررة ('+g.length+')</b><div class="mu">يُحذف المكرر ويبقى الأول فقط. الحذف يخصم النقاط الزائدة من رصيد العضو.</div>'+g.map(x=>x.aw?`<div class="card"><div class="top"><b>🏆 جائزة مكررة لنفس الفترة</b><span class="rd">${x.items.length} زائدة</span></div>${x.items.map(i=>`<div>${esc(nm(i.uid))} · +${i.amt} · ${esc(i.reason||'')} · <span class="mu">${when(i.at)}</span></div>`).join('')}<div class="mu">تبقى الجائزة الأولى لـ: ${esc(x.keep.map(i=>nm(i.uid)).join('، ')||'—')}</div><div class="row"><button class="d" data-a="dupdel" data-ids="${x.items.map(i=>esc(i.id)).join(',')}">حذف ${x.items.length} زائد</button><button data-a="dupig" data-ids="${dupExtra(x).map(esc).join(',')}">تجاهل</button></div></div>`:`<div class="card"><div class="top"><b>${esc(nm(x.items[0].uid))}</b><span class="rd">${x.items.length} مرات × ${x.items.map(i=>i.amt).join(' + ')}</span></div><div>${x.items.map(i=>esc(i.reason||'')).join('<br>')}</div><div class="mu">${when(x.items[0].at)}</div><div class="row"><button class="d" data-a="dupdel" data-ids="${x.items.slice(1).map(i=>esc(i.id)).join(',')}">حذف ${x.items.length-1} مكرر</button><button data-a="dupig" data-ids="${dupExtra(x).map(esc).join(',')}">تجاهل</button></div></div>`).join('')+'<div class="row"><button data-a="dupscan">إخفاء</button>'+un+'</div></div>';
 }
 function ledgerHTML(){
   const all=ledgerEntries(),l=all.slice(0,lgF.lim);
@@ -1007,6 +1011,8 @@ function onceAlerts(){
 // ===== المميزات الجديدة (aud: member | sup | admin | all) =====
 let newsAll=false,newsDocs=[],newsEd=null,newsReady=false;
 const NEWS=[
+  {id:'n167',at:1796900000154,aud:'all',t:'🔥 إصلاح مكافأة السلسلة',d:'أصلحنا حالة كانت ممكن تعطي مكافأة التسليمات المتتالية مرتين لو صار تسليمين قريبين من بعض.'},
+  {id:'n166',at:1796900000153,aud:'admin',t:'🙈 تجاهل النقاط المكررة',d:'في «فحص النقاط المكررة» صار فيه زر «تجاهل» للحالة الصحيحة فما تطلع لك مرة ثانية، وتقدر ترجّع المتجاهلة.'},
   {id:'n165',at:1796900000152,aud:'sup',t:'🗂 ترتيب أسهل',d:'الأقسام المتشابهة انجمعت بتبويبات داخلية، ومعها بحث في المهام والأعضاء وزر «مهمة جديدة» العائم.'},
   {id:'n164',at:1796900000151,aud:'admin',t:'🗂 ترتيب أسهل وإضافات',d:'دمجنا المهام والنقاط والإحصائيات والتقييمات بتبويبات داخلية، وأضفنا بحث، وزر «مهمة جديدة»، وجولة تعريفية للعضو الجديد، وتذكير أسبوعي بالنسخة الاحتياطية.'},
   {id:'n163',at:1796900000150,aud:'admin',t:'🛡 حماية App Check',d:'أضفنا للموقع تحقق يثبت لـ Firebase أن الطلبات جاية منه. ما يتفعل المنع إلا لما تضغط Enforce في Firebase Console بعد ما تتأكد إن الطلبات «Verified».'},
@@ -3297,8 +3303,9 @@ async function advance(t,type,reason,now,opts){
     }
     const su=U(cur);
     if(su&&su.role==='member'){
-      const s0=su.streak||{},nc=late?0:(s0.cur||0)+1;
-      await db.doc('users/'+cur).update({streak:{cur:nc,best:Math.max(s0.best||0,nc),at:now}});
+      // العدّاد يُقرأ من الخادم داخل معاملة: تسليمين متقاربين ما ياخذون نفس الرقم ونفس المكافأة
+      let nc=0;
+      await db.tx('users/'+cur,x=>{if(!x)return null;const s0=x.streak||{};nc=late?0:(s0.cur||0)+1;return {streak:{cur:nc,best:Math.max(s0.best||0,nc),at:now}}});
       if(!late){const sp=streakPts(nc);if(sp)await db.doc('pts/'+pid('sk')).set({uid:cur,amt:sp,reason:'🔥 مكافأة التزام: '+nc+' تسليمات متتالية في الوقت',kind:'streak',by:'',at:now})}
     }
   }
@@ -6221,6 +6228,12 @@ document.addEventListener('click',async e=>{
       let ok=0;for(const id of ids){try{await db.doc('pts/'+id).delete();ok++}catch(x){}}
       audit('pts','إلغاء حركة نقاط لـ '+rnm(e.uid)+': '+(e.reason||'')+' ('+e.amt+')'+(ids.length>1?' مع '+(ids.length-1)+' مرتبطة':''));
       toast(ok===ids.length?'تم إلغاء الحركة ✓':'تعذّر إلغاء بعض الحركات');put('#ledgerList',ledgerHTML());
+    }
+    else if(a==='dupig'||a==='dupunig'){
+      if(me.role!=='admin')return;
+      const ig=a==='dupig'?{...(cfg.dupIg||{})}:{};
+      if(a==='dupig')(d.ids||'').split(',').filter(Boolean).forEach(id=>ig[dupKey(id)]=1);
+      await db.tx('cfg/main',()=>({dupIg:ig}));cfg.dupIg=ig;put('#ledgerList',ledgerHTML());
     }
     else if(a==='dupdel'){
       if(me.role!=='admin')return;const ids=(d.ids||'').split(',').filter(Boolean);if(!ids.length)return;
