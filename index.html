@@ -466,13 +466,13 @@ function dutyHTML(){
   if(!me)return '';
   const st=staff(),w=dutyWk(),list=duties.filter(d=>!d.deleted&&(st||d.owners.includes(me.id)));
   const card=d=>{
-    const s=dutyWeek(d,w),last=dutyWeek(d,w-DWK),mine=s.uid===me.id;
+    const s=dutyWeek(d,w),last=dutyWeek(d,w-DWK),wait=dutyWait(d),w0=wait?Math.max(w,dutyWeekOf(d.start)):w,cur=dutyOwner(d,w0),mine=!wait&&s.uid===me.id;
     const reqs=(d.reqs||[]).filter(q=>!q.okAt).map(q=>`<div class="dst2 ${dutyLate(q)?'bad':''}"><b class="${dutyLate(q)?'rd':'wr'}">${q.doneAt?'⏸ الوقت متوقف · بانتظار الاعتماد'+(q.doneAt>q.due?' (سُلّم متأخر)':''):dutyLate(q)?'⏰ متأخر، نظّفه الحين':'🧹 يحتاج تنظيف قبل '+when(q.due)}</b>${!q.doneAt&&q.uid===me.id?`<button class="p" data-dt="done" data-id="${d.id}" data-q="${q.at}">تم ✓</button>`:''}${q.doneAt&&st?`<button class="p" data-dt="ok" data-id="${d.id}" data-q="${q.at}">اعتماد</button><button data-dt="back" data-id="${d.id}" data-q="${q.at}">رجّعه</button>`:''}</div>`).join('');
     const tools=st?dutyWait(d)?dutyDelHTML(d):`<div class="row" style="margin-top:8px"><button data-dt="req" data-id="${d.id}">🧹 يحتاج تنظيف</button></div><div class="row"><span>تقييم المكان:</span>${[1,2,3,4,5].map(n=>`<button data-dt="check" data-id="${d.id}" data-n="${n}">${n}★</button>`).join('')}</div>${dutyDelHTML(d)}`:'';
     const soon=dutyWait(d)?`<div class="dst2"><b class="wr">🗓 تبدأ ${dutyDay(d.start)}</b></div>`:'';
     const extra=st?dutyChecks(d)+(can('tcreate')?`<div class="row"><button data-dt="hours" data-id="${d.id}">⏱ تغيير المهلة</button></div>`:''):'';
     const stat=(v,t)=>`<div><b>${v}</b><span>${t}</span></div>`;
-    return `<div class="card dcard"><div class="top"><b class="dttl">📍 ${esc(d.title)}</b>${mine?`<span class="badge">${d.owners.length>1?'عليك هذا الأسبوع':'مسؤوليتك'}</span>`:''}</div>${st||d.owners.length>1?`<div class="down">👤 ${d.owners.length>1?'المسؤول هذا الأسبوع':'المسؤول'}: <b>${esc(nm(s.uid))}</b>${d.owners.length>1?`<div class="mu">الأسبوع الجاي: ${esc(nm(dutyOwner(d,w+DWK)))}</div>`:''}</div>`:''}${soon||reqs||'<div class="dst2 good"><b>✅ ما فيه طلبات مفتوحة</b></div>'}<div class="dstats">${stat(s.v===null?'—':s.v+'/5','النتيجة')}${stat(s.n,'طلبات')}${stat(s.late,'تأخير')}${stat(s.checks,'فحص')}</div><div class="mu">⏱ المهلة: ${dur(d.hours*36e5)}${last.v===null?'':' · الأسبوع الماضي: '+last.v+' من 5 ('+esc(nm(last.uid))+')'}</div>${tools}${st?dutyEditHTML(d,opts):''}${st?extra:dutyChecks(d)}${dutyLog(d)}</div>`;
+    return `<div class="card dcard"><div class="top"><b class="dttl">📍 ${esc(d.title)}</b>${mine?`<span class="badge">${d.owners.length>1?'عليك هذا الأسبوع':'مسؤوليتك'}</span>`:''}</div>${st||d.owners.length>1?`<div class="down">👤 ${d.owners.length<2?'المسؤول':wait?'يبدأ':'المسؤول هذا الأسبوع'}: <b>${esc(nm(cur))}</b>${d.owners.length>1?`<div class="mu">${wait?'وبعده بأسبوع':'الأسبوع الجاي'}: ${esc(nm(dutyOwner(d,w0+DWK)))}</div>`:''}</div>`:''}${soon||reqs||'<div class="dst2 good"><b>✅ ما فيه طلبات مفتوحة</b></div>'}<div class="dstats">${stat(s.v===null?'—':s.v+'/5','النتيجة')}${stat(s.n,'طلبات')}${stat(s.late,'تأخير')}${stat(s.checks,'فحص')}</div><div class="mu">⏱ المهلة: ${dur(d.hours*36e5)}${last.v===null?'':' · الأسبوع الماضي: '+last.v+' من 5 ('+esc(nm(last.uid))+')'}</div>${tools}${st?dutyEditHTML(d,opts):''}${st?extra:dutyChecks(d)}${dutyLog(d)}</div>`;
   };
   const opts=v=>'<option value="">—</option>'+users.filter(u=>u.role==='member'&&isAct(u)).map(u=>`<option value="${esc(u.id)}"${u.id===v?' selected':''}>${esc(nm(u.id))}</option>`).join('');
   const inp=(k,attr)=>`${attr} value="${esc(dutyD[k])}" oninput="dutyD.${k}=this.value"`;
@@ -1035,6 +1035,7 @@ function onceAlerts(){
 // ===== المميزات الجديدة (aud: member | sup | admin | all) =====
 let newsAll=false,newsDocs=[],newsEd=null,newsReady=false;
 const NEWS=[
+  {id:'n171',at:1796900000158,aud:'all',t:'📍 ترتيب التناوب في المسؤوليات',d:'التناوب صار يبدأ من المسؤول المختار، وقبل تاريخ البداية يظهر مين يبدأ ومين بعده.'},
   {id:'n170',at:1796900000157,aud:'sup',t:'✏️ تعديل المسؤوليات',d:'اللي عنده صلاحية «تعديل المسؤوليات» يقدر يعدّل اسم المكان والمسؤولين والمهلة وتاريخ البداية.'},
   {id:'n169',at:1796900000156,aud:'all',t:'🗓 تاريخ بداية للمسؤوليات',d:'صار ممكن تنضاف مسؤولية وتبدأ في تاريخ جاي، وتظهر «تبدأ يوم كذا» لين يجي وقتها.'},
   {id:'n168',at:1796900000155,aud:'admin',t:'⏰ سجل التأخير',d:'تبويب جديد داخل الإحصائيات: مين تأخر، وفي أي مهمة، وكم تأخر، مع فلتر بالعضو والفترة وترتيب الأكثر تأخرًا.'},
