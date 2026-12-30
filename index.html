@@ -389,7 +389,7 @@ const dutyWait=d=>(d.start||0)>Date.now(),dutyDay=x=>new Date(x).toLocaleDateStr
 const DWK=7*864e5,dutyWk=()=>periodRange('w')[0];
 // التناوب يبدأ من «المسؤول» المختار في أسبوع البداية (المسؤوليات القديمة تبقى على ترتيبها)
 const dutyWeekOf=x=>dutyWk()+Math.floor((x-dutyWk())/DWK)*DWK;
-const dutyOwner=(d,w)=>{const b=d.base||(d.start?dutyWeekOf(d.start):0),n=d.owners.length;return d.owners[b?Math.max(0,Math.round((w-b)/DWK))%n:Math.abs(Math.floor((w+DWK/2)/DWK))%n]};
+const dutyOwner=(d,w)=>{d=(d.hist||[]).find(h=>w<h.to)||d;const b=d.base||(d.start?dutyWeekOf(d.start):0),n=d.owners.length;return d.owners[b?Math.max(0,Math.round((w-b)/DWK))%n:Math.abs(Math.floor((w+DWK/2)/DWK))%n]};
 // المهلة بالساعات، ومن ١٠ الليل إلى ٦ الصبح ما تنحسب
 function dutyDue(at,h){let x=at,left=Math.round(h*60);while(left>0){x+=6e4;const hr=new Date(x).getHours();if(hr>=6&&hr<22)left--}return x}
 const dutyLate=(q,end)=>(q.doneAt||end||Date.now())>q.due;
@@ -455,6 +455,13 @@ function dutyDelHTML(d){
   if(!can('tdelete'))return '';
   return rq?'<div class="mu">⏳ طلب حذف المسؤولية ينتظر المالك</div>':`<div class="row"><button class="d" data-dt="delask" data-id="${id}">🗑 طلب حذف المسؤولية</button></div>`;
 }
+let dutyE=null;
+function dutyEditHTML(d,opts){
+  if(!can('dedit'))return '';
+  if(!dutyE||dutyE.id!==d.id)return `<div class="row"><button data-dt="eopen" data-id="${d.id}">✏️ تعديل المسؤولية</button></div>`;
+  const f=(k,attr)=>`<input ${attr} value="${esc(dutyE[k])}" oninput="dutyE.${k}=this.value">`;
+  return `<div class="card"><b>✏️ تعديل المسؤولية</b><div class="row">${f('t','maxlength="60"')}</div><div class="row"><span>المسؤول</span><select onchange="dutyE.a=this.value">${opts(dutyE.a)}</select></div><div class="row"><span>الثاني (اختياري)</span><select onchange="dutyE.b=this.value">${opts(dutyE.b)}</select></div><div class="row"><span>المهلة بالساعات</span>${f('h','type="number" min="1" step="any" style="width:90px"')}</div>${dutyWait(d)?`<div class="row"><span>تاريخ البداية</span>${f('s','type="date"')}</div>`:''}<div class="row"><button class="p" data-dt="esave" data-id="${d.id}">حفظ</button><button data-dt="eopen" data-id="${d.id}">إلغاء</button></div></div>`;
+}
 function dutyHTML(){
   if(!me)return '';
   const st=staff(),w=dutyWk(),list=duties.filter(d=>!d.deleted&&(st||d.owners.includes(me.id)));
@@ -465,7 +472,7 @@ function dutyHTML(){
     const soon=dutyWait(d)?`<div class="dst2"><b class="wr">🗓 تبدأ ${dutyDay(d.start)}</b></div>`:'';
     const extra=st?dutyChecks(d)+(can('tcreate')?`<div class="row"><button data-dt="hours" data-id="${d.id}">⏱ تغيير المهلة</button></div>`:''):'';
     const stat=(v,t)=>`<div><b>${v}</b><span>${t}</span></div>`;
-    return `<div class="card dcard"><div class="top"><b class="dttl">📍 ${esc(d.title)}</b>${mine?`<span class="badge">${d.owners.length>1?'عليك هذا الأسبوع':'مسؤوليتك'}</span>`:''}</div>${st||d.owners.length>1?`<div class="down">👤 ${d.owners.length>1?'المسؤول هذا الأسبوع':'المسؤول'}: <b>${esc(nm(s.uid))}</b>${d.owners.length>1?`<div class="mu">الأسبوع الجاي: ${esc(nm(dutyOwner(d,w+DWK)))}</div>`:''}</div>`:''}${soon||reqs||'<div class="dst2 good"><b>✅ ما فيه طلبات مفتوحة</b></div>'}<div class="dstats">${stat(s.v===null?'—':s.v+'/5','النتيجة')}${stat(s.n,'طلبات')}${stat(s.late,'تأخير')}${stat(s.checks,'فحص')}</div><div class="mu">⏱ المهلة: ${dur(d.hours*36e5)}${last.v===null?'':' · الأسبوع الماضي: '+last.v+' من 5 ('+esc(nm(last.uid))+')'}</div>${tools}${st?extra:dutyChecks(d)}${dutyLog(d)}</div>`;
+    return `<div class="card dcard"><div class="top"><b class="dttl">📍 ${esc(d.title)}</b>${mine?`<span class="badge">${d.owners.length>1?'عليك هذا الأسبوع':'مسؤوليتك'}</span>`:''}</div>${st||d.owners.length>1?`<div class="down">👤 ${d.owners.length>1?'المسؤول هذا الأسبوع':'المسؤول'}: <b>${esc(nm(s.uid))}</b>${d.owners.length>1?`<div class="mu">الأسبوع الجاي: ${esc(nm(dutyOwner(d,w+DWK)))}</div>`:''}</div>`:''}${soon||reqs||'<div class="dst2 good"><b>✅ ما فيه طلبات مفتوحة</b></div>'}<div class="dstats">${stat(s.v===null?'—':s.v+'/5','النتيجة')}${stat(s.n,'طلبات')}${stat(s.late,'تأخير')}${stat(s.checks,'فحص')}</div><div class="mu">⏱ المهلة: ${dur(d.hours*36e5)}${last.v===null?'':' · الأسبوع الماضي: '+last.v+' من 5 ('+esc(nm(last.uid))+')'}</div>${tools}${st?dutyEditHTML(d,opts):''}${st?extra:dutyChecks(d)}${dutyLog(d)}</div>`;
   };
   const opts=v=>'<option value="">—</option>'+users.filter(u=>u.role==='member'&&isAct(u)).map(u=>`<option value="${esc(u.id)}"${u.id===v?' selected':''}>${esc(nm(u.id))}</option>`).join('');
   const inp=(k,attr)=>`${attr} value="${esc(dutyD[k])}" oninput="dutyD.${k}=this.value"`;
@@ -490,6 +497,17 @@ document.addEventListener('click',async e=>{
       dutyForm=false;render();return toast('تمت الإضافة ✓');
     }
     if(!d)return;
+    if(a==='eopen'){const x=new Date(d.start||now),z=n=>String(n).padStart(2,'0');dutyE=dutyE&&dutyE.id===d.id?null:{id:d.id,t:d.title,a:d.owners[0]||'',b:d.owners[1]||'',h:d.hours,s:x.getFullYear()+'-'+z(x.getMonth()+1)+'-'+z(x.getDate())};return render()}
+    if(a==='esave'){
+      if(!staff()||!can('dedit')||!dutyE)return;
+      const t=dutyE.t.trim(),owners=[...new Set([dutyE.a,dutyE.b].filter(Boolean))],h=+dutyE.h,sv=dutyE.s;
+      if(!t||!owners.length||!(h>0&&h<=72))return toast('اكتب المكان واختر المسؤول ومهلة صحيحة');
+      await db.tx('tasks/'+d.id,c=>{c=c||d;const f={title:t,owners,hours:h};
+        if(dutyWait(c)){const st=sv?new Date(sv+'T00:00').getTime():0;f.start=st>now?st:0;f.base=dutyWeekOf(st>now?st:now)}
+        else if(owners.join()!==c.owners.join()){const w=dutyWk();f.hist=[...(c.hist||[]),{to:w,owners:c.owners,base:c.base||(c.start?dutyWeekOf(c.start):0)}];f.base=w}
+        return f});
+      dutyE=null;render();return toast('تم الحفظ ✓');
+    }
     if(dutyWait(d)&&(a==='req'||a==='check'))return toast('المسؤولية ما بدأت للحين');
     const up=f=>db.tx('tasks/'+d.id,c=>f(c||d));
     const push=uid=>db.collection('pushQueue').add({kind:'custom',title:'📍 '+d.title,body:'يحتاج تنظيف',aud:'user',uid,by:me.id,at:now,status:'pending'}).catch(()=>{});
@@ -1017,6 +1035,7 @@ function onceAlerts(){
 // ===== المميزات الجديدة (aud: member | sup | admin | all) =====
 let newsAll=false,newsDocs=[],newsEd=null,newsReady=false;
 const NEWS=[
+  {id:'n170',at:1796900000157,aud:'sup',t:'✏️ تعديل المسؤوليات',d:'اللي عنده صلاحية «تعديل المسؤوليات» يقدر يعدّل اسم المكان والمسؤولين والمهلة وتاريخ البداية.'},
   {id:'n169',at:1796900000156,aud:'all',t:'🗓 تاريخ بداية للمسؤوليات',d:'صار ممكن تنضاف مسؤولية وتبدأ في تاريخ جاي، وتظهر «تبدأ يوم كذا» لين يجي وقتها.'},
   {id:'n168',at:1796900000155,aud:'admin',t:'⏰ سجل التأخير',d:'تبويب جديد داخل الإحصائيات: مين تأخر، وفي أي مهمة، وكم تأخر، مع فلتر بالعضو والفترة وترتيب الأكثر تأخرًا.'},
   {id:'n167',at:1796900000154,aud:'all',t:'🔥 إصلاح مكافأة السلسلة',d:'أصلحنا حالة كانت ممكن تعطي مكافأة التسليمات المتتالية مرتين لو صار تسليمين قريبين من بعض.'},
@@ -1662,6 +1681,7 @@ const PERMS={
   tedit:'تعديل المهام وترتيب السلسلة وإظهار/إخفاء ترتيب الانتظار',
   tdelete:'حذف المهام والمهمات الماضية',
   tprop:'قبول أو رفض اقتراحات المهام',
+  dedit:'تعديل المسؤوليات (الاسم والمسؤولين والمهلة وتاريخ البداية)',
   force:'التسليم الإجباري للتالي',
   approve:'الموافقة على التسليم المبكر',
   swap:'قبول طلبات التبديل',
@@ -2999,7 +3019,7 @@ function shell(v){
    <div class="mu">يصل الإشعار حتى لو كان التطبيق مغلقًا، خلال دقائق قليلة.</div>
    <div class="row"><button class="p" data-a="sendPush">إرسال</button></div></div>`,false,true)+fsec('push_log','📤 سجل الإشعارات المرسلة','<div id="pushLogList"></div>',false,true);
   const addP=`<div class="card"><h3>إضافة عضو</h3><div class="row"><input id="un" placeholder="اسم المستخدم"><input id="unick" placeholder="اللقب الظاهر (اختياري)"><input id="up" type="text" placeholder="كلمة السر"><button class="p" data-a="addu">إضافة</button></div></div>`;
-  const addS=`<div class="card"><div class="row"><input id="sn" placeholder="الاسم"><input id="sp" type="text" placeholder="كلمة السر"></div><div class="mu">الصلاحيات:</div>${Object.keys(PERMS).map(k=>`<label class="row"><input type="checkbox" data-pk="${k}"${['pw','mperm','punish','pts','shop','orders','nick','tdelete','mdel','rcrit','pause','reset','push','fbview'].includes(k)?'':' checked'}> ${PERMS[k]}</label>`).join('')}<button class="p" data-a="addsup">إضافة المشرف</button></div>`;
+  const addS=`<div class="card"><div class="row"><input id="sn" placeholder="الاسم"><input id="sp" type="text" placeholder="كلمة السر"></div><div class="mu">الصلاحيات:</div>${Object.keys(PERMS).map(k=>`<label class="row"><input type="checkbox" data-pk="${k}"${['pw','mperm','punish','pts','shop','orders','nick','tdelete','mdel','rcrit','pause','reset','push','fbview','dedit'].includes(k)?'':' checked'}> ${PERMS[k]}</label>`).join('')}<button class="p" data-a="addsup">إضافة المشرف</button></div>`;
   const propForm=`<h2>اقتراح مهمة</h2><div class="card"><div class="row"><input id="qt" placeholder="عنوان المهمة" style="flex:1"></div>
    <div class="row"><input id="qdesc" placeholder="وصف المهمة (اختياري)" style="flex:1"></div><div class="row"><span>مدة كل عضو:</span><input id="qd" type="number" min="1" value="1" style="width:80px"><select id="qu"><option value="60000">دقيقة</option><option value="3600000" selected>ساعة</option><option value="86400000">يوم</option></select></div><div class="mu">اختر الأعضاء الذين تريدهم معك بالترتيب (أنت الأول تلقائيًا):</div><div id="pick"></div><div class="mu">الأعضاء المختارون (اضغط للإزالة):</div><div id="chain"></div><div class="row" style="margin-top:8px"><button class="p" data-a="propose">إرسال الاقتراح</button></div></div><h2>اقتراحاتي</h2><div id="myprops"></div>`;
   const bkCard=`<div class="card"><div class="row"><button data-a="exp">تصدير البيانات (ملف احتياطي)</button></div><div class="mu">استيراد نسخة احتياطية (يستبدل البيانات المتطابقة):</div><input type="file" id="impf" accept=".json,application/json"><details style="margin-top:10px"><summary class="mu" style="cursor:pointer">قواعد Firestore المقترحة لضمان الحفظ وعدم الرفض</summary><pre class="rules">rules_version = '2';
@@ -5330,7 +5350,7 @@ document.addEventListener('click',async e=>{
     else if(a==='promote'){
       const u=U(d.id);if(!u||u.role!=='member')return;
       if(!await askConfirm('هل أنت متأكد من ترقية '+nm(u.id)+' إلى مشرف؟ (صلاحياته الحساسة تبدأ متوقفة وتعدّلها من الإعدادات)'))return;
-      const R=['pw','mperm','punish','pts','shop','orders','nick','tdelete','mdel','rcrit','pause','reset','push'],perms={};
+      const R=['dedit','pw','mperm','punish','pts','shop','orders','nick','tdelete','mdel','rcrit','pause','reset','push'],perms={};
       Object.keys(PERMS).forEach(k=>perms[k]=!R.includes(k));
       await db.doc('users/'+u.id).update({role:'sup',perms});toast('تمت الترقية');
     }
