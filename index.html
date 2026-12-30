@@ -1035,6 +1035,8 @@ function onceAlerts(){
 // ===== المميزات الجديدة (aud: member | sup | admin | all) =====
 let newsAll=false,newsDocs=[],newsEd=null,newsReady=false;
 const NEWS=[
+  {id:'n178',at:1796900000165,aud:'all',t:'📊 ملخص شهرك',d:'أول كل شهر يوصلك ملخص الشهر اللي قبله: تسليماتك وتقييمك وترتيبك وتقدمك.'},
+  {id:'n177',at:1796900000164,aud:'all',t:'📊 ملخص أسبوعي أوضح',d:'إشعار الملخص صار فيه تسليماتك وتقييمك وترتيبك وكم تقدمت، وكم باقي لك وتلحق اللي فوقك.'},
   {id:'n176',at:1796900000163,aud:'all',t:'📋 تقارير وإخفاء',d:'التقرير صار أسبوعي وشهري وسنوي، وبطاقة «ترتيب جاهز» صار لها زر إخفاء.'},
   {id:'n175',at:1796900000162,aud:'all',t:'🧹 ترتيب أزرار الإحصائيات',d:'صارت الأزرار: الأسبوع، الشهر، السنة، الفترة. وللأسبوع والشهر والسنة تختار «الحالي» أو «السابق».'},
   {id:'n174',at:1796900000161,aud:'all',t:'📅 ترتيب السنة',d:'في الإحصائيات صار فيه خيار «هذه السنة»، يحسب من أول يناير.'},
@@ -1585,6 +1587,7 @@ function check(){
   });
   runAwards();
   runWeekSummary();
+  runMonthSummary();
   runAuctions();
   runChallenges();
   runCheers();
@@ -2008,6 +2011,47 @@ function runAwards(){
 
 // ===== الملخص الأسبوعي التلقائي: بعد نهاية كل أسبوع يوصل كل عضو إشعار بخلاصة أسبوعه (تسليمات + نقاط الترتيب + المركز) =====
 const wsMk=new Map();
+// نص الملخص الأسبوعي (نفسه في index.html و events.mjs)
+function weekBody(x, rk, act, prk, showRank, lab, mon) {
+  const last = mon ? 'الشهر الماضي' : 'الأسبوع الماضي', now = mon ? 'هالشهر' : 'هالأسبوع';
+  if (!x.n) return 'ما سجّلت تسليمات في ' + (mon ? 'شهر ' : 'أسبوع ') + lab + '. ' + now + ' فرصة جديدة 💪';
+  const r = rk[x.u.id], up = prk && r ? prk - r : 0;
+  const head = showRank && r === 1 ? '🥇 كنت الأول ' + last + '، كفو!' : showRank && up > 0 ? '🚀 تقدمت ' + up + ' بالترتيب عن ' + (mon ? 'الشهر' : 'الأسبوع') + ' اللي قبله' : !x.lt ? '👏 كل تسليماتك بوقتها' : '💪 ' + now + ' سلّم بوقتك وترتفع';
+  const L = [head, '✅ تسليماتك: ' + x.n + ' (بالوقت ' + x.ok + (x.lt ? '، متأخرة ' + x.lt : '') + ')'];
+  if (x.avg > 0) L.push('⭐ متوسط تقييمك: ' + (Math.round(x.avg * 10) / 10));
+  if (showRank && r) {
+    L.push('🏆 ترتيبك: ' + r + ' من ' + act.length + ' · نقاط الترتيب: ' + x.pts);
+    const above = act.filter(y => rk[y.u.id] < r).pop(), d = above ? Math.round((above.pts - x.pts) * 10) / 10 : 0;
+    if (d > 0) L.push('🎯 كان بينك وبين اللي قبلك ' + d + ' من النقاط، عوّضها ' + now);
+  }
+  return L.join('\n');
+}
+function runMonthSummary(){
+  if(!me||!(me.role==='admin'||can('push'))||!ready.t||!ptsReady||cfg.monthSum===false)return;
+  const d=new Date(),ms=+new Date(d.getFullYear(),d.getMonth(),1),pm=new Date(d.getFullYear(),d.getMonth()-1,1),id='ms_'+pm.getFullYear()+'_'+(pm.getMonth()+1);
+  if((cfg.awardDone||{})[id])return;
+  const last=wsMk.get(id);if(last&&Date.now()-last<60000)return;
+  const stamp=()=>db.doc('cfg/main').set({awardDone:{[id]:Date.now()}},{merge:true}).catch(()=>{});
+  if(Date.now()>=ms+3*864e5){wsMk.set(id,Date.now()+36e5);stamp();return}
+  if(Date.now()<ms+(Math.min(23,Math.max(0,+(cfg.weekSumHour??9)))+2)*36e5)return;
+  if(Date.now()<ms+864e5&&awaitRatings(+pm,ms))return;
+  const rows=statsRange(+pm,ms),act=rows.filter(x=>x.n>0||x.dn);
+  if(!act.length){wsMk.set(id,Date.now()+36e5);stamp();return}
+  const rk=rankMap(act),showRank=(cfg.statsVisPrev||'all')==='all',prk=rankMap(statsRange(+new Date(d.getFullYear(),d.getMonth()-2,1),+pm).filter(x=>x.n>0||x.dn));
+  const lab=pm.toLocaleDateString('ar',{month:'long'}),title='📊 ملخص شهرك';
+  wsMk.set(id,Date.now());
+  (async()=>{
+    try{
+      const got=await db.tx('cfg/main',c=>((c&&c.awardDone)||{})[id]?null:{['awardDone.'+id]:Date.now()});
+      if(!got)return;
+      const at=Date.now();
+      const res=await Promise.allSettled(rows.map(x=>db.collection('pushQueue').add({kind:'custom',title,body:weekBody(x,rk,act,prk[x.u.id],showRank,lab,true),aud:'user',uid:x.u.id,by:me.id,at,status:'pending'})));
+      const okIds=rows.filter((x,i)=>res[i].status==='fulfilled').map(x=>x.u.id);
+      if(!okIds.length){await db.doc('cfg/main').set({awardDone:{[id]:0}},{merge:true}).catch(()=>{});return}
+      await pushLogAdd({title,body:'ملخص شهر '+lab+' (تلقائي)',aud:'members',n:okIds.length,uids:okIds,kind:'monthsum',at});
+    }catch(e){}
+  })();
+}
 function runWeekSummary(){
   if(!me||!(me.role==='admin'||can('push'))||!ready.t||!ptsReady||cfg.weekSum===false)return;
   const n=new Date(),d0=new Date(n.getFullYear(),n.getMonth(),n.getDate()),ws=new Date(d0);
@@ -2029,12 +2073,9 @@ function runWeekSummary(){
   const rk=rankMap(act),showRank=(cfg.statsVisPrev||'all')==='all';
   const fm=x=>new Date(x).toLocaleDateString('ar',{day:'numeric',month:'long'}),lab=fm(+pw)+' – '+fm(+ws-1);
   const title='📊 ملخص أسبوعك';
-  const msgFor=x=>{
-    if(!x.n)return 'ما سجّلت تسليمات في أسبوع '+lab+'. أسبوع جديد وفرصة جديدة 💪';
-    let s='أسبوع '+lab+': سلّمت '+(x.n===2?'':x.n)+(x.n===1?' مهمة':x.n===2?' مهمتين':' مهام')+' ('+x.ok+' في الوقت'+(x.lt?' و'+x.lt+' متأخرة':'')+')';
-    if(showRank)s+=' · نقاط الترتيب: '+x.pts+' · ترتيبك: '+rk[x.u.id]+' من '+act.length+(rk[x.u.id]===1?' 🥇':'');
-    return s;
-  };
+  const pd=new Date(pw);pd.setDate(pw.getDate()-7);
+  const prk=rankMap(statsRange(+pd,+pw).filter(x=>x.n>0||x.dn));
+  const msgFor=x=>weekBody(x,rk,act,prk[x.u.id],showRank,lab);
   wsMk.set(id,Date.now());
   (async()=>{
     try{
@@ -4184,6 +4225,7 @@ function adminCfgHTML(){
     row('⏳ تنبيه «أنت التالي» للعضو التالي قبل وصول دوره بكم دقيقة (0 = إيقاف، الافتراضي 60):','nextMin',cfg.nextMin??60)+
     hr+sub('📊 الملخص الأسبوعي')+
     `<div class="mu" style="margin-top:8px">📊 الملخص الأسبوعي التلقائي: بعد نهاية كل أسبوع يوصل كل عضو إشعار بعدد تسليماته ونقاط الترتيب ومركزه:</div><div class="tabs" style="margin:6px 0 10px"><button class="${cfg.weekSum!==false?'on':''}" data-a="cfg" data-k="weekSum" data-v="1">مفعّل</button><button class="${cfg.weekSum===false?'on':''}" data-a="cfg" data-k="weekSum" data-v="0">متوقف</button></div>`+
+    `<div class="mu" style="margin-top:8px">📊 الملخص الشهري التلقائي (أول كل شهر):</div><div class="tabs" style="margin:6px 0 10px"><button class="${cfg.monthSum!==false?'on':''}" data-a="cfg" data-k="monthSum" data-v="1">مفعّل</button><button class="${cfg.monthSum===false?'on':''}" data-a="cfg" data-k="monthSum" data-v="0">متوقف</button></div>`+
     row('🕘 ساعة إرسال الملخص الأسبوعي بعد نهاية الأسبوع (0–23، الافتراضي 9 صباحًا):','weekSumHour',cfg.weekSumHour??9)+
     hr+sub('⚡ سرعة الإرسال')+
     row('⚡ سرعة الإشعارات الفورية (طلب تسليم، مراجعة، مهمة جديدة، إلخ) كل كم دقيقة (1 فأكثر):','pushInstant',cfg.pushInstant??2)+
