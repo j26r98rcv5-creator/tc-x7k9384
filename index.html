@@ -1035,6 +1035,7 @@ function onceAlerts(){
 // ===== المميزات الجديدة (aud: member | sup | admin | all) =====
 let newsAll=false,newsDocs=[],newsEd=null,newsReady=false;
 const NEWS=[
+  {id:'n175',at:1796900000162,aud:'all',t:'🧹 ترتيب أزرار الإحصائيات',d:'صارت الأزرار: الأسبوع، الشهر، السنة، الفترة. وللأسبوع والشهر تختار «الحالي» أو «السابق».'},
   {id:'n174',at:1796900000161,aud:'all',t:'📅 ترتيب السنة',d:'في الإحصائيات صار فيه خيار «هذه السنة»، يحسب من أول يناير.'},
   {id:'n172',at:1796900000159,aud:'member',t:'🏁 تنبيه المنافسة',d:'في الرئيسية يطلع لك إذا أحد قرّب منك أو عدّاك في ترتيب الأسبوع، أو قرّبت تلحق اللي فوقك. وتقدر توقفه.'},
   {id:'n173',at:1796900000160,aud:'admin',t:'🏁 تنبيه المنافسة',d:'يطلع للأعضاء في الرئيسية على ترتيب الأسبوع. تغيّر مقدار الفرق من «إعدادات الإحصائيات».'},
@@ -3842,6 +3843,14 @@ function btlHTML(){
   const eRows=D.easy.slice(0,5).map(o=>`<div class="card"><div class="top"><b>${esc(o.x.t.title)}</b><span class="badge">متأخر ${o.x.late} من ${o.x.n}</span></div><div class="wr" style="margin-top:4px">💡 ${esc(o.tp.tip)}</div>${adm?`<div class="row"><button class="p" data-a="btlapply" data-id="${esc(o.x.t.id)}" data-ms="${o.tp.ms}">تطبيق المدة ${dur(o.tp.ms)}</button></div>`:''}</div>`).join('');
   return `<details class="card"${btlOpen?' open':''} ontoggle="btlOpen=this.open"><summary><b>🧱 تحليل نقاط الاختناق</b></summary><div class="mu" style="margin-top:8px">يرتب المهام والأعضاء حسب نسبة التأخير ومتوسطه، ويقترح حل لكل حالة. يحسب من ${D.total} تسليم مسجّل، ويحتاج 3 تسليمات على الأقل لكل مهمة أو عضو. متوسط التأخير يخص المهام بمدة محددة (مو يوم وساعة التسليم).</div><div class="tabs" style="margin:8px 0">${tabs}</div><div class="sec">📋 المهام الأكثر تبطيئًا</div>${tRows}<div class="sec" style="margin-top:8px">👥 الأعضاء الأكثر تأخرًا</div>${mRows}${eRows?`<div class="sec" style="margin-top:8px">⏩ مهام مدتها مريحة زيادة</div>${eRows}`:''}</details>`;
 }
+// صف للفترة (أسبوع/شهر/سنة/الفترة) وتحته الحالي/السابق للأسبوع والشهر
+function perTabsHTML(){
+  const btn=(k,t,on)=>`<button class="${on?'on':''}" data-a="per" data-k="${k}">${t}</button>`;
+  const G=[['الأسبوع',['w','pw']],['الشهر',['m','pm']],['السنة',['y']],['الفترة',['all']]];
+  const top=G.map(([t,ks])=>{const v=ks.filter(statsVis);return v.length?btn(v.includes(per)?per:v[0],t,ks.includes(per)):''}).join('');
+  const cur=G.find(g=>g[1].includes(per)),sub=cur?cur[1].filter(statsVis):[];
+  return `<div class="tabs" style="margin-bottom:8px">${top}</div>`+(sub.length>1?`<div class="tabs" style="margin-bottom:8px;font-size:.85em">${btn(sub[0],'الحالي',per===sub[0])}${btn(sub[1],'السابق',per===sub[1])}</div>`:'');
+}
 function statsHTML(){
   if(!statsVis(per))per=['w','pw','m','pm','y','all'].find(statsVis)||'all';
   const rows=stats(per),pr0=prevRange(per),prRows=pr0?statsRange(pr0[0],pr0[1]):null,prm=prRows?rankMap(prRows):null,prA=prRows?new Set(prRows.filter(y=>y.n>0).map(y=>y.u.id)):null,lab={w:'هذا الأسبوع',pw:'الأسبوع الماضي',m:'هذا الشهر',pm:'الشهر الماضي',y:'هذه السنة',all:'ترتيب الفترة الحالية'},medal=['🥇','🥈','🥉'];let pr=0,pk=null;
@@ -3852,7 +3861,7 @@ function statsHTML(){
     // العضو يشوف كرت «جاهز» أول يومين بعد نهاية الفترة فقط
     if(me&&me.role==='member'){const pv=prevRange(k==='pw'?'w':'m');if(!pv||Date.now()-pv[1]>=2*864e5)return ''}const r=topRanks(stats(k).filter(x=>x.n>0||x.dn),topN('cardTop',3));if(!r.length)return '';const rk=rankMap(r);return `<div class="card"><div class="top"><b>🗓 ترتيب ${lab[k]} جاهز</b></div><div class="mu" style="margin:6px 0">${r.map(x=>(medal[rk[x.u.id]-1]||rk[x.u.id]+'.')+' '+esc(shN(x.u.id))).join(' · ')}</div><div class="row">${canShareRank()?`<button class="p" data-a="statshare" data-k="${k}">📤 مشاركة</button>`:''}<button data-a="per" data-k="${k}">عرض الترتيب كاملًا</button></div></div>`}).join('');
   const shareBtn=ready+(canShareRank()?'<div class="row" style="margin-bottom:10px"><button data-a="statshare">📤 مشاركة الترتيب المعروض</button>'+((statsVis('pm')||statsVis('m'))?'<button data-a="mreport">📋 تقرير شهري</button>':'')+'</div>':'');
-  return cf+statsInsightsHTML()+btlHTML()+t3c+shareBtn+`<div class="tabs" style="margin-bottom:12px">${['w','pw','m','pm','y','all'].filter(statsVis).map(k=>`<button class="${per===k?'on':''}" data-a="per" data-k="${k}">${lab[k]}</button>`).join('')}</div><div class="mu" style="margin:0 2px 10px">⭐ نقاط الأداء = مجموع نجوم التقييم + عدد التسليمات في الوقت. هي للترتيب فقط، وليست رصيدك في المتجر والنقاط.</div>`+
+  return cf+statsInsightsHTML()+btlHTML()+t3c+shareBtn+perTabsHTML()+`<div class="mu" style="margin:0 2px 10px">⭐ نقاط الأداء = مجموع نجوم التقييم + عدد التسليمات في الوقت. هي للترتيب فقط، وليست رصيدك في المتجر والنقاط.</div>`+
   (rows.map((x,i)=>{const k=x.pts+'|'+x.avg.toFixed(2)+'|'+x.n;if(k!==pk){pr++;pk=k}
     return `<div class="card${me&&x.u.id===me.id?' cur':''}"><div class="top"><b>${medal[pr-1]||pr+'.'} ${esc(nm(x.u.id))}${lvBadge(x.u.id)}${arr(x)}</b>${staff()||(me&&x.u.id===me.id)?`<span class="badge">⭐ ${x.pts} نقطة أداء</span>`:''}</div><div class="mu">مراحل مكتملة: ${x.n} · في الوقت: ${x.pct}%${x.lt?' · متأخرة: '+x.lt+' ('+x.ltp+'%)':''}${x.oc?' · 🎯 مهام عامة: '+x.oc:''} · متوسط النجوم: ${x.r?x.avg.toFixed(1)+' ★ ('+x.r+' تقييم)':'—'}${(x.u.streak&&x.u.streak.cur)?' · 🔥 '+x.u.streak.cur:''}</div></div>`}).join('')||'<div class="mu">لا يوجد أعضاء</div>');
 }
