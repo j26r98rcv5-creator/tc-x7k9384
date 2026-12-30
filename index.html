@@ -384,9 +384,12 @@ function askConfirm(msg, opts={}){
 
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 // ===== المسؤوليات الدائمة =====
-let dutyForm=false,duties=[],dutyD={t:'',a:'',b:'',h:3,f:0};
+let dutyForm=false,duties=[],dutyD={t:'',a:'',b:'',h:3,f:0,s:''};
+const dutyWait=d=>(d.start||0)>Date.now(),dutyDay=x=>new Date(x).toLocaleDateString('ar-u-ca-gregory-nu-latn',{weekday:'long',day:'numeric',month:'numeric'});
 const DWK=7*864e5,dutyWk=()=>periodRange('w')[0];
-const dutyOwner=(d,w)=>d.owners[Math.abs(Math.floor((w+DWK/2)/DWK))%d.owners.length];
+// التناوب يبدأ من «المسؤول» المختار في أسبوع البداية (المسؤوليات القديمة تبقى على ترتيبها)
+const dutyWeekOf=x=>dutyWk()+Math.floor((x-dutyWk())/DWK)*DWK;
+const dutyOwner=(d,w)=>{const b=d.base||(d.start?dutyWeekOf(d.start):0),n=d.owners.length;return d.owners[b?Math.max(0,Math.round((w-b)/DWK))%n:Math.abs(Math.floor((w+DWK/2)/DWK))%n]};
 // المهلة بالساعات، ومن ١٠ الليل إلى ٦ الصبح ما تنحسب
 function dutyDue(at,h){let x=at,left=Math.round(h*60);while(left>0){x+=6e4;const hr=new Date(x).getHours();if(hr>=6&&hr<22)left--}return x}
 const dutyLate=(q,end)=>(q.doneAt||end||Date.now())>q.due;
@@ -398,7 +401,7 @@ function dutyWeek(d,w){
   const missed=qs.some(q=>!q.doneAt&&end>q.due);
   let v=avg===null?4:avg;
   v=missed?0:Math.round(Math.max(0,v-late)*100)/100;
-  const off=(d.createdAt||0)>=w+DWK||(d.deleted&&((d.deletedAt||0)<w||(!cs.length&&!qs.length&&(d.deletedAt||0)<w+DWK)));
+  const off=(d.start||d.createdAt||0)>=w+DWK||(d.deleted&&((d.deletedAt||0)<w||(!cs.length&&!qs.length&&(d.deletedAt||0)<w+DWK)));
   return {uid,v:off?null:v,n:qs.length,late,checks:cs.length,missed};
 }
 // كل أماكن العضو في الأسبوع = تقييم واحد (متوسطها) + مكافأة لكل مكان إضافي اشتغل عليه بدون ما يفوته طلب. المكان بلا طلب ولا فحص ما ينحسب
@@ -423,7 +426,7 @@ function dutyMineHTML(){
   if(!me||staff())return '';
   const mine=duties.filter(d=>!d.deleted&&d.owners.includes(me.id));
   hsItems.duty=mine.flatMap(d=>[d.id].concat((d.reqs||[]).filter(q=>!q.okAt&&!q.doneAt&&q.uid===me.id).map(q=>d.id+':'+q.at)));
-  return `<div class="card sum"><div class="sec">📍 مسؤولياتي <span class="cnt z">${mine.length}</span></div>${mine.map(d=>`<div class="st"><b>${esc(d.title)}</b><span class="mu">${d.owners.length<2?'مسؤوليتك':dutyOwner(d,dutyWk())===me.id?'عليك هذا الأسبوع':'دورك الأسبوع الجاي'}</span></div>`).join('')||'<div class="mu">ما عندك مسؤوليات</div>'}${mine.length?'<div class="row"><button data-a="tab" data-k="duty">فتح المسؤوليات</button></div>':''}</div>`;
+  return `<div class="card sum"><div class="sec">📍 مسؤولياتي <span class="cnt z">${mine.length}</span></div>${mine.map(d=>`<div class="st"><b>${esc(d.title)}</b><span class="mu">${dutyWait(d)?'تبدأ '+dutyDay(d.start):d.owners.length<2?'مسؤوليتك':dutyOwner(d,dutyWk())===me.id?'عليك هذا الأسبوع':'دورك الأسبوع الجاي'}</span></div>`).join('')||'<div class="mu">ما عندك مسؤوليات</div>'}${mine.length?'<div class="row"><button data-a="tab" data-k="duty">فتح المسؤوليات</button></div>':''}</div>`;
 }
 // فحوصات المكان: المالك يعدّل أي وقت، والمشرف يعدّل فحصه خلال ٢٤ ساعة
 let dutyEd=0;
@@ -458,15 +461,16 @@ function dutyHTML(){
   const card=d=>{
     const s=dutyWeek(d,w),last=dutyWeek(d,w-DWK),mine=s.uid===me.id;
     const reqs=(d.reqs||[]).filter(q=>!q.okAt).map(q=>`<div class="dst2 ${dutyLate(q)?'bad':''}"><b class="${dutyLate(q)?'rd':'wr'}">${q.doneAt?'⏸ الوقت متوقف · بانتظار الاعتماد'+(q.doneAt>q.due?' (سُلّم متأخر)':''):dutyLate(q)?'⏰ متأخر، نظّفه الحين':'🧹 يحتاج تنظيف قبل '+when(q.due)}</b>${!q.doneAt&&q.uid===me.id?`<button class="p" data-dt="done" data-id="${d.id}" data-q="${q.at}">تم ✓</button>`:''}${q.doneAt&&st?`<button class="p" data-dt="ok" data-id="${d.id}" data-q="${q.at}">اعتماد</button><button data-dt="back" data-id="${d.id}" data-q="${q.at}">رجّعه</button>`:''}</div>`).join('');
-    const tools=st?`<div class="row" style="margin-top:8px"><button data-dt="req" data-id="${d.id}">🧹 يحتاج تنظيف</button></div><div class="row"><span>تقييم المكان:</span>${[1,2,3,4,5].map(n=>`<button data-dt="check" data-id="${d.id}" data-n="${n}">${n}★</button>`).join('')}</div>${dutyDelHTML(d)}`:'';
+    const tools=st?dutyWait(d)?dutyDelHTML(d):`<div class="row" style="margin-top:8px"><button data-dt="req" data-id="${d.id}">🧹 يحتاج تنظيف</button></div><div class="row"><span>تقييم المكان:</span>${[1,2,3,4,5].map(n=>`<button data-dt="check" data-id="${d.id}" data-n="${n}">${n}★</button>`).join('')}</div>${dutyDelHTML(d)}`:'';
+    const soon=dutyWait(d)?`<div class="dst2"><b class="wr">🗓 تبدأ ${dutyDay(d.start)}</b></div>`:'';
     const extra=st?dutyChecks(d)+(can('tcreate')?`<div class="row"><button data-dt="hours" data-id="${d.id}">⏱ تغيير المهلة</button></div>`:''):'';
     const stat=(v,t)=>`<div><b>${v}</b><span>${t}</span></div>`;
-    return `<div class="card dcard"><div class="top"><b class="dttl">📍 ${esc(d.title)}</b>${mine?`<span class="badge">${d.owners.length>1?'عليك هذا الأسبوع':'مسؤوليتك'}</span>`:''}</div>${st||d.owners.length>1?`<div class="down">👤 ${d.owners.length>1?'المسؤول هذا الأسبوع':'المسؤول'}: <b>${esc(nm(s.uid))}</b>${d.owners.length>1?`<div class="mu">الأسبوع الجاي: ${esc(nm(dutyOwner(d,w+DWK)))}</div>`:''}</div>`:''}${reqs||'<div class="dst2 good"><b>✅ ما فيه طلبات مفتوحة</b></div>'}<div class="dstats">${stat(s.v===null?'—':s.v+'/5','النتيجة')}${stat(s.n,'طلبات')}${stat(s.late,'تأخير')}${stat(s.checks,'فحص')}</div><div class="mu">⏱ المهلة: ${dur(d.hours*36e5)}${last.v===null?'':' · الأسبوع الماضي: '+last.v+' من 5 ('+esc(nm(last.uid))+')'}</div>${tools}${st?extra:dutyChecks(d)}${dutyLog(d)}</div>`;
+    return `<div class="card dcard"><div class="top"><b class="dttl">📍 ${esc(d.title)}</b>${mine?`<span class="badge">${d.owners.length>1?'عليك هذا الأسبوع':'مسؤوليتك'}</span>`:''}</div>${st||d.owners.length>1?`<div class="down">👤 ${d.owners.length>1?'المسؤول هذا الأسبوع':'المسؤول'}: <b>${esc(nm(s.uid))}</b>${d.owners.length>1?`<div class="mu">الأسبوع الجاي: ${esc(nm(dutyOwner(d,w+DWK)))}</div>`:''}</div>`:''}${soon||reqs||'<div class="dst2 good"><b>✅ ما فيه طلبات مفتوحة</b></div>'}<div class="dstats">${stat(s.v===null?'—':s.v+'/5','النتيجة')}${stat(s.n,'طلبات')}${stat(s.late,'تأخير')}${stat(s.checks,'فحص')}</div><div class="mu">⏱ المهلة: ${dur(d.hours*36e5)}${last.v===null?'':' · الأسبوع الماضي: '+last.v+' من 5 ('+esc(nm(last.uid))+')'}</div>${tools}${st?extra:dutyChecks(d)}${dutyLog(d)}</div>`;
   };
   const opts=v=>'<option value="">—</option>'+users.filter(u=>u.role==='member'&&isAct(u)).map(u=>`<option value="${esc(u.id)}"${u.id===v?' selected':''}>${esc(nm(u.id))}</option>`).join('');
   const inp=(k,attr)=>`${attr} value="${esc(dutyD[k])}" oninput="dutyD.${k}=this.value"`;
   const addBtn=st&&can('tcreate')?`<div class="row" style="margin-bottom:8px"><button data-dt="form">${dutyForm?'✖ إغلاق':'➕ مسؤولية'}</button></div>`:'';
-  const form=addBtn&&dutyForm?`<div class="card"><h3>➕ مسؤولية جديدة</h3><div class="row"><input ${inp('t','placeholder="اسم المكان" maxlength="60"')}></div><div class="row"><span>المسؤول</span><select onchange="dutyD.a=this.value">${opts(dutyD.a)}</select></div><div class="row"><span>الثاني (اختياري، بالتناوب أسبوعيًا)</span><select onchange="dutyD.b=this.value">${opts(dutyD.b)}</select></div><div class="row"><span>المهلة بالساعات</span><input ${inp('h','type="number" min="1" step="any"')} style="width:90px"></div><button class="p" data-dt="add">إضافة</button></div>`:'';
+  const form=addBtn&&dutyForm?`<div class="card"><h3>➕ مسؤولية جديدة</h3><div class="row"><input ${inp('t','placeholder="اسم المكان" maxlength="60"')}></div><div class="row"><span>المسؤول</span><select onchange="dutyD.a=this.value">${opts(dutyD.a)}</select></div><div class="row"><span>الثاني (اختياري، بالتناوب أسبوعيًا)</span><select onchange="dutyD.b=this.value">${opts(dutyD.b)}</select></div><div class="row"><span>المهلة بالساعات</span><input ${inp('h','type="number" min="1" step="any"')} style="width:90px"></div><div class="row"><span>تاريخ البداية (اتركه فاضي = من اليوم)</span><input ${inp('s','type="date"')}></div><button class="p" data-dt="add">إضافة</button></div>`:'';
   return '<h2>📍 المسؤوليات الدائمة</h2>'+addBtn+form+'<details class="card"><summary><b>❓ كيف تنحسب النتيجة؟</b></summary><div style="margin-top:6px">✅ كل مكان يبدأ أسبوعه بـ4 من 5.</div><div style="margin-top:6px">⭐ إذا فيه فحوصات: النتيجة = متوسطها بالكسور. مثال: 5 و1 و1 و2 = 2.25.</div><div style="margin-top:6px">⏰ كل تأخير ينقص 1.</div><div style="margin-top:6px">❌ طلب ما انعمل = صفر.</div><div style="margin-top:6px">🏆 نتيجتك في الأسبوع = متوسط أماكنك اللي صار فيها طلب أو فحص، واللي ما صار فيها شي ما تنحسب.</div><div style="margin-top:6px">➕ كل مكان إضافي اشتغلت عليه وما فاتك فيه طلب يزيدك '+fmtF(dutyBonus())+' نقطة.</div></div></details>'+(list.map(card).join('')||'<div class="mu">ما فيه مسؤوليات</div>');
 }
 document.addEventListener('click',async e=>{
@@ -480,11 +484,13 @@ document.addEventListener('click',async e=>{
       if(!staff()||!can('tcreate'))return;
       const t=dutyD.t.trim(),owners=[...new Set([dutyD.a,dutyD.b].filter(Boolean))],h=+dutyD.h;
       if(!t||!owners.length||!(h>0&&h<=72))return toast('اكتب المكان واختر المسؤول ومهلة صحيحة');
-      dutyD={t:'',a:'',b:'',h:3,f:0};
-      await db.collection('tasks').add({duty:true,title:t,owners,hours:h,free:+dutyD.f||0,createdAt:now,reqs:[],checks:[],chain:[],history:[],status:'duty'});
+      const start=dutyD.s?new Date(dutyD.s+'T00:00').getTime():0;
+      dutyD={t:'',a:'',b:'',h:3,f:0,s:''};
+      await db.collection('tasks').add({duty:true,title:t,owners,hours:h,free:+dutyD.f||0,createdAt:now,start:start>now?start:0,base:dutyWeekOf(start>now?start:now),reqs:[],checks:[],chain:[],history:[],status:'duty'});
       dutyForm=false;render();return toast('تمت الإضافة ✓');
     }
     if(!d)return;
+    if(dutyWait(d)&&(a==='req'||a==='check'))return toast('المسؤولية ما بدأت للحين');
     const up=f=>db.tx('tasks/'+d.id,c=>f(c||d));
     const push=uid=>db.collection('pushQueue').add({kind:'custom',title:'📍 '+d.title,body:'يحتاج تنظيف',aud:'user',uid,by:me.id,at:now,status:'pending'}).catch(()=>{});
     const sure=m=>askConfirm(m,{});
@@ -1011,6 +1017,7 @@ function onceAlerts(){
 // ===== المميزات الجديدة (aud: member | sup | admin | all) =====
 let newsAll=false,newsDocs=[],newsEd=null,newsReady=false;
 const NEWS=[
+  {id:'n169',at:1796900000156,aud:'all',t:'🗓 تاريخ بداية للمسؤوليات',d:'صار ممكن تنضاف مسؤولية وتبدأ في تاريخ جاي، وتظهر «تبدأ يوم كذا» لين يجي وقتها.'},
   {id:'n168',at:1796900000155,aud:'admin',t:'⏰ سجل التأخير',d:'تبويب جديد داخل الإحصائيات: مين تأخر، وفي أي مهمة، وكم تأخر، مع فلتر بالعضو والفترة وترتيب الأكثر تأخرًا.'},
   {id:'n167',at:1796900000154,aud:'all',t:'🔥 إصلاح مكافأة السلسلة',d:'أصلحنا حالة كانت ممكن تعطي مكافأة التسليمات المتتالية مرتين لو صار تسليمين قريبين من بعض.'},
   {id:'n166',at:1796900000153,aud:'admin',t:'🙈 تجاهل النقاط المكررة',d:'في «فحص النقاط المكررة» صار فيه زر «تجاهل» للحالة الصحيحة فما تطلع لك مرة ثانية، وتقدر ترجّع المتجاهلة.'},
