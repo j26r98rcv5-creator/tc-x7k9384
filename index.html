@@ -1035,7 +1035,7 @@ function onceAlerts(){
 // ===== المميزات الجديدة (aud: member | sup | admin | all) =====
 let newsAll=false,newsDocs=[],newsEd=null,newsReady=false;
 const NEWS=[
-  {id:'n175',at:1796900000162,aud:'all',t:'🧹 ترتيب أزرار الإحصائيات',d:'صارت الأزرار: الأسبوع، الشهر، السنة، الفترة. وللأسبوع والشهر تختار «الحالي» أو «السابق».'},
+  {id:'n175',at:1796900000162,aud:'all',t:'🧹 ترتيب أزرار الإحصائيات',d:'صارت الأزرار: الأسبوع، الشهر، السنة، الفترة. وللأسبوع والشهر والسنة تختار «الحالي» أو «السابق».'},
   {id:'n174',at:1796900000161,aud:'all',t:'📅 ترتيب السنة',d:'في الإحصائيات صار فيه خيار «هذه السنة»، يحسب من أول يناير.'},
   {id:'n172',at:1796900000159,aud:'member',t:'🏁 تنبيه المنافسة',d:'في الرئيسية يطلع لك إذا أحد قرّب منك أو عدّاك في ترتيب الأسبوع، أو قرّبت تلحق اللي فوقك. وتقدر توقفه.'},
   {id:'n173',at:1796900000160,aud:'admin',t:'🏁 تنبيه المنافسة',d:'يطلع للأعضاء في الرئيسية على ترتيب الأسبوع. تغيّر مقدار الفرق من «إعدادات الإحصائيات».'},
@@ -3541,13 +3541,13 @@ function ev(e){
 }
 
 function periodFrom(p){const d=new Date();d.setHours(0,0,0,0);if(p==='d')return d.getTime();if(p==='w')return d.setDate(d.getDate()-(d.getDay()-(+(cfg.weekStart??6))+7)%7);if(p==='m')return new Date(d.getFullYear(),d.getMonth(),1).getTime();if(p==='y')return new Date(d.getFullYear(),0,1).getTime();if(p==='all')return honorFrom();return 0}
-function periodRange(p){if(p==='pw'||p==='pm'){const r=prevRange(p==='pw'?'w':'m');if(r)return r}return [periodFrom(p),Infinity]}
+function periodRange(p){if(p==='pw'||p==='pm'||p==='py'){const r=prevRange(p.slice(1));if(r)return r}return [periodFrom(p),Infinity]}
 function periodDateText(p){const r=periodRange(p),f=r[0],t=isFinite(r[1])?r[1]-1:Date.now(),fm=x=>new Date(x).toLocaleDateString('ar',{day:'numeric',month:'long',year:'numeric'});if(!f||!isFinite(f))return fm(Date.now());const a=new Date(f),b=new Date(t);if(a.toDateString()===b.toDateString())return fm(t);if(a.getFullYear()===b.getFullYear())return a.toLocaleDateString('ar',{day:'numeric',month:'long'})+' – '+fm(t);return fm(f)+' – '+fm(t)}
 function canShareRank(){if(!me)return false;const l=cfg.shWho||'all';return l==='all'||me.role==='admin'||(l==='staff'&&me.role==='sup')}
 function topN(k,def){return cfg[k]==null?def:(+cfg[k]||0)}
 function topRanks(rows,n){if(!n)return rows;const rk=rankMap(rows);return rows.filter(x=>rk[x.u.id]<=n)}
 function topOpts(k,def){return '<div class="tabs" style="margin:6px 0">'+[[3,'أول 3 مراكز'],[5,'أول 5 مراكز'],[10,'أول 10 مراكز'],[0,'الكل']].map(([v,t])=>`<button class="${topN(k,def)===v?'on':''}" data-a="cfg" data-k="${k}" data-v="${v}">${t}</button>`).join('')+'</div>'}
-function statsVis(p){const k=(p==='pw'||p==='pm')?'statsVisPrev':(p==='w'||p==='m')?'statsVisCur':'';if(!k||!me)return true;const l=cfg[k]||'all';return l==='all'||me.role==='admin'||(l==='staff'&&me.role==='sup')}
+function statsVis(p){const k=(p==='pw'||p==='pm'||p==='py')?'statsVisPrev':(p==='w'||p==='m'||p==='y')?'statsVisCur':'';if(!k||!me)return true;const l=cfg[k]||'all';return l==='all'||me.role==='admin'||(l==='staff'&&me.role==='sup')}
 function prevOfRange(p){if(p==='w'||p==='m')return prevRange(p);const r=periodRange(p);if(!isFinite(r[0]))return null;const d=new Date(r[0]);if(p==='pw'){d.setDate(d.getDate()-7);return [d.getTime(),r[0]]}if(p==='pm')return [new Date(d.getFullYear(),d.getMonth()-1,1).getTime(),r[0]];return null}
 function stats(p){const r=periodRange(p);return statsRange(r[0],r[1])}
 const denseRanks=rows=>{let r=0,pk=null;return rows.map(x=>{const k=x.pts+'|'+x.avg.toFixed(2)+'|'+x.n;if(k!==pk){r++;pk=k}return r})};
@@ -3758,7 +3758,7 @@ function askShareMode(){
   });
 }
 function rankMap(rows){let r=0,pk=null;const m={};rows.forEach(x=>{const k=x.pts+'|'+x.avg.toFixed(2)+'|'+x.n;if(k!==pk){r++;pk=k}m[x.u.id]=r});return m}
-function prevRange(p){const f=periodFrom(p);if(p==='w'){const d=new Date(f);d.setDate(d.getDate()-7);return [d.getTime(),f]}if(p==='m'){const d=new Date(f);return [new Date(d.getFullYear(),d.getMonth()-1,1).getTime(),f]}return null}
+function prevRange(p){const f=periodFrom(p);if(p==='w'){const d=new Date(f);d.setDate(d.getDate()-7);return [d.getTime(),f]}if(p==='y'){const y=new Date(f).getFullYear();return [new Date(y-1,0,1).getTime(),f]}if(p==='m'){const d=new Date(f);return [new Date(d.getFullYear(),d.getMonth()-1,1).getTime(),f]}return null}
 function weekStarts(n){const out=[];let f=periodFrom('w'),end=Infinity;for(let i=0;i<n;i++){out.push([f,end]);end=f;const d=new Date(f);d.setDate(d.getDate()-7);f=d.getTime()}return out}
 function top3Counts(n){const c={};weekStarts(n).forEach(([a,b])=>{statsRange(a,b).filter(x=>x.n>0||x.dn).slice(0,3).forEach(x=>{c[x.u.id]=(c[x.u.id]||0)+1})});return c}
 function statsInsightsHTML(){
@@ -3846,14 +3846,14 @@ function btlHTML(){
 // صف للفترة (أسبوع/شهر/سنة/الفترة) وتحته الحالي/السابق للأسبوع والشهر
 function perTabsHTML(){
   const btn=(k,t,on)=>`<button class="${on?'on':''}" data-a="per" data-k="${k}">${t}</button>`;
-  const G=[['الأسبوع',['w','pw']],['الشهر',['m','pm']],['السنة',['y']],['الفترة',['all']]];
+  const G=[['الأسبوع',['w','pw']],['الشهر',['m','pm']],['السنة',['y','py']],['الفترة',['all']]];
   const top=G.map(([t,ks])=>{const v=ks.filter(statsVis);return v.length?btn(v.includes(per)?per:v[0],t,ks.includes(per)):''}).join('');
   const cur=G.find(g=>g[1].includes(per)),sub=cur?cur[1].filter(statsVis):[];
   return `<div class="tabs" style="margin-bottom:8px">${top}</div>`+(sub.length>1?`<div class="tabs" style="margin-bottom:8px;font-size:.85em">${btn(sub[0],'الحالي',per===sub[0])}${btn(sub[1],'السابق',per===sub[1])}</div>`:'');
 }
 function statsHTML(){
-  if(!statsVis(per))per=['w','pw','m','pm','y','all'].find(statsVis)||'all';
-  const rows=stats(per),pr0=prevRange(per),prRows=pr0?statsRange(pr0[0],pr0[1]):null,prm=prRows?rankMap(prRows):null,prA=prRows?new Set(prRows.filter(y=>y.n>0).map(y=>y.u.id)):null,lab={w:'هذا الأسبوع',pw:'الأسبوع الماضي',m:'هذا الشهر',pm:'الشهر الماضي',y:'هذه السنة',all:'ترتيب الفترة الحالية'},medal=['🥇','🥈','🥉'];let pr=0,pk=null;
+  if(!statsVis(per))per=['w','pw','m','pm','y','py','all'].find(statsVis)||'all';
+  const rows=stats(per),pr0=prevRange(per),prRows=pr0?statsRange(pr0[0],pr0[1]):null,prm=prRows?rankMap(prRows):null,prA=prRows?new Set(prRows.filter(y=>y.n>0).map(y=>y.u.id)):null,lab={w:'هذا الأسبوع',pw:'الأسبوع الماضي',m:'هذا الشهر',pm:'الشهر الماضي',y:'هذه السنة',py:'السنة الماضية',all:'ترتيب الفترة الحالية'},medal=['🥇','🥈','🥉'];let pr=0,pk=null;
   const cf=me&&me.role==='admin'?`<details class="card"${cfOpenS?' open':''} ontoggle="cfOpenS=this.open"><summary><b>⚙️ إعدادات الإحصائيات</b></summary><div class="row" style="margin-top:8px"><span>تنبيه المنافسة يطلع إذا الفرق أقل من أو يساوي</span><input id="raceGap" type="number" min="1" value="${+cfg.raceGap||5}" style="width:80px"></div><div class="mu" style="margin-top:8px">مصدر التقييم في الإحصائيات:</div><div class="tabs" style="margin:6px 0 10px"><button class="${cfg.statsSrc==='peer'?'':'on'}" data-a="cfg" data-k="statsSrc" data-v="sup">تقييم المشرفين</button><button class="${cfg.statsSrc==='peer'?'on':''}" data-a="cfg" data-k="statsSrc" data-v="peer">تقييم الزملاء</button></div><div class="mu" style="margin-top:6px">طريقة الترتيب:</div><div class="tabs" style="margin:6px 0"><button class="${cfg.statsSort==='avg'?'':'on'}" data-a="cfg" data-k="statsSort" data-v="pts">نقاط الأداء</button><button class="${cfg.statsSort==='avg'?'on':''}" data-a="cfg" data-k="statsSort" data-v="avg">متوسط التقييم</button></div><div class="row"><span style="flex:1">📍 مكافأة كل مكان إضافي في المسؤوليات بالأسبوع (نقاط، 0 = بدون)</span><input type="number" min="0" step="0.1" inputmode="decimal" data-cfgn="dutyBonus" value="${cfg.dutyBonus??0.5}" style="width:90px"></div><div class="mu">أقل عدد تقييمات لدخول الترتيب:</div><div class="tabs" style="margin:6px 0 10px">${[0,2,3,5].map(n=>`<button class="${(+cfg.statsMin||0)===n?'on':''}" data-a="cfg" data-k="statsMin" data-v="${n}">${n||'بلا حد'}</button>`).join('')}</div><div class="mu" style="margin-top:6px">من يرى الترتيب الحالي (هذا الأسبوع / الشهر):</div><div class="tabs" style="margin:6px 0">${[['all','الجميع'],['staff','المشرفون والمالك'],['admin','أنا فقط']].map(([v,t])=>`<button class="${(cfg.statsVisCur||'all')===v?'on':''}" data-a="cfg" data-k="statsVisCur" data-v="${v}">${t}</button>`).join('')}</div><div class="mu">من يرى الترتيب الماضي (الأسبوع / الشهر الماضي):</div><div class="tabs" style="margin:6px 0">${[['all','الجميع'],['staff','المشرفون والمالك'],['admin','أنا فقط']].map(([v,t])=>`<button class="${(cfg.statsVisPrev||'all')===v?'on':''}" data-a="cfg" data-k="statsVisPrev" data-v="${v}">${t}</button>`).join('')}</div><div class="mu">المعروضون في بطاقة الترتيب الماضي (المتعادلون على نفس المركز يظهرون كلهم):</div>${topOpts('cardTop',3)}<div class="mu">المعروضون في بطاقة الرئيسية:</div>${topOpts('homeTop',3)}<div class="mu">المشاركون في النص/الصورة المشاركة:</div>${topOpts('shTop',5)}<div class="mu">من يقدر يشارك الترتيب (نصًا أو صورة):</div><div class="tabs" style="margin:6px 0">${[['all','الجميع'],['staff','المشرفون والمالك'],['admin','أنا فقط']].map(([v,t])=>`<button class="${(cfg.shWho||'all')===v?'on':''}" data-a="cfg" data-k="shWho" data-v="${v}">${t}</button>`).join('')}</div><label class="row"><input type="checkbox" data-a="cfg" data-k="shPts"${cfg.shPts!==false?' checked':''}> إظهار النقاط في المشاركة (لمن يشاركها من الإدارة)</label><label class="row"><input type="checkbox" data-a="cfg" data-k="shArrow"${cfg.shArrow?' checked':''}> إظهار سهم ▲/▼ (التقدم عن الفترة السابقة) في المشاركة</label><div class="mu" style="margin-top:6px">ما يظهر عند مشاركة الترتيب (اختر واحدًا أو أكثر):</div><label class="row"><input type="checkbox" data-a="cfg" data-k="shName"${cfg.shName?' checked':''}> الاسم</label><label class="row"><input type="checkbox" data-a="cfg" data-k="shNick"${cfg.shNick?' checked':''}> اللقب</label><label class="row"><input type="checkbox" data-a="cfg" data-k="shTag"${cfg.shTag?' checked':''}> التسمية الخاصة</label><label class="row"><input type="checkbox" data-a="cfg" data-k="statsOnce"${cfg.statsOnce?' checked':''}> احتساب المهام العامة في الترتيب (كل مهمة معتمدة = نقطة أداء)</label><label class="row"><input type="checkbox" data-a="cfg" data-k="swapApproval"${cfg.swapApproval!==false?' checked':''}> التبديل بين الأعضاء يحتاج موافقة مشرف</label></details>`:'';
   const arr=x=>{if(!prm||!x.n)return '';if(!prA.has(x.u.id))return ' 🆕';const d=prm[x.u.id]-pr;return d>0?' <span class="ok">▲'+d+'</span>':d<0?' <span class="rd">▼'+(-d)+'</span>':' ＝'};
   const t3=me&&me.role==='member'?(top3Counts(12)[me.id]||0):null,t3c=t3===null?'':`<div class="card"><div class="mu">🏅 دخلت المراكز الثلاثة <b>${t3}</b> ${t3===1?'مرة':'مرات'} في آخر 12 أسبوع</div></div>`;
@@ -5394,7 +5394,7 @@ document.addEventListener('click',async e=>{
       await db.doc('users/'+u.id).update({role:'member',perms:null});toast('تم التخفيض');
     }
     else if(a==='statshare'){
-      const sp=d.k||per,lab={w:'هذا الأسبوع',pw:'الأسبوع الماضي',m:'هذا الشهر',pm:'الشهر الماضي',y:'هذه السنة',all:'ترتيب الفترة الحالية'}[sp]||'',rs=topRanks(stats(sp).filter(x=>x.n>0||x.dn||x.oc>0),topN('shTop',5)),showPts=staff()&&cfg.shPts!==false,all=stats(sp),totN=all.reduce((a,x)=>a+x.n,0),totOc=all.reduce((a,x)=>a+x.oc,0);
+      const sp=d.k||per,lab={w:'هذا الأسبوع',pw:'الأسبوع الماضي',m:'هذا الشهر',pm:'الشهر الماضي',y:'هذه السنة',py:'السنة الماضية',all:'ترتيب الفترة الحالية'}[sp]||'',rs=topRanks(stats(sp).filter(x=>x.n>0||x.dn||x.oc>0),topN('shTop',5)),showPts=staff()&&cfg.shPts!==false,all=stats(sp),totN=all.reduce((a,x)=>a+x.n,0),totOc=all.reduce((a,x)=>a+x.oc,0);
       if(!canShareRank())return toast('مشاركة الترتيب غير متاحة لك');
       if(!statsVis(sp))return toast('هذا الترتيب غير متاح لك');
       if(!rs.length)return toast('ما فيه ترتيب للمشاركة');
