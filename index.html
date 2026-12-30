@@ -1011,6 +1011,7 @@ function onceAlerts(){
 // ===== المميزات الجديدة (aud: member | sup | admin | all) =====
 let newsAll=false,newsDocs=[],newsEd=null,newsReady=false;
 const NEWS=[
+  {id:'n168',at:1796900000155,aud:'admin',t:'⏰ سجل التأخير',d:'تبويب جديد داخل الإحصائيات: مين تأخر، وفي أي مهمة، وكم تأخر، مع فلتر بالعضو والفترة وترتيب الأكثر تأخرًا.'},
   {id:'n167',at:1796900000154,aud:'all',t:'🔥 إصلاح مكافأة السلسلة',d:'أصلحنا حالة كانت ممكن تعطي مكافأة التسليمات المتتالية مرتين لو صار تسليمين قريبين من بعض.'},
   {id:'n166',at:1796900000153,aud:'admin',t:'🙈 تجاهل النقاط المكررة',d:'في «فحص النقاط المكررة» صار فيه زر «تجاهل» للحالة الصحيحة فما تطلع لك مرة ثانية، وتقدر ترجّع المتجاهلة.'},
   {id:'n165',at:1796900000152,aud:'sup',t:'🗂 ترتيب أسهل',d:'الأقسام المتشابهة انجمعت بتبويبات داخلية، ومعها بحث في المهام والأعضاء وزر «مهمة جديدة» العائم.'},
@@ -2118,6 +2119,22 @@ function appealsHTML(){
   return (pend.map(card).join('')||'<div class="mu">لا توجد اعتراضات معلّقة</div>')+done.map(a=>`<div class="mu">${a.status==='ok'?'✅':'❌'} ${esc(nm(a.uid))}: ${esc((a.text||'').slice(0,60))}${a.reply?' — '+esc(a.reply):''}</div>`).join('');
 }
 /* ---- بطاقة الأداء ---- */
+let ltF={who:'all',per:'30d'};
+function lateHTML(){
+  if(!me||me.role!=='admin')return '';
+  const span={'7d':7*864e5,'30d':30*864e5}[ltF.per]||0,from=span?Date.now()-span:0,seen=new Set(),all=[];
+  histTasks().forEach(t=>(t.history||[]).forEach(e=>{
+    const k=t.id+':'+e.start;if(seen.has(k))return;seen.add(k);
+    if(!e.late||!e.end||e.end<from)return;
+    all.push({t,e,over:!isWk(t)&&+e.start>0&&t.durMs>0?Math.max(0,e.end-e.start-t.durMs):0})}));
+  const by={};all.forEach(x=>{const o=by[x.e.uid]||(by[x.e.uid]={n:0,sum:0});o.n++;o.sum+=x.over});
+  const rank=Object.entries(by).sort((a,b)=>b[1].n-a[1].n||b[1].sum-a[1].sum);
+  const list=all.filter(x=>ltF.who==='all'||x.e.uid===ltF.who).sort((a,b)=>b.e.end-a.e.end);
+  const o=(v,l,c)=>`<option value="${esc(v)}"${v===c?' selected':''}>${l}</option>`;
+  return `<div class="row"><select data-lt="who">${o('all','كل الأعضاء',ltF.who)}${users.map(u=>o(u.id,esc(nm(u.id)),ltF.who)).join('')}</select><select data-lt="per">${o('7d','آخر 7 أيام',ltF.per)}${o('30d','آخر 30 يوم',ltF.per)}${o('all','الكل',ltF.per)}</select></div>`+
+    (ltF.who==='all'&&rank.length?`<div class="card"><b>الأكثر تأخرًا</b>${rank.map(([id,r])=>`<div class="sr"><span style="flex:1">${esc(nm(id))}</span><span class="rd">${r.n} مرة${r.sum?' · '+dur(r.sum):''}</span></div>`).join('')}</div>`:'')+
+    (list.length?`<div class="card"><b>${list.length} تأخير</b>${list.slice(0,100).map(x=>`<div class="st"><b>${esc(nm(x.e.uid))}</b> · ${esc(x.t.title)}<div><span class="rd">${x.over?'تأخر '+dur(x.over):'متأخر'}</span> · <span class="mu">سلّم ${when(x.e.end)}</span></div></div>`).join('')}</div>`:'<div class="card ok">✅ ما فيه تأخيرات في هالفترة</div>')}
+document.addEventListener('change',e=>{const k=e.target.dataset&&e.target.dataset.lt;if(k){ltF[k]=e.target.value;put('#lateBox',lateHTML())}});
 function perfHTML(uid){
   const u=U(uid);if(!u)return '';
   const now=Date.now(),from=pcPer==='w'?now-7*864e5:pcPer==='m'?now-30*864e5:0,lab={w:'آخر 7 أيام',m:'آخر 30 يومًا',all:'الكل'};
@@ -2706,9 +2723,9 @@ function layApply(arr,saved,kf){
 }
 const canInbox=()=>!!me&&staff()&&(me.role==='admin'||['review','approve','swap','tprop','mapprove','nrname','away','orders'].some(k=>can(k)));
 function layNavBase(){const st=staff();return (st
-    ? [['home','🏠','الرئيسية'],['tasks','📋','المهام'],canInbox()?['inbox','📥','الطلبات']:null,['ratings','⭐','التقييمات'],['stats','📊','الإحصائيات'],statsVis('pm')?['fame','🏆','لوحة الشرف']:null,['once','🎯','المهام العامة'],['duty','📍','المسؤوليات'],['past','🗂️','الماضية'],can('rcrit')?['rating','⚙️','إعداد بنود التقييم']:null,['people','👥','الأعضاء'],['points','💰','الأرصدة'],(me.role==='admin'||can('pts'))?['ledger','📒','حركة الرصيد']:null,(me.role==='admin'||can('news'))?['news','🆕','المميزات الجديدة']:null,(me.role==='admin'||can('ideas'))?['ideas','✨','خطة التطوير']:null,['punish','⚖️','العقوبات'],['shop','🛒','المتجر'],(me.role==='admin'||can('mperm'))?['settings','🔧','الإعدادات']:null,['fb','💡','بلّغ عن مشكلة أو اقتراح'],['notif','🔔','سجل الإشعارات'],['polls','🗳','التصويت'],me.role==='admin'?['audit','🧾','سجل الإدارة']:null]
+    ? [['home','🏠','الرئيسية'],['tasks','📋','المهام'],canInbox()?['inbox','📥','الطلبات']:null,['ratings','⭐','التقييمات'],['stats','📊','الإحصائيات'],statsVis('pm')?['fame','🏆','لوحة الشرف']:null,['once','🎯','المهام العامة'],['duty','📍','المسؤوليات'],['past','🗂️','الماضية'],can('rcrit')?['rating','⚙️','إعداد بنود التقييم']:null,['people','👥','الأعضاء'],['points','💰','الأرصدة'],(me.role==='admin'||can('pts'))?['ledger','📒','حركة الرصيد']:null,(me.role==='admin'||can('news'))?['news','🆕','المميزات الجديدة']:null,(me.role==='admin'||can('ideas'))?['ideas','✨','خطة التطوير']:null,me.role==='admin'?['latelog','⏰','سجل التأخير']:null,['punish','⚖️','العقوبات'],['shop','🛒','المتجر'],(me.role==='admin'||can('mperm'))?['settings','🔧','الإعدادات']:null,['fb','💡','بلّغ عن مشكلة أو اقتراح'],['notif','🔔','سجل الإشعارات'],['polls','🗳','التصويت'],me.role==='admin'?['audit','🧾','سجل الإدارة']:null]
     : [['home','🏠','الرئيسية'],['tasks','📋','مهامي'],['ratings','⭐','التقييمات'],['points','💰','رصيدي'],['once','🎯','المهام العامة'],['duty','📍','المسؤوليات'],mcan('propose')?['prop','➕','اقترح مهمة']:null,['punish','⚖️','عقوباتي'],['shop','🛒','المتجر'],mcan('stats')?['stats','📊','الترتيب']:null,(mcan('stats')&&statsVis('pm'))?['fame','🏆','لوحة الشرف']:null,['fb','💡','بلّغ عن مشكلة أو اقتراح'],['notif','🔔','الإشعارات'],['polls','🗳','التصويت'],['hist','📜','سجلي'],['me','👤','حسابي']]).filter(Boolean)}
-const SUBS=[['tasks','once','past'],['points','ledger','shop','punish'],['stats','fame'],['ratings','rating']];
+const SUBS=[['tasks','once','past'],['points','ledger','shop','punish'],['stats','fame','latelog'],['ratings','rating']];
 const subOf=k=>SUBS.find(g=>g.includes(k));
 const navKey=k=>{const g=subOf(k);if(!g)return k;const h=layNavBase().filter(Boolean).map(x=>x[0]);return g.find(y=>h.includes(y))||k};
 function subBar(){const g=subOf(tab);if(!g)return'';const all=layNavBase().filter(Boolean),it=g.map(k=>all.find(x=>x[0]===k)).filter(Boolean);return it.length<2?'':`<div class="row" style="flex-wrap:wrap">${it.map(([k,ic,l])=>`<button data-a="tab" data-k="${k}" style="${tab===k?'outline:2px solid currentColor;font-weight:700':''}">${ic} ${l}</button>`).join('')}</div>`}
@@ -3057,6 +3074,8 @@ service cloud.firestore {
       body =              
              (can('tcreate') ? newTask : '') +
              '<h2>المهام</h2><div id="tasks"></div>';
+    }else if(tab==='latelog'&&me.role==='admin'){
+      body = '<h2>⏰ سجل التأخير</h2><div id="lateBox"></div>';
     }else if(tab==='inbox'&&canInbox()){
       body = '<h2>📥 الطلبات</h2><div id="inboxTop"></div>' +
         (can('approve')||can('swap')||can('review') ? fh2('in_appr','موافقات المهام','appr') : '') +
@@ -4715,6 +4734,7 @@ function lists(){
   put('#streak', streakHTML());
   autoTopup();
   applyQ();
+  if($('#lateBox'))put('#lateBox',lateHTML());
   const ib=$('#ib'),it=$('#inboxTop');
   if(ib||it){const P=pendingList();if(ib)ib.textContent=P.length>9?'9+':(P.length||'');
     const other=P.filter(p=>!String(p[2]).startsWith('inbox'));
