@@ -1035,6 +1035,7 @@ function onceAlerts(){
 // ===== المميزات الجديدة (aud: member | sup | admin | all) =====
 let newsAll=false,newsDocs=[],newsEd=null,newsReady=false;
 const NEWS=[
+ {id:'n179',at:1796900000166,aud:'admin',t:'🛠 إصلاح تكرار رصيد التسليم',d:'إذا رجع الدور لنفس العضو لأن ما فيه غيره متاح، وسلّم مرة ثانية خلال مدة قصيرة، ما يتكرر له السجل ولا النقاط ولا سلسلة الالتزام.'},
   {id:'n178',at:1796900000165,aud:'all',t:'📊 ملخص شهرك',d:'أول كل شهر يوصلك ملخص الشهر اللي قبله: تسليماتك وتقييمك وترتيبك وتقدمك.'},
   {id:'n177',at:1796900000164,aud:'all',t:'📊 ملخص أسبوعي أوضح',d:'إشعار الملخص صار فيه تسليماتك وتقييمك وترتيبك وكم تقدمت، وكم باقي لك وتلحق اللي فوقك.'},
   {id:'n176',at:1796900000163,aud:'all',t:'📋 تقارير وإخفاء',d:'التقرير صار أسبوعي وشهري وسنوي ولكل الفترة، وبطاقة «ترتيب جاهز» صار لها زر إخفاء.'},
@@ -3352,7 +3353,12 @@ async function advance(t,type,reason,now,opts){
   opts=opts||{};
   now=now||Date.now();
   const subBase=(t.rev&&t.rev.subAt)||(t.pending&&t.pending.at)||t.pausedAt||now;
-  const r=route(t),cur=t.chain[t.idx],late=subBase>taskDurationBase(t)+t.durMs;
+  const r=route(t),cur=t.chain[t.idx];
+  // رجع الدور لنفس العضو لأن ما فيه غيره متاح: التسليم المكرر خلال مدة قصيرة ما يُحسب (لا سجل ولا رصيد ولا التزام)
+  const last=[...(t.history||[])].reverse().find(e=>!e.skippedBySelf);
+  const selfRep=!!(r&&r.uid===cur&&last&&last.uid===cur&&now-last.end<Math.min(t.durMs||432e5,432e5));
+  if(selfRep){opts={...opts,noStats:true};if(cur===me.id)toast('هذا تسليم مكرر لأن الدور رجع لك، ما ينحسب له رصيد');}
+  const late=subBase>taskDurationBase(t)+t.durMs;
   const h=opts.noStats?[...(t.history||[])]:[...(t.history||[]),{uid:cur,to:r?r.uid:'',start:t.startedAt,end:now,late,...(diffOf(t)!==1?{dw:diffOf(t)}:{}),...(t.hnote?{hnote:t.hnote}:{})}].slice(-250);
   let lgs=lg(t,type,cur,r?r.uid:'',reason);
   if(r&&r.skipped.length)lgs=[...lgs,{type:'skip',from:cur,to:'',reason:r.skipped.map(x=>nm(x)).join('، '),at:now}].slice(-50);
