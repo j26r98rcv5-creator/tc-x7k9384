@@ -93,7 +93,7 @@ export function buildEvents(users, tasks, cfg, now, once = [], audits = []) {
   const push = (uid, key, body, tag, lane = 'instant') => ev.push({ uid, key, title: appTitle, body, tag, lane });
 
   for (const t of tasks) {
-    if (t.status !== 'active' || !Array.isArray(t.chain)) continue;
+    if (t.deleted || t.duty || t.status !== 'active' || !Array.isArray(t.chain) || !t.chain.length) continue;
     const curId = t.chain[t.idx];
     const cur = byId.get(curId);
     const sid = t.id + ':' + t.startedAt;
@@ -229,7 +229,7 @@ export function buildReminders(users, tasks, once, cfg, now, polls = []) {
     return false;
   };
   const act = users.filter(isAct);
-  const activeTasks = tasks.filter(t => t.status === 'active');
+  const activeTasks = tasks.filter(t => t.status === 'active' && !t.deleted && !t.duty);
 
   for (const u of act) {
     const parts = [];

@@ -74,7 +74,7 @@ async function deliver(uid, m) {
   const res = await fcm.sendEachForMulticast({
     tokens: list.map(x => x.token),
     data: { title: String(m.title), body: String(m.body), key: String(m.key || ''), tag: String(m.tag || 'task-chain-push'), url: './' },
-    webpush: { headers: { Urgency: 'high', TTL: '86400' } }
+    webpush: { headers: { Urgency: 'high', TTL: m.lane === 'time' ? '3600' : '86400' } }
   });
   let ok = 0;
   res.responses.forEach((r, i) => {
