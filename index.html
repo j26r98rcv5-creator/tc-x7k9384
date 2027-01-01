@@ -338,7 +338,7 @@ function makeDb(c){
   return {
     tx: (p,fn)=>mStop()?Promise.resolve(null):f.runTransaction(async t=>{const r=f.doc(p),x=await t.get(r);rdc('tx:'+p.split('/')[0],1);const res=fn(x.exists?x.data():null);if(res)t.update(r,res);return res}),
     collection: (n,o) => ({
-      onSnapshot: (cb, er) => { let q=f.collection(n); if(o&&o.limit) q=q.orderBy('at','desc').limit(o.limit); return q.onSnapshot(s => {rdc(n,(s.metadata&&s.metadata.fromCache)?0:s.docChanges().length);cb(snap(s))}, er); },
+      onSnapshot: (cb, er) => { let q=f.collection(n); if(o&&o.limit) q=q.orderBy('at','desc').limit(o.limit); const f1=s => {rdc(n,(s.metadata&&s.metadata.fromCache)?0:s.docChanges().length);cb(snap(s))}; return (o&&o.meta)?q.onSnapshot({includeMetadataChanges:true},f1,er):q.onSnapshot(f1,er); },
       add: async d => { if(mStop())return {id:''}; const r = await f.collection(n).add(d); return {id: r.id}; },
       get: async () => snap(await f.collection(n).get({source: 'server'}))
     }),
@@ -1035,6 +1035,7 @@ function onceAlerts(){
 // ===== المميزات الجديدة (aud: member | sup | admin | all) =====
 let newsAll=false,newsDocs=[],newsEd=null,newsReady=false;
 const NEWS=[
+ {id:'n180',at:1796900000167,aud:'all',t:'⏰ التأخير أدق وأوضح',d:'عند فتح التطبيق ننتظر تحديث المهام قبل عرض التأخير، والتسليم المتأخر في «آخر التسليمات» (لمن تظهر له) عليه علامة «متأخر».'},
  {id:'n179',at:1796900000166,aud:'admin',t:'🛠 إصلاح تكرار رصيد التسليم',d:'إذا رجع الدور لنفس العضو لأن ما فيه غيره متاح، وسلّم مرة ثانية خلال مدة قصيرة، ما يتكرر له السجل ولا النقاط ولا سلسلة الالتزام.'},
   {id:'n178',at:1796900000165,aud:'all',t:'📊 ملخص شهرك',d:'أول كل شهر يوصلك ملخص الشهر اللي قبله: تسليماتك وتقييمك وترتيبك وتقدمك.'},
   {id:'n177',at:1796900000164,aud:'all',t:'📊 ملخص أسبوعي أوضح',d:'إشعار الملخص صار فيه تسليماتك وتقييمك وترتيبك وكم تقدمت، وكم باقي لك وتلحق اللي فوقك.'},
@@ -1541,7 +1542,7 @@ function remindCheck(){
   ping('🔔 تذكير: '+parts.join(' · '));
 }
 function check(){
-  if(!me||maintBlock())return;
+  if(!me||maintBlock()||!tasksSrv)return;
   idleScan();
   loadSeen();
   const onc=(k,m,bad)=>{if(!seen.has(k)){mark(k);ping(m,bad)}};
@@ -1747,6 +1748,18 @@ const isAct=u=>!u.status||u.status==='ok';
 let lmode='in';
 const lmsg=(t,c)=>{const e=$('#lmsg');if(e){e.textContent=t;e.className=c||'rd'}};
 const linkOf=()=>{const c=getCfg();return location.href.split('#')[0].split('?')[0]+(c?'#c='+encodeCfg(c):'')};
+let tasksSrv=0,freshTm=0;
+function freshBox(m,full){
+  let e=document.getElementById('freshBox');
+  if(!e){e=document.createElement('div');e.id='freshBox';document.body.appendChild(e)}
+  e.style.cssText='position:fixed;z-index:9999;left:0;right:0;text-align:center;background:var(--bg,Canvas);color:var(--tx,CanvasText);'+(full?'top:0;bottom:0;display:flex;align-items:center;justify-content:center;padding:24px':'top:0;padding:calc(env(safe-area-inset-top,0px) + 6px) 12px 6px;border-bottom:2px solid var(--rd,#c33);font-size:13px;pointer-events:none');
+  e.textContent=m;
+}
+function freshWait(){
+  clearTimeout(freshTm);freshBox('⏳ جاري تحديث المهام…',true);
+  freshTm=setTimeout(()=>{if(!tasksSrv)freshBox('⚠️ ما تحدثت البيانات من النت، ممكن التأخير الظاهر قديم',false)},8000);
+}
+function freshDone(){tasksSrv=1;clearTimeout(freshTm);const e=document.getElementById('freshBox');if(e)e.remove()}
 let pwOpen=false,pts=[],ptsReady=0,usersSrv=0,shop=[],orders=[];
 const hq=()=>{return storeGet('hq')==='1'};
 const fi=(a,id)=>[...document.querySelectorAll('['+a+']')].find(x=>x.getAttribute(a)===id);
@@ -4534,7 +4547,7 @@ function staffHomeHTML(){
   S.top=h;h='';
   const rec=[];histTasks().forEach(t=>(t.history||[]).forEach(e=>{if(e.end&&e.start&&!e.skippedBySelf)rec.push([t,e])}));
   rec.sort((a,b)=>b[1].end-a[1].end);
-  if(rec.length)h+=`<div class="card sum"><div class="sec">🕘 آخر التسليمات</div>${rec.slice(0,5).map(([t,e])=>`<div class="sr">${e.late?'⚠️':'✓'} <span style="flex:1">${W(nm(e.uid))} سلّم «${esc(t.title)}»</span><span class="mu">${when(e.end)}</span></div>`).join('')}</div>`;
+  if(rec.length)h+=`<div class="card sum"><div class="sec">🕘 آخر التسليمات</div>${rec.slice(0,5).map(([t,e])=>`<div class="sr">${e.late?'⚠️':'✓'} <span style="flex:1">${W(nm(e.uid))} سلّم «${esc(t.title)}»${e.late?' <span class="badge" style="background:color-mix(in srgb,#d33 16%,transparent);color:var(--rd)">⏰ متأخر</span>':''}</span><span class="mu">${when(e.end)}</span></div>`).join('')}</div>`;
   S.rec=h;
   S.aud=auditHomeHTML();S.rq=rsnPendHTML();S.chal=chalHomeHTML();S.cheer=cheerHomeHTML();S.polls=pollSummaryHTML();return homeAssemble(S,'staff');
 }
@@ -6770,7 +6783,17 @@ service cloud.firestore {
       }
       render();
     },er);
-    db.collection('tasks').onSnapshot(s=>{const all=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));duties=all.filter(t=>t.duty);tasks=all.filter(t=>!t.deleted&&!t.duty);goneTasks=all.filter(t=>t.deleted&&!t.duty);ready.t=1;render()},er);
+    const setTasks=s=>{const all=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));duties=all.filter(t=>t.duty);tasks=all.filter(t=>!t.deleted&&!t.duty);goneTasks=all.filter(t=>t.deleted&&!t.duty);ready.t=1};
+    db.collection('tasks',{meta:1}).onSnapshot(s=>{setTasks(s);if(!s.fromCache)freshDone();render()},er);
+    // عند الرجوع للتطبيق بعد غياب: ما نعرض التأخير ولا نرسل تنبيهات قبل ما تتحدث المهام من السيرفر
+    let hidAt=0;
+    document.addEventListener('visibilitychange',()=>{
+      if(document.hidden){hidAt=Date.now();return}
+      if(!hidAt||Date.now()-hidAt<120000)return;
+      hidAt=0;tasksSrv=0;freshWait();
+      db.collection('tasks').get().then(s=>{setTasks(s);freshDone();render()}).catch(()=>{});
+    });
+    freshWait();
     db.collection('honor').onSnapshot(s=>{honors=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>b.at-a.at);render()},()=>{});
     db.collection('appeals').onSnapshot(s=>{appeals=s.docs.map(d=>({id:d.id,...d.data()}));render()},()=>{});
     db.collection('penlog').onSnapshot(s=>{penlog=s.docs.map(d=>({id:d.id,...d.data()}));render()},()=>{});
